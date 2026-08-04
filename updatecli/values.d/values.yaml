@@ -56,3 +56,10 @@ system_agent:
   commitmessage:
     type: 'deps'
     scope: 'system-agent'
+
+autoscaler:
+  manifest: 'Update cluster-autoscaler artifact versions'
+  pipelineid: 'update-autoscaler-artifact-versions'
+  commitmessage:
+    type: 'deps'
+    scope: 'cluster-autoscaler'
