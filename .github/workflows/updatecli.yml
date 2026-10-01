@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Optional Rancher Machine tag; used only by the machine update.'
+        description: 'Optional release tag; used by the machine, system-agent, or Wins update.'
         required: false
         type: string
       target:
-        description: 'Select which updatecli workflow to run or `all` to run all updates.'
+        description: 'Select which updatecli workflow to run or `all` to run active updates.'
         required: true
         default: 'all'
         type: choice
@@ -19,7 +19,8 @@ on:
           - 'all'
           - 'harvester-docker-machine'
           - 'machine'
-          - 'wins-system-agent'
+          - 'system-agent'
+          - 'wins'
 
 permissions:
   contents: write
@@ -85,16 +86,19 @@ jobs:
         env:
           UPDATECLI_GITHUB_ACTOR: ${{ github.actor }}
           UPDATECLI_GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-          MACHINE_RELEASE_TAG: ${{ inputs.tag }}
+          TAG: ${{ inputs.tag }}
         run: |
           # Never use '--debug' or 'manifest show' options, because they will
           # leak the GH token.
           if [[ "${GITHUB_EVENT_NAME}" = "schedule" ]] ||
              ([[ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]] && [[ "${{ inputs.target }}" = "all" ]]);
           then
-            echo "Running updatecli on all targets"
-            updatecli apply --clean --values updatecli/values.d/values.yaml \
-                                    --config updatecli/updatecli.d/
+            echo "Running updatecli on all active targets"
+            for target in harvester-docker-machine machine system-agent wins; do
+              echo "Running updatecli on ${target} target"
+              updatecli apply --clean --values updatecli/values.d/values.yaml \
+                                      --config "updatecli/updatecli.d/update-${target}/"
+            done
           elif [[ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]];
           then
             echo "Running updatecli on ${{ inputs.target }} target"
