@@ -21,6 +21,7 @@ on:
           - 'machine'
           - 'system-agent'
           - 'wins'
+          - 'system-upgrade-controller'
 
 permissions:
   contents: write
