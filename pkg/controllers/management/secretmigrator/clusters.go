@@ -184,7 +184,7 @@ func (h *handler) migrateServiceAccountSecrets(cluster *apimgmtv3.Cluster) (*api
 		// serviceAccountToken
 		if clusterCopy.Status.ServiceAccountTokenSecret == "" {
 			logrus.Tracef("[secretmigrator] migrating service account token secret for cluster %s", clusterCopy.Name)
-			saSecret, err := h.migrator.CreateOrUpdateServiceAccountTokenSecret(clusterCopy.Status.ServiceAccountTokenSecret, clusterCopy.Status.ServiceAccountToken, clusterCopy)
+			saSecret, err := h.migrator.CreateOrUpdateServiceAccountTokenSecret(clusterCopy.Status.ServiceAccountTokenSecret, "", clusterCopy)
 			if err != nil {
 				logrus.Errorf("[secretmigrator] failed to migrate service account token secret for cluster %s, will retry: %v", clusterCopy.Name, err)
 				return cluster, err
@@ -192,7 +192,6 @@ func (h *handler) migrateServiceAccountSecrets(cluster *apimgmtv3.Cluster) (*api
 			if saSecret != nil {
 				logrus.Tracef("[secretmigrator] service account token secret found for cluster %s", clusterCopy.Name)
 				clusterCopy.Status.ServiceAccountTokenSecret = saSecret.Name
-				clusterCopy.Status.ServiceAccountToken = ""
 				// Use UpdateStatus since we're only changing status fields
 				updatedCluster, err := h.clusters.UpdateStatus(clusterCopy)
 				if err != nil {

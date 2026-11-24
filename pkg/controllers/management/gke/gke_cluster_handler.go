@@ -219,7 +219,6 @@ func (e *gkeOperatorController) onClusterChange(key string, cluster *mgmtv3.Clus
 						return cluster, fmt.Errorf("failed to create or update service account token secret, secret can't be empty")
 					}
 					cluster.Status.ServiceAccountTokenSecret = secret.Name
-					cluster.Status.ServiceAccountToken = ""
 				}
 				return e.ClusterClient.UpdateStatus(cluster)
 			}
@@ -387,7 +386,6 @@ func (e *gkeOperatorController) generateAndSetServiceAccount(cluster *mgmtv3.Clu
 		return nil, err
 	}
 	cluster.Status.ServiceAccountTokenSecret = secret.Name
-	cluster.Status.ServiceAccountToken = ""
 	return e.ClusterClient.UpdateStatus(cluster)
 }
 
