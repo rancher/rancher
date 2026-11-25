@@ -102,22 +102,3 @@ func ApplyLabelsAndAnnotations(ns *corev1.Namespace) bool {
 
 	return mutator.mutate(ns)
 }
-
-// InjectValues injects Mutator information into a Helm Chart's values, allowing it to set the same Labels and Annotations to chart namespaces.
-func InjectValues(values map[string]any) map[string]any {
-	if !mutator.Enabled {
-		return values
-	}
-
-	if values == nil {
-		values = make(map[string]any, 1)
-	}
-
-	values["rancherNamespaces"] = map[string]any{
-		"enabled":     mutator.Enabled,
-		"annotations": mutator.Annotations,
-		"labels":      mutator.Labels,
-	}
-
-	return values
-}

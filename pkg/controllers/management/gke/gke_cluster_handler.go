@@ -40,12 +40,9 @@ import (
 )
 
 const (
-	gkeAPIGroup         = "gke.cattle.io"
-	gkeV1               = "gke.cattle.io/v1"
-	gkeOperatorTemplate = "system-library-rancher-gke-operator"
-	gkeOperator         = "rancher-gke-operator"
-	gkeShortName        = "GKE"
-	enqueueTime         = time.Second * 5
+	gkeAPIGroup = "gke.cattle.io"
+	gkeV1       = "gke.cattle.io/v1"
+	enqueueTime = time.Second * 5
 )
 
 type gkeOperatorController struct {

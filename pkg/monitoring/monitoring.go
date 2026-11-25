@@ -33,16 +33,8 @@ var (
 	}
 )
 
-func ClusterAlertManagerInfo() (appName, appTargetNamespace string) {
-	return clusterLevelAlertManagerAppName, cattleNamespaceName
-}
-
 func ProjectMonitoringInfo(projectName string) (appName, appTargetNamespace string) {
 	return projectLevelAppName, fmt.Sprintf("%s-%s", cattleNamespaceName, projectName)
-}
-
-func ClusterAlertManagerEndpoint() (headlessServiceName, namespace, port string) {
-	return alertManagerHeadlessServiceName, cattleNamespaceName, "9093"
 }
 
 /*

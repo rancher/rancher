@@ -1,59 +1,18 @@
 package namespace
 
 import (
-	"time"
-
 	"github.com/pkg/errors"
-	"github.com/rancher/norman/api/access"
 	"github.com/rancher/norman/httperror"
 	"github.com/rancher/norman/parse"
 	"github.com/rancher/norman/types"
 	"github.com/rancher/norman/types/convert"
-	client "github.com/rancher/rancher/pkg/client/generated/cluster/v3"
 	"github.com/rancher/rancher/pkg/clustermanager"
 	"github.com/rancher/rancher/pkg/controllers/managementagent/nslabels"
 	"github.com/rancher/rancher/pkg/rbac"
 	"github.com/rancher/rancher/pkg/ref"
-	schema "github.com/rancher/rancher/pkg/schemas/cluster.cattle.io/v3"
 	kerrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/util/cache"
 )
-
-var (
-	namespaceOwnerMap = cache.NewLRUExpireCache(1000)
-)
-
-func updateNamespaceOwnerMap(apiContext *types.APIContext) error {
-	var namespaces []client.Namespace
-	if err := access.List(apiContext, &schema.Version, client.NamespaceType, &types.QueryOptions{}, &namespaces); err != nil {
-		return err
-	}
-
-	for _, namespace := range namespaces {
-		namespaceOwnerMap.Add(namespace.Name, namespace.ProjectID, time.Hour)
-	}
-
-	return nil
-}
-
-func ProjectMap(apiContext *types.APIContext, refresh bool) (map[string]string, error) {
-	if refresh {
-		err := updateNamespaceOwnerMap(apiContext)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	data := map[string]string{}
-	for _, key := range namespaceOwnerMap.Keys() {
-		if val, ok := namespaceOwnerMap.Get(key); ok {
-			data[key.(string)] = val.(string)
-		}
-	}
-
-	return data, nil
-}
 
 type ActionWrapper struct {
 	ClusterManager *clustermanager.Manager
