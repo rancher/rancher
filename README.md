@@ -10,8 +10,8 @@ Rancher is an open source container management platform built for organizations 
 
 ## Stable Release
 
-<!-- stable v2.15.3 DO NOT REMOVE THIS LINE -->
-* v2.15.3 - `rancher/rancher:v2.15.3` / `rancher/rancher:stable` - Read the full release [notes](https://github.com/rancher/rancher/releases/tag/v2.15.3).
+<!-- stable v2.16.0 DO NOT REMOVE THIS LINE -->
+* v2.16.0 - `rancher/rancher:v2.16.0` / `rancher/rancher:stable` - Read the full release [notes](https://github.com/rancher/rancher/releases/tag/v2.16.0).
   
 To get automated notifications of our latest release, you can watch the announcements category in our [forums](https://forums.suse.com/c/announcements/12), or subscribe to the RSS feed `https://forums.suse.com/c/announcements/12.rss`.
 
