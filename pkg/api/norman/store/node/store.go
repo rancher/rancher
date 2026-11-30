@@ -27,7 +27,7 @@ func SetupStore(schema *types.Schema) {
 		},
 		Transformer: func(apiContext *types.APIContext, schema *types.Schema, data map[string]interface{}, opt *types.QueryOptions) (map[string]interface{}, error) {
 			workload.SetPublicEndpointsFields(data)
-			setState(data)
+			SetState(data)
 			return data, nil
 		},
 	}
@@ -131,7 +131,8 @@ func format(data map[string]interface{}) {
 	data["updateTaintsFromAPI"] = &trueValue
 }
 
-func setState(data map[string]interface{}) {
+// SetState derives the scheduling state from a node in the Norman representation.
+func SetState(data map[string]interface{}) {
 	if data["state"] == "draining" {
 		return
 	}

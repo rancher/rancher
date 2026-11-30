@@ -9,6 +9,7 @@ import (
 	"github.com/rancher/rancher/pkg/api/steve/disallow"
 	"github.com/rancher/rancher/pkg/api/steve/machine"
 	"github.com/rancher/rancher/pkg/api/steve/navlinks"
+	"github.com/rancher/rancher/pkg/api/steve/nodes"
 	"github.com/rancher/rancher/pkg/api/steve/settings"
 	"github.com/rancher/rancher/pkg/api/steve/userpreferences"
 	"github.com/rancher/rancher/pkg/user"
@@ -24,6 +25,7 @@ func Setup(ctx context.Context, server *steve.Server, config *wrangler.Context, 
 	machine.Register(server, config)
 	clusterregistrationtoken.Register(server, config)
 	navlinks.Register(ctx, server)
+	nodes.Register(server)
 	settings.Register(server)
 	disallow.Register(server)
 	return catalog.Register(ctx,
