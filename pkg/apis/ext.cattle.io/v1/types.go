@@ -3,6 +3,7 @@ package v1
 
 import (
 	apiv3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -415,4 +416,284 @@ type SelfUser struct {
 // SelfUserStatus defines the most recently observed status of the SelfUser
 type SelfUserStatus struct {
 	UserID string `json:"userID,omitempty"`
+}
+
+// +genclient
+// +genclient:nonNamespaced
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+
+// SelfCluster is a read-only view of a management cluster the caller can get or list. Its name is the
+// cluster ID. It carries a fixed set of fields, copied from the management cluster.
+type SelfCluster struct {
+	metav1.TypeMeta `json:",inline"`
+	// Standard object metadata; More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#metadata.
+	// +optional
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+	// Spec holds the fields copied from the cluster's spec.
+	// +optional
+	Spec SelfClusterSpec `json:"spec,omitempty"`
+	// Status holds the fields copied from the cluster's status, and its summary.
+	// +optional
+	Status SelfClusterStatus `json:"status,omitempty"`
+}
+
+// SelfClusterSpec holds the fields of the cluster's spec that SelfCluster returns.
+type SelfClusterSpec struct {
+	// DisplayName is the human-readable name of the cluster.
+	// +optional
+	DisplayName string `json:"displayName,omitempty"`
+	// Description is the human-readable description of the cluster.
+	// +optional
+	Description string `json:"description,omitempty"`
+	// FleetWorkspaceName is the Fleet workspace of the cluster.
+	// +optional
+	FleetWorkspaceName string `json:"fleetWorkspaceName,omitempty"`
+	// Internal is true for the cluster Rancher runs in.
+	// +optional
+	Internal bool `json:"internal,omitempty"`
+	// LocalClusterAuthEndpoint is the authorized cluster endpoint configuration.
+	// +optional
+	LocalClusterAuthEndpoint SelfClusterAuthEndpoint `json:"localClusterAuthEndpoint,omitempty"`
+	// ImportedConfig holds the private registry URL of an imported cluster.
+	// +optional
+	ImportedConfig *SelfClusterImportedConfig `json:"importedConfig,omitempty"`
+	// ClusterSecrets holds the private registry URL of the cluster.
+	// +optional
+	ClusterSecrets *SelfClusterSecrets `json:"clusterSecrets,omitempty"`
+}
+
+// SelfClusterAuthEndpoint is the authorized cluster endpoint configuration of a cluster.
+type SelfClusterAuthEndpoint struct {
+	// Enabled is true when the authorized cluster endpoint is enabled.
+	// +optional
+	Enabled bool `json:"enabled"`
+	// FQDN is the fully qualified domain name of the endpoint.
+	// +optional
+	FQDN string `json:"fqdn,omitempty"`
+	// CACerts are the CA certificates of the endpoint.
+	// +optional
+	CACerts string `json:"caCerts,omitempty"`
+}
+
+// SelfClusterImportedConfig holds the private registry URL of an imported cluster.
+type SelfClusterImportedConfig struct {
+	// PrivateRegistryURL is the URL of the cluster's private registry.
+	// +optional
+	PrivateRegistryURL string `json:"privateRegistryURL,omitempty"`
+}
+
+// SelfClusterSecrets holds the private registry URL of a cluster.
+type SelfClusterSecrets struct {
+	// PrivateRegistryURL is the URL of the cluster's private registry.
+	// +optional
+	PrivateRegistryURL string `json:"privateRegistryURL,omitempty"`
+}
+
+// SelfClusterStatus holds the fields of the cluster's status that SelfCluster returns.
+type SelfClusterStatus struct {
+	// Driver is the driver of the cluster.
+	// +optional
+	Driver string `json:"driver,omitempty"`
+	// Provider is the Kubernetes distribution of the cluster.
+	// +optional
+	Provider string `json:"provider,omitempty"`
+	// Version is the Kubernetes version the cluster reports.
+	// +optional
+	Version *SelfClusterVersion `json:"version,omitempty"`
+	// Info holds aggregated cluster metadata.
+	// +optional
+	Info *SelfClusterInfo `json:"info,omitempty"`
+	// NodeCount is the number of nodes.
+	// +optional
+	NodeCount int `json:"nodeCount,omitempty"`
+	// LinuxWorkerCount is the number of Linux worker nodes.
+	// +optional
+	LinuxWorkerCount int `json:"linuxWorkerCount,omitempty"`
+	// WindowsWorkerCount is the number of Windows worker nodes.
+	// +optional
+	WindowsWorkerCount int `json:"windowsWorkerCount,omitempty"`
+	// Capacity is the total capacity of the cluster's nodes.
+	// +optional
+	Capacity corev1.ResourceList `json:"capacity,omitempty"`
+	// Allocatable is the total allocatable resources of the cluster's nodes.
+	// +optional
+	Allocatable corev1.ResourceList `json:"allocatable,omitempty"`
+	// Requested is the total resources requested by the cluster's pods.
+	// +optional
+	Requested corev1.ResourceList `json:"requested,omitempty"`
+	// Limits is the total resource limits of the cluster's pods.
+	// +optional
+	Limits corev1.ResourceList `json:"limits,omitempty"`
+	// CACert is the CA certificate of the cluster's API endpoint.
+	// +optional
+	CACert string `json:"caCert,omitempty"`
+	// Conditions are the conditions of the cluster.
+	// +optional
+	Conditions []SelfCondition `json:"conditions,omitempty"`
+	// Summary is the state of the cluster, computed from its conditions.
+	// +optional
+	Summary SelfSummary `json:"summary,omitempty"`
+}
+
+// SelfClusterVersion is the Kubernetes version a cluster reports.
+type SelfClusterVersion struct {
+	// GitVersion is the full Kubernetes version, such as v1.31.4+rke2r1.
+	// +optional
+	GitVersion string `json:"gitVersion,omitempty"`
+	// Major is the major Kubernetes version, such as 1.
+	// +optional
+	Major string `json:"major,omitempty"`
+	// Minor is the minor Kubernetes version, such as 31.
+	// +optional
+	Minor string `json:"minor,omitempty"`
+	// Platform is the operating system and architecture of the cluster's API server, such as
+	// linux/amd64.
+	// +optional
+	Platform string `json:"platform,omitempty"`
+}
+
+// SelfClusterInfo holds aggregated metadata of a cluster.
+type SelfClusterInfo struct {
+	// MachineProvider is the infrastructure provider or the cluster type.
+	// +optional
+	MachineProvider string `json:"machineProvider,omitempty"`
+	// KubernetesVersion is the Kubernetes version of the cluster.
+	// +optional
+	KubernetesVersion string `json:"kubernetesVersion,omitempty"`
+	// NodeCount is the number of nodes.
+	// +optional
+	NodeCount int `json:"nodeCount,omitempty"`
+	// Arch is the node architecture, or "mixed".
+	// +optional
+	Arch string `json:"arch,omitempty"`
+	// ProvisioningClusterRef refers to the provisioning.cattle.io cluster of the cluster.
+	// +optional
+	ProvisioningClusterRef *SelfObjectReference `json:"provisioningClusterRef,omitempty"`
+}
+
+// SelfObjectReference refers to another object.
+type SelfObjectReference struct {
+	// APIVersion is the API version of the referenced object.
+	// +optional
+	APIVersion string `json:"apiVersion,omitempty"`
+	// Kind is the kind of the referenced object.
+	// +optional
+	Kind string `json:"kind,omitempty"`
+	// Namespace is the namespace of the referenced object.
+	// +optional
+	Namespace string `json:"namespace,omitempty"`
+	// Name is the name of the referenced object.
+	// +optional
+	Name string `json:"name,omitempty"`
+}
+
+// SelfCondition is a condition copied from the source object.
+type SelfCondition struct {
+	// Type of the condition.
+	Type string `json:"type"`
+	// Status of the condition, one of True, False, Unknown.
+	Status string `json:"status"`
+	// Reason for the condition's last transition.
+	// +optional
+	Reason string `json:"reason,omitempty"`
+	// Message about the last transition.
+	// +optional
+	Message string `json:"message,omitempty"`
+	// LastUpdateTime is the last time the condition was updated.
+	// +optional
+	LastUpdateTime string `json:"lastUpdateTime,omitempty"`
+	// LastTransitionTime is the last time the condition changed status.
+	// +optional
+	LastTransitionTime string `json:"lastTransitionTime,omitempty"`
+}
+
+// SelfSummary is the state of the source object, computed from its conditions.
+type SelfSummary struct {
+	// State is the state of the object, such as "active" or "provisioning".
+	// +optional
+	State string `json:"state,omitempty"`
+	// Error is true when the object is in an error state.
+	// +optional
+	Error bool `json:"error,omitempty"`
+	// Transitioning is true while the object changes state.
+	// +optional
+	Transitioning bool `json:"transitioning,omitempty"`
+	// Message holds the messages that explain the state, joined with ":".
+	// +optional
+	Message string `json:"message,omitempty"`
+}
+
+// +genclient
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+
+// SelfProject is a read-only view of a management project the caller can get or list. Its namespace
+// is the cluster ID and its name is the project ID. It carries a fixed set of fields, copied from the
+// management project.
+type SelfProject struct {
+	metav1.TypeMeta `json:",inline"`
+	// Standard object metadata; More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#metadata.
+	// +optional
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+	// Spec holds the fields copied from the project's spec.
+	// +optional
+	Spec SelfProjectSpec `json:"spec,omitempty"`
+	// Status holds the fields copied from the project's status, and its summary.
+	// +optional
+	Status SelfProjectStatus `json:"status,omitempty"`
+}
+
+// SelfProjectSpec holds the fields of the project's spec that SelfProject returns.
+type SelfProjectSpec struct {
+	// DisplayName is the human-readable name of the project.
+	// +optional
+	DisplayName string `json:"displayName,omitempty"`
+	// Description is the human-readable description of the project.
+	// +optional
+	Description string `json:"description,omitempty"`
+	// ClusterName is the ID of the cluster the project belongs to.
+	// +optional
+	ClusterName string `json:"clusterName,omitempty"`
+}
+
+// SelfProjectStatus holds the fields of the project's status that SelfProject returns.
+type SelfProjectStatus struct {
+	// BackingNamespace is the namespace in the local cluster that holds the project's resources.
+	// +optional
+	BackingNamespace string `json:"backingNamespace,omitempty"`
+	// Conditions are the conditions of the project.
+	// +optional
+	Conditions []SelfCondition `json:"conditions,omitempty"`
+	// Summary is the state of the project, computed from its conditions.
+	// +optional
+	Summary SelfSummary `json:"summary,omitempty"`
+}
+
+// +genclient
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+
+// SelfNamespace is a read-only view of a namespace of a downstream cluster the caller can see. Its
+// namespace is the cluster ID and its name is the downstream namespace's name.
+//
+// Every item carries the label field.cattle.io/projectId with the project name when the namespace's
+// field.cattle.io/projectId annotation is set to a project of this cluster and the project name is
+// a valid label value; otherwise callers read the project from the annotation. Every item carries
+// the label fleet.cattle.io/managed when present. It carries the annotations
+// field.cattle.io/projectId and management.cattle.io/system-namespace when present. For a namespace
+// the caller can get, it also carries every other label of the namespace and the annotation
+// field.cattle.io/creatorId.
+type SelfNamespace struct {
+	metav1.TypeMeta `json:",inline"`
+	// Standard object metadata; More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#metadata.
+	// +optional
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+	// Status holds the phase of the namespace.
+	// +optional
+	Status SelfNamespaceStatus `json:"status,omitempty"`
+}
+
+// SelfNamespaceStatus holds the fields of the namespace's status that SelfNamespace returns.
+type SelfNamespaceStatus struct {
+	// Phase is the phase of the namespace, Active or Terminating.
+	// +optional
+	Phase string `json:"phase,omitempty"`
 }
