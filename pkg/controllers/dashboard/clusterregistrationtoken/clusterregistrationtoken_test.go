@@ -6,7 +6,9 @@ import (
 
 	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/features"
+	"github.com/rancher/rancher/pkg/settings"
 	"github.com/rancher/wrangler/v3/pkg/generic/fake"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 	corev1 "k8s.io/api/core/v1"
@@ -323,4 +325,52 @@ func TestEnsureCRTTokenReaderRole_StableOrderingAvoidsSpuriousUpdate(t *testing.
 	}
 
 	require.NoError(t, h.ensureCRTTokenReaderRole(namespace))
+}
+
+func TestAssignStatusTrimsAgentEnvLineEndings(t *testing.T) {
+	originalServerURL := settings.ServerURL.Get()
+	require.NoError(t, settings.ServerURL.Set("https://rancher.example.com"))
+	t.Cleanup(func() { require.NoError(t, settings.ServerURL.Set(originalServerURL)) })
+
+	cluster := &v3.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "c-test"},
+		Spec: v3.ClusterSpec{ClusterSpecBase: v3.ClusterSpecBase{
+			AgentEnvVars: []corev1.EnvVar{
+				{Name: "HTTP_PROXY", Value: "http://proxy.example.com:3128\r\n"},
+				{Name: "HTTPS_PROXY", Value: "https://proxy.example.com:3128\r"},
+				{Name: "NO_PROXY", Value: "localhost,127.0.0.1\n"},
+				{Name: "ONLY_LINE_ENDINGS", Value: "\r\n"},
+				{Name: "CUSTOM_VALUE", Value: " first\nsecond "},
+			},
+		}},
+	}
+	original := cluster.DeepCopy()
+	clusterCache := fake.NewMockNonNamespacedCacheInterface[*v3.Cluster](gomock.NewController(t))
+	clusterCache.EXPECT().Get(cluster.Name).Return(cluster, nil).Times(2)
+	h := &handler{clustersCache: clusterCache}
+	crt := &v3.ClusterRegistrationToken{
+		Spec:   v3.ClusterRegistrationTokenSpec{ClusterName: cluster.Name},
+		Status: v3.ClusterRegistrationTokenStatus{TokenSecretName: "crt-token-test"},
+	}
+
+	status, err := h.assignStatus(crt)
+	require.NoError(t, err)
+
+	linuxEnv := "HTTP_PROXY='http://proxy.example.com:3128' HTTPS_PROXY='https://proxy.example.com:3128' NO_PROXY='localhost,127.0.0.1' CUSTOM_VALUE=' first\nsecond '"
+	for _, command := range []string{status.NodeCommand, status.InsecureNodeCommand} {
+		assert.Contains(t, command, linuxEnv+" curl ")
+		assert.Contains(t, command, "| sudo "+linuxEnv+" sh ")
+	}
+	windowsEnv := "$env:HTTP_PROXY='http://proxy.example.com:3128'; $env:HTTPS_PROXY='https://proxy.example.com:3128'; $env:NO_PROXY='localhost,127.0.0.1'; $env:CUSTOM_VALUE=' first\nsecond ';"
+	for _, command := range []string{status.WindowsNodeCommand, status.InsecureWindowsNodeCommand} {
+		assert.Contains(t, command, windowsEnv+" curl.exe ")
+	}
+
+	wantDocker := "-e HTTP_PROXY='http://proxy.example.com:3128' -e HTTPS_PROXY='https://proxy.example.com:3128' -e NO_PROXY='localhost,127.0.0.1' -e CUSTOM_VALUE=' first\nsecond '"
+	assert.Equal(t, wantDocker, AgentEnvVars(cluster, Docker))
+
+	repeatedStatus, err := h.assignStatus(crt)
+	require.NoError(t, err)
+	assert.Equal(t, status, repeatedStatus)
+	assert.Equal(t, original, cluster)
 }
