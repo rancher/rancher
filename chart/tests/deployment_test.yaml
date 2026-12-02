@@ -103,6 +103,48 @@ tests:
   - equal:
       path: spec.template.spec.containers[1].image
       value: rancher/mirrored-bci-micro:16.0-23.2
+- it: should give the non-root audit sidecar read access to the audit volume
+  set:
+    auditLog:
+      enabled: true
+      destination: sidecar
+  asserts:
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: AUDIT_LOG_GROUP
+          value: "65534"
+    - equal:
+        path: spec.template.spec.containers[1].securityContext
+        value:
+          runAsNonRoot: true
+          runAsUser: 65534
+          runAsGroup: 65534
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+          seccompProfile:
+            type: RuntimeDefault
+    - contains:
+        path: spec.template.spec.containers[1].volumeMounts
+        content:
+          mountPath: /var/log/auditlog
+          name: audit-log
+          readOnly: true
+- it: should keep hostPath audit logs private and omit the sidecar
+  set:
+    auditLog:
+      enabled: true
+      destination: hostPath
+  asserts:
+    - notExists:
+        path: spec.template.spec.containers[0].env[?(@.name == "AUDIT_LOG_GROUP")]
+    - notExists:
+        path: spec.template.spec.containers[1]
+    - equal:
+        path: spec.template.spec.volumes[?(@.name == "audit-log")].hostPath.path
+        value: /var/log/rancher/audit/
 - it: should override auditLog.image.repository value when auditLog.destination is sidecar and auditLog.enabled == true and both auditLog.image.repository and auditLog.image.tag are set
   set:
     systemDefaultRegistry: ""

@@ -119,6 +119,12 @@ func main() {
 				Destination: &config.AuditLogPath,
 			},
 			&cli.IntFlag{
+				Name:        "audit-log-group",
+				Sources:     cli.EnvVars("AUDIT_LOG_GROUP"),
+				Usage:       "Numeric group ID granted read access to audit log files (0 disables group sharing)",
+				Destination: &config.AuditLogGroup,
+			},
+			&cli.IntFlag{
 				Name:        "audit-log-maxage",
 				Value:       10,
 				Sources:     cli.EnvVars("AUDIT_LOG_MAXAGE"),
