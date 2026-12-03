@@ -85,10 +85,12 @@ func (c FSCache) SyncWithControllersCache(p *v1.UIPlugin, forceUpdate bool) erro
 	}
 
 	if hasEndpoint {
-		if cacheErr := c.cacheEndpoint(&plugin); cacheErr != nil {
-			logrus.Warnf("failed to cache using the endpoint. Error: %s", cacheErr)
-			errs = errors.Join(errs, cacheErr)
+		cacheErr := c.cacheEndpoint(&plugin)
+		if cacheErr == nil {
+			return nil
 		}
+		logrus.Warnf("failed to cache using the endpoint. Error: %s", cacheErr)
+		errs = errors.Join(errs, cacheErr)
 	}
 
 	return errs
