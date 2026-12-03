@@ -182,6 +182,10 @@ func (h *tokenHandler) createTokenFromCode(r *http.Request) (TokenResponse, *oid
 		return TokenResponse{}, oidcErr
 	}
 
+	if session.RedirectURI == "" || r.Form.Get("redirect_uri") != session.RedirectURI {
+		return TokenResponse{}, oidcerror.New(oidcerror.InvalidGrant, "invalid redirect_uri")
+	}
+
 	// PKCE verification
 	code_verifier := r.Form.Get("code_verifier")
 	if session.CodeChallenge != oauth2.S256ChallengeFromVerifier(code_verifier) {
