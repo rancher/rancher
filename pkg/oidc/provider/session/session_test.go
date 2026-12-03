@@ -107,10 +107,11 @@ func TestGetAndRemove(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	now := time.Now()
 	fakeSession := Session{
-		ClientID:  "client-id",
-		TokenName: "token-name",
-		Nonce:     "nonce",
-		CreatedAt: now,
+		ClientID:    "client-id",
+		TokenName:   "token-name",
+		Nonce:       "nonce",
+		RedirectURI: "https://example.com/callback",
+		CreatedAt:   now,
 	}
 	fakeCode := "code123"
 	tests := map[string]struct {

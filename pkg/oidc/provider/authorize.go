@@ -171,6 +171,7 @@ func (h *authorizeHandler) authEndpoint(w http.ResponseWriter, r *http.Request) 
 		Scope:         params.scopes,
 		CodeChallenge: params.codeChallenge,
 		Nonce:         params.nonce,
+		RedirectURI:   params.redirectURI,
 		CreatedAt:     h.now(),
 	})
 	if err != nil {
