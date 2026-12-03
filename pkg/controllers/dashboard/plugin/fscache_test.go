@@ -5,16 +5,174 @@ import (
 	"bytes"
 	"compress/gzip"
 	"fmt"
+	"io"
 	"io/fs"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	v1 "github.com/rancher/rancher/pkg/apis/catalog.cattle.io/v1"
+	plugincontroller "github.com/rancher/rancher/pkg/generated/controllers/catalog.cattle.io/v1"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 )
+
+func TestOnPluginChangeRetriesIncompleteDownload(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		fail http.HandlerFunc
+	}{
+		{"HTTP error", func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "temporarily unavailable", http.StatusServiceUnavailable)
+		}},
+		{"interrupted response", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Length", "100")
+			_, _ = io.WriteString(w, "incomplete")
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cacheDir := useTempCacheDir(t)
+			indexEntries, anonymousEntries, previousTimeNow := Index.Entries, AnonymousIndex.Entries, timeNow
+			t.Cleanup(func() {
+				Index.Entries, AnonymousIndex.Entries, timeNow = indexEntries, anonymousEntries, previousTimeNow
+			})
+			now := time.Now().UTC()
+			timeNow = func() time.Time { return now }
+
+			var available atomic.Bool
+			mux := http.NewServeMux()
+			mux.HandleFunc("/"+PackageJSONFilename, func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, `{"version":"1.0.0"}`)
+			})
+			mux.HandleFunc("/"+FilesTxtFilename, func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, "index.js\nchunk.js\n")
+			})
+			mux.HandleFunc("/index.js", func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, "entry point")
+			})
+			mux.HandleFunc("/chunk.js", func(w http.ResponseWriter, r *http.Request) {
+				if !available.Load() {
+					tt.fail(w, r)
+					return
+				}
+				_, _ = io.WriteString(w, "chunk contents")
+			})
+			server := httptest.NewServer(mux)
+			t.Cleanup(server.Close)
+
+			const name, version, namespace = "test-plugin", "1.0.0", "cattle-ui-plugin-system"
+			plugin := &v1.UIPlugin{
+				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace, Generation: 1},
+				Spec: v1.UIPluginSpec{Plugin: v1.UIPluginEntry{
+					Name: name, Version: version, Endpoint: server.URL,
+				}},
+			}
+			controller := &retryTestController{}
+			cache := &retryTestCache{plugin: plugin.DeepCopy()}
+			h := &handler{systemNamespace: namespace, plugin: controller, pluginCache: cache}
+			_, err := h.OnPluginChange(namespace+"/"+name, plugin)
+			require.NoError(t, err)
+			require.NotNil(t, controller.updated)
+			assert.Equal(t, Pending, controller.updated.Status.CacheState)
+			assert.False(t, controller.updated.Status.Ready)
+			assert.Equal(t, 1, controller.updated.Status.RetryNumber)
+			assert.Positive(t, controller.retryAfter)
+			assert.NoDirExists(t, filepath.Join(cacheDir, name, version))
+			downloads, err := filepath.Glob(filepath.Join(cacheDir, cacheDownloadPrefix+"*"))
+			require.NoError(t, err)
+			assert.Empty(t, downloads)
+
+			available.Store(true)
+			now = now.Add(controller.retryAfter)
+			cache.plugin = controller.updated
+			_, err = h.OnPluginChange(namespace+"/"+name, cache.plugin.DeepCopy())
+			require.NoError(t, err)
+			assert.Equal(t, Cached, controller.updated.Status.CacheState)
+			assert.True(t, controller.updated.Status.Ready)
+			assert.Zero(t, controller.updated.Status.RetryNumber)
+			assert.True(t, controller.updated.Status.RetryAt.IsZero())
+			chunk, err := os.ReadFile(filepath.Join(cacheDir, name, version, "chunk.js"))
+			require.NoError(t, err)
+			assert.Equal(t, "chunk contents", string(chunk))
+		})
+	}
+}
+
+type retryTestController struct {
+	plugincontroller.UIPluginController
+	updated    *v1.UIPlugin
+	retryAfter time.Duration
+}
+
+func (c *retryTestController) UpdateStatus(plugin *v1.UIPlugin) (*v1.UIPlugin, error) {
+	c.updated = plugin.DeepCopy()
+	return c.updated, nil
+}
+
+func (c *retryTestController) EnqueueAfter(_, _ string, delay time.Duration) {
+	c.retryAfter = delay
+}
+
+type retryTestCache struct {
+	plugincontroller.UIPluginCache
+	plugin *v1.UIPlugin
+}
+
+func (c *retryTestCache) List(string, labels.Selector) ([]*v1.UIPlugin, error) {
+	return []*v1.UIPlugin{c.plugin}, nil
+}
+
+func TestCacheCompressedEndpointRetry(t *testing.T) {
+	cacheDir := useTempCacheDir(t)
+	archive := createTarGz(t, []string{"1.0.0/index.js", "1.0.0/chunk.js"})
+	var available atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if !available.Load() {
+			// Simulate a connection that ends while the archive body is being read.
+			_, _ = w.Write(archive[:len(archive)/2])
+			return
+		}
+		_, _ = w.Write(archive)
+	}))
+	t.Cleanup(server.Close)
+	plugin := &v1.UIPlugin{Spec: v1.UIPluginSpec{Plugin: v1.UIPluginEntry{
+		Name: "test-plugin", Version: "1.0.0", CompressedEndpoint: server.URL,
+	}}}
+	cache := FSCache{}
+	require.Error(t, cache.SyncWithControllersCache(plugin, true))
+	assert.NoDirExists(t, filepath.Join(cacheDir, "test-plugin", "1.0.0"))
+
+	available.Store(true)
+	require.NoError(t, cache.SyncWithControllersCache(plugin, false))
+	for _, asset := range []string{"index.js", "chunk.js"} {
+		content, err := os.ReadFile(filepath.Join(cacheDir, "test-plugin", "1.0.0", asset))
+		require.NoError(t, err)
+		assert.Equal(t, "1.0.0/"+asset, string(content))
+	}
+}
+
+func TestUntarRequiresCompleteGzipStream(t *testing.T) {
+	archive := createTarGz(t, []string{"1.0.0/index.js"})
+	// Remove the gzip trailer, leaving the tar entries and end markers intact.
+	truncated := archive[:len(archive)-8]
+	require.ErrorIs(t, Untar(t.TempDir(), bytes.NewReader(truncated)), io.ErrUnexpectedEOF)
+}
+
+func useTempCacheDir(t *testing.T) string {
+	t.Helper()
+	previousRoot := FSCacheRootDir
+	FSCacheRootDir = t.TempDir()
+	t.Cleanup(func() { FSCacheRootDir = previousRoot })
+	return FSCacheRootDir
+}
 
 func TestSyncWithIndex(t *testing.T) {
 	testCases := []struct {
@@ -25,6 +183,10 @@ func TestSyncWithIndex(t *testing.T) {
 		ShouldDelete          bool
 		ExpectedPluginDeleted string
 	}{
+		{
+			Name:         "Ignore downloads in progress",
+			FsCacheFiles: []string{filepath.Join(FSCacheRootDir, cacheDownloadPrefix+"1234", "archive")},
+		},
 		{
 			Name: "Sync index with FS cache no new entries",
 			CurrentEntries: map[string]*UIPlugin{
@@ -125,6 +287,8 @@ func TestSyncWithIndex(t *testing.T) {
 				actualPluginDeleted string
 			)
 			if tc.ShouldDelete {
+				originalRemoveAll := osRemoveAll
+				t.Cleanup(func() { osRemoveAll = originalRemoveAll })
 				osRemoveAll = func(path string) error {
 					osRemoveAllCalled = true
 					actualPluginDeleted = path
@@ -260,6 +424,8 @@ func Test_isCached(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.Name, func(t *testing.T) {
+			originalStat, originalIsDirEmpty := osStat, isDirEmpty
+			t.Cleanup(func() { osStat, isDirEmpty = originalStat, originalIsDirEmpty })
 			osStat = func(name string) (fs.FileInfo, error) {
 				return nil, tc.OsStatErr
 			}
