@@ -38,15 +38,15 @@ var k8sVersionToAutoscalerChartVersions = map[int]*k8sToAutoscalerVersion{
 	},
 	35: {
 		imageTag:     "1.35.3-16.1",
-		chartVersion: "9.59.0",
+		chartVersion: "9.56.0",
 	},
 	34: {
 		imageTag:     "1.34.5-20.1",
-		chartVersion: "9.53.0",
+		chartVersion: "9.50.1",
 	},
 	33: {
 		imageTag:     "1.33.4-20.1",
-		chartVersion: "9.51.0",
+		chartVersion: "9.50.1",
 	},
 	32: {
 		imageTag:     "1.32.7-18.1",
