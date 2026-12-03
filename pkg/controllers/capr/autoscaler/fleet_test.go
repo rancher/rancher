@@ -298,11 +298,12 @@ func (s *autoscalerSuite) TestResolveImageTagVersion_HappyPath_KnownVersion() {
 		imageTag     string
 		chartVersion string
 	}{
-		{"v1.36.0+k3s1", "1.36.2-6.1", "9.59.0"},
-		{"v1.35.0+k3s1", "1.35.3-14.1", "9.59.0"},
-		{"v1.34.0+k3s1", "1.34.5-18.1", "9.53.0"},
-		{"v1.33.0+k3s1", "1.33.4-18.1", "9.51.0"},
-		{"v1.32.0+k3s1", "1.32.7-16.1", "9.50.1"},
+		{"v1.37.0+k3s1", "1.37.0-2.1", "9.59.0"},
+		{"v1.36.0+k3s1", "1.36.2-8.1", "9.59.0"},
+		{"v1.35.0+k3s1", "1.35.3-16.1", "9.59.0"},
+		{"v1.34.0+k3s1", "1.34.5-20.1", "9.53.0"},
+		{"v1.33.0+k3s1", "1.33.4-20.1", "9.51.0"},
+		{"v1.32.0+k3s1", "1.32.7-18.1", "9.50.1"},
 	} {
 		s.Run(tt.version, func() {
 			s.setupClientForControlPlane("rke.cattle.io/v1", "RKEControlPlane", tt.version, true)
@@ -322,13 +323,13 @@ func (s *autoscalerSuite) TestResolveImageTagVersion_EdgeCase_UnknownVersion() {
 	}
 
 	result := s.h.chartVersionsForCluster(cluster)
-	s.Equal("1.35.3-14.1", result.imageTag)
+	s.Equal("1.35.3-16.1", result.imageTag)
 	s.Equal("9.59.0", result.chartVersion)
 
 	cluster = s.createTestClusterWithControlPlane("test-cluster", "default", "rke.cattle.io", "RKEControlPlane", "test-control-plane")
-	s.setupClientForControlPlane("rke.cattle.io/v1", "RKEControlPlane", "v1.37.0+k3s1", true)
+	s.setupClientForControlPlane("rke.cattle.io/v1", "RKEControlPlane", "v1.38.0+k3s1", true)
 	result = s.h.chartVersionsForCluster(cluster)
-	s.Equal("1.35.3-14.1", result.imageTag)
+	s.Equal("1.35.3-16.1", result.imageTag)
 	s.Equal("9.59.0", result.chartVersion)
 }
 
