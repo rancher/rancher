@@ -12,6 +12,25 @@ import (
 	"k8s.io/kubernetes/pkg/apis/authentication"
 )
 
+// NewAuthenticationRequiredFilter answers 401 with a WWW-Authenticate header set to challenge when
+// authentication failed. Clients read 401 as missing or invalid credentials and 403 as a user
+// without permission: kubectl, for example, runs its exec credential plugin again only on 401.
+// The filter must run before any middleware that acts on the request user, such as impersonation,
+// so that a failed authentication is never answered with 403.
+func NewAuthenticationRequiredFilter(challenge string) func(next http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+			userInfo, authed := request.UserFrom(req.Context())
+			if !authed || userInfo.GetName() == "system:cattle:error" {
+				rw.Header().Set("WWW-Authenticate", challenge)
+				util.ReturnHTTPError(rw, req, 401, ErrMustAuthenticate.Error())
+				return
+			}
+			next.ServeHTTP(rw, req)
+		})
+	}
+}
+
 func NewAuthenticatedFilter(next http.Handler) http.Handler {
 	return &authHeaderHandler{
 		next: next,
