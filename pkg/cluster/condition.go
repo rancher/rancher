@@ -144,9 +144,7 @@ func SummarizeReadyCondition(cluster *apimgmtv3.Cluster) {
 	var messages []string
 	if status != corev1.ConditionTrue {
 		for _, condition := range cons {
-			if condition.Message != "" {
-				messages = append(messages, condition.Message)
-			}
+			messages = append(messages, messageForCondition(condition))
 		}
 	}
 
@@ -179,4 +177,20 @@ func SummarizeReadyCondition(cluster *apimgmtv3.Cluster) {
 	apimgmtv3.ClusterConditionReady.SetStatus(cluster, string(ready.Status))
 	apimgmtv3.ClusterConditionReady.Message(cluster, ready.Message)
 	apimgmtv3.ClusterConditionReady.Reason(cluster, ready.Reason)
+}
+
+// messageForCondition returns a message that explains why condition is not True. Conditions are not
+// required to set a message, so fall back to the condition's reason and type to keep the aggregated
+// Ready condition diagnosable instead of leaving it with an empty message.
+func messageForCondition(condition apimgmtv3.ClusterCondition) string {
+	if condition.Message != "" {
+		return condition.Message
+	}
+	if string(condition.Type) == string(apimgmtv3.ClusterConditionConnected) {
+		return "Cluster agent is not connected"
+	}
+	if condition.Reason != "" {
+		return fmt.Sprintf("%s condition is %s: %s", condition.Type, condition.Status, condition.Reason)
+	}
+	return fmt.Sprintf("%s condition is %s", condition.Type, condition.Status)
 }
