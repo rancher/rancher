@@ -298,7 +298,7 @@ func (s *autoscalerSuite) TestResolveImageTagVersion_HappyPath_KnownVersion() {
 		imageTag     string
 		chartVersion string
 	}{
-		{"v1.37.0+k3s1", "1.37.0-2.1", "9.59.0"},
+		{"v1.37.0+k3s1", "1.37.0-2.1", "9.61.0"},
 		{"v1.36.0+k3s1", "1.36.2-8.1", "9.59.0"},
 		{"v1.35.0+k3s1", "1.35.3-16.1", "9.59.0"},
 		{"v1.34.0+k3s1", "1.34.5-20.1", "9.53.0"},

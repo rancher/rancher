@@ -30,7 +30,7 @@ type k8sToAutoscalerVersion struct {
 var k8sVersionToAutoscalerChartVersions = map[int]*k8sToAutoscalerVersion{
 	37: {
 		imageTag:     "1.37.0-2.1",
-		chartVersion: "9.59.0",
+		chartVersion: "9.61.0",
 	},
 	36: {
 		imageTag:     "1.36.2-8.1",
