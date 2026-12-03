@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -137,4 +138,29 @@ func Test_NormalizeDigest(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func Test_DefaultCacheDir(t *testing.T) {
+	origStaticDir := staticDir
+	t.Cleanup(func() { staticDir = origStaticDir })
+
+	staticDir = filepath.Join(t.TempDir(), "nonexistent")
+	assert.Equal(t, DefaultStateDir, DefaultCacheDir())
+
+	tempStatic := t.TempDir()
+	staticDir = tempStatic
+	assert.Equal(t, filepath.Join(tempStatic, CacheSubdir), DefaultCacheDir())
+}
+
+func Test_NewDiskCAS_DefaultDir(t *testing.T) {
+	origStaticDir := staticDir
+	t.Cleanup(func() { staticDir = origStaticDir })
+
+	tempStatic := t.TempDir()
+	staticDir = tempStatic
+
+	cas, err := NewDiskCAS("")
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(tempStatic, CacheSubdir), cas.rootDir)
+	assert.DirExists(t, filepath.Join(tempStatic, CacheSubdir, tmpSubdir))
 }

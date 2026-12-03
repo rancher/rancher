@@ -25,10 +25,33 @@ var (
 )
 
 const (
-	// DefaultCacheDir is the default directory where chart archives are stored by their SHA-256 digest.
-	DefaultCacheDir = "management-state/catalog-cache-sha256"
-	tmpSubdir       = "tmp"
+	// DefaultStateDir is the fallback directory where chart archives are stored by their SHA-256 digest
+	// when no static local-catalogs directory or environment override is available (e.g. in local development).
+	DefaultStateDir = "management-state/catalog-cache-sha256"
+
+	// K8sStaticDir is the default directory in Kubernetes pods where the rancher-assets volume is mounted.
+	K8sStaticDir = "/var/lib/rancher-data/local-catalogs/v2"
+
+	// CacheSubdir is the subfolder within K8sStaticDir used for CAS cache.
+	// Kubernetes resource names cannot start with a dot, ensuring no collision with ClusterRepos.
+	CacheSubdir = ".cache"
+
+	tmpSubdir = "tmp"
 )
+
+// using a variable eases unit testing
+var staticDir = K8sStaticDir
+
+// DefaultCacheDir returns the directory where chart archives are stored by default.
+// If /var/lib/rancher-data/local-catalogs/v2 exists and is a directory (Kubernetes deployment),
+// /var/lib/rancher-data/local-catalogs/v2/.cache is used.
+// Otherwise, it falls back to management-state/catalog-cache-sha256 (local dev / Docker).
+func DefaultCacheDir() string {
+	if s, err := os.Stat(staticDir); err == nil && s.IsDir() {
+		return filepath.Join(staticDir, CacheSubdir)
+	}
+	return DefaultStateDir
+}
 
 // CAS provides content-addressable storage for Helm chart archives keyed by their SHA-256 digest.
 type CAS interface {
@@ -45,7 +68,7 @@ type DiskCAS struct {
 // NewDiskCAS creates a new DiskCAS with the specified root directory.
 func NewDiskCAS(rootDir string) (*DiskCAS, error) {
 	if rootDir == "" {
-		rootDir = DefaultCacheDir
+		rootDir = DefaultCacheDir()
 	}
 	tmpDir := filepath.Join(rootDir, tmpSubdir)
 	if err := os.MkdirAll(tmpDir, 0o755); err != nil {
