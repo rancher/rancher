@@ -25,6 +25,8 @@ import (
 const (
 	minWait = 10 * time.Second
 	maxWait = 30 * time.Minute
+
+	cacheFailureMessage = "Failed to cache plugin"
 )
 
 var timeNow = time.Now
@@ -135,7 +137,7 @@ func (h *handler) OnPluginChange(key string, plugin *v1.UIPlugin) (*v1.UIPlugin,
 		return plugin, nil
 	} else if err != nil {
 		plugin.Status.Ready = false
-		plugin.Status.Error = "Failed to cache plugin"
+		plugin.Status.Error = fmt.Sprintf("%s: %v", cacheFailureMessage, err)
 		return h.retry(plugin, err)
 	}
 

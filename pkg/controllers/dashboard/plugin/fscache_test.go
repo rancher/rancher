@@ -120,6 +120,8 @@ func TestSyncWithIndex(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.Name, func(t *testing.T) {
+			originalRemoveAll := osRemoveAll
+			t.Cleanup(func() { osRemoveAll = originalRemoveAll })
 			var (
 				osRemoveAllCalled   bool
 				actualPluginDeleted string
@@ -260,6 +262,8 @@ func Test_isCached(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.Name, func(t *testing.T) {
+			originalStat, originalIsDirEmpty := osStat, isDirEmpty
+			t.Cleanup(func() { osStat, isDirEmpty = originalStat, originalIsDirEmpty })
 			osStat = func(name string) (fs.FileInfo, error) {
 				return nil, tc.OsStatErr
 			}
