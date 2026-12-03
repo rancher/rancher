@@ -127,6 +127,82 @@ tests:
   - equal:
       path: spec.template.spec.containers[1].imagePullPolicy
       value: Never
+- it: should prepare a group-readable audit file before the non-root sidecar starts
+  set:
+    auditLog.enabled: true
+    auditLog.destination: sidecar
+  asserts:
+  - equal:
+      path: spec.template.spec.initContainers[1].name
+      value: audit-log-init
+  - contains:
+      path: spec.template.spec.initContainers[1].volumeMounts
+      content:
+        name: audit-log
+        mountPath: /var/log/auditlog
+  - matchRegex:
+      path: spec.template.spec.initContainers[1].args[0]
+      pattern: 'chgrp 65534 "\$dir" "\$log"\nchmod 2750 "\$dir"\nchmod 0640 "\$log"'
+  - equal:
+      path: spec.template.spec.containers[1].securityContext
+      value:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+        seccompProfile:
+          type: RuntimeDefault
+  - contains:
+      path: spec.template.spec.containers[1].volumeMounts
+      content:
+        name: audit-log
+        mountPath: /var/log/auditlog
+        readOnly: true
+  - contains:
+      path: spec.template.spec.volumes
+      content:
+        name: audit-log
+        emptyDir: {}
+- it: should keep hostPath audit logging on the Rancher container
+  set:
+    auditLog.enabled: true
+    auditLog.destination: hostPath
+  asserts:
+  - lengthEqual:
+      path: spec.template.spec.initContainers
+      count: 1
+  - lengthEqual:
+      path: spec.template.spec.containers
+      count: 1
+  - contains:
+      path: spec.template.spec.containers[0].env
+      content:
+        name: AUDIT_LOG_ENABLED
+        value: "true"
+  - contains:
+      path: spec.template.spec.volumes
+      content:
+        name: audit-log
+        hostPath:
+          path: /var/log/rancher/audit/
+          type: DirectoryOrCreate
+- it: should not configure an audit log volume when audit logging is disabled
+  set:
+    auditLog.enabled: false
+  asserts:
+  - lengthEqual:
+      path: spec.template.spec.initContainers
+      count: 1
+  - lengthEqual:
+      path: spec.template.spec.containers
+      count: 1
+  - notContains:
+      path: spec.template.spec.volumes
+      content:
+        name: audit-log
+      any: true
 - it: should not have command arg "--no-cacerts" when using private CA
   set:
     privateCA: "true"
