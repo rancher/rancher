@@ -15,7 +15,7 @@ import (
 	capi "sigs.k8s.io/cluster-api/api/core/v1beta2"
 )
 
-func TestImportedLabelSyncSkipsAClusterCreatedAgainUnderTheSameName(t *testing.T) {
+func TestLifecycleLabelSyncSkipsAClusterCreatedAgainUnderTheSameName(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	clusterCache := fake.NewMockNonNamespacedCacheInterface[*apimgmtv3.Cluster](ctrl)
 	clusterCache.EXPECT().Get("c-m-test").Return(&apimgmtv3.Cluster{
@@ -26,18 +26,18 @@ func TestImportedLabelSyncSkipsAClusterCreatedAgainUnderTheSameName(t *testing.T
 	h := &handler{clusterName: "c-m-test", clusterUID: "uid-old", clusterCache: clusterCache}
 	node := &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: "node-1", Labels: map[string]string{}, Annotations: map[string]string{}}}
 
-	out, err := h.ImportedLabelSync("node-1", node)
+	out, err := h.lifecycleLabelSync("node-1", node)
 
 	require.NoError(t, err)
 	assert.Same(t, node, out)
 }
 
-// TestImportedLabelSyncV2provStampsCAPILabels is the controller half of the rancher/rancher#58320
+// TestLifecycleLabelSyncV2provStampsCAPILabels is the controller half of the rancher/rancher#58320
 // guard (the planner half is in config_test.go). For a v2prov cluster, which has no CAPIClusterOwner
 // labels, the controller resolves the backing CAPI Cluster/Machine via the provisioning-cluster
 // index and stamps the CAPI plan.cattle.io/* labels onto the Node over the API. That's what lets the
 // planner stop putting those labels in node-label without losing them.
-func TestImportedLabelSyncV2provStampsCAPILabels(t *testing.T) {
+func TestLifecycleLabelSyncV2provStampsCAPILabels(t *testing.T) {
 	const (
 		mgmtName    = "c-m-test"
 		capiName    = "my-cluster"
@@ -97,7 +97,7 @@ func TestImportedLabelSyncV2provStampsCAPILabels(t *testing.T) {
 		Name: nodeName, Labels: map[string]string{}, Annotations: map[string]string{},
 	}}
 
-	_, err := h.ImportedLabelSync(nodeName, node)
+	_, err := h.lifecycleLabelSync(nodeName, node)
 	require.NoError(t, err)
 	require.NotNil(t, updated, "expected the node to be updated with lifecycle labels")
 
@@ -111,13 +111,13 @@ func TestImportedLabelSyncV2provStampsCAPILabels(t *testing.T) {
 	assert.Equal(t, machineName, updated.Labels["plan.cattle.io/machine-name"])
 }
 
-// TestImportedLabelSyncImportedFallsBackToMgmtV3 guards the imported-cluster path. A plain imported
+// TestLifecycleLabelSyncImportedFallsBackToMgmtV3 guards the imported-cluster path. A plain imported
 // RKE2/K3s cluster has no CAPIClusterOwner labels but still has a provisioning.cattle.io Cluster
 // shell, so capiClusterRef resolves a reference even though there's no cluster.x-k8s.io CAPI Cluster.
 // The handler must fall through to the mgmt v3 Cluster + mgmt v3 Node and still stamp the labels.
 // Returning early on the NotFound CAPI cluster (the earlier bug) left imported Nodes unlabelled,
 // which broke etcd snapshot back-population.
-func TestImportedLabelSyncImportedFallsBackToMgmtV3(t *testing.T) {
+func TestLifecycleLabelSyncImportedFallsBackToMgmtV3(t *testing.T) {
 	const (
 		mgmtName     = "c-m-test"
 		mgmtNodeName = "machine-xyz"
@@ -168,7 +168,7 @@ func TestImportedLabelSyncImportedFallsBackToMgmtV3(t *testing.T) {
 		Name: nodeName, Labels: map[string]string{}, Annotations: map[string]string{},
 	}}
 
-	_, err := h.ImportedLabelSync(nodeName, node)
+	_, err := h.lifecycleLabelSync(nodeName, node)
 	require.NoError(t, err)
 	require.NotNil(t, updated, "imported node must still be labelled via the mgmt v3 fallback, not skipped")
 
@@ -179,9 +179,9 @@ func TestImportedLabelSyncImportedFallsBackToMgmtV3(t *testing.T) {
 	assert.Equal(t, mgmtName, updated.Labels["plan.cattle.io/cluster-name"])
 }
 
-// TestImportedLabelSyncSkipsNonRke2NonAdministratedCluster: a cluster that is neither rke2/k3s nor
+// TestLifecycleLabelSyncSkipsNonRke2NonAdministratedCluster: a cluster that is neither rke2/k3s nor
 // administrated (Driver "imported", no annotation) must be left untouched.
-func TestImportedLabelSyncSkipsNonRke2NonAdministratedCluster(t *testing.T) {
+func TestLifecycleLabelSyncSkipsNonRke2NonAdministratedCluster(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	clusterCache := fake.NewMockNonNamespacedCacheInterface[*apimgmtv3.Cluster](ctrl)
 	clusterCache.EXPECT().Get("c-m-test").Return(&apimgmtv3.Cluster{
@@ -192,15 +192,15 @@ func TestImportedLabelSyncSkipsNonRke2NonAdministratedCluster(t *testing.T) {
 	h := &handler{clusterName: "c-m-test", clusterUID: "uid-1", clusterCache: clusterCache}
 	node := &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: "node-1", Labels: map[string]string{}, Annotations: map[string]string{}}}
 
-	out, err := h.ImportedLabelSync("node-1", node)
+	out, err := h.lifecycleLabelSync("node-1", node)
 
 	require.NoError(t, err)
 	assert.Same(t, node, out)
 }
 
-// TestImportedLabelSyncV2provWaitsForMachineNodeRef: when a Machine exists but hasn't claimed this
+// TestLifecycleLabelSyncV2provWaitsForMachineNodeRef: when a Machine exists but hasn't claimed this
 // Node yet, the handler waits instead of stamping the wrong (mgmt v3) values.
-func TestImportedLabelSyncV2provWaitsForMachineNodeRef(t *testing.T) {
+func TestLifecycleLabelSyncV2provWaitsForMachineNodeRef(t *testing.T) {
 	const (
 		mgmtName = "c-m-test"
 		capiName = "my-cluster"
@@ -251,15 +251,15 @@ func TestImportedLabelSyncV2provWaitsForMachineNodeRef(t *testing.T) {
 		Name: nodeName, Labels: map[string]string{}, Annotations: map[string]string{},
 	}}
 
-	out, err := h.ImportedLabelSync(nodeName, node)
+	out, err := h.lifecycleLabelSync(nodeName, node)
 	require.NoError(t, err)
 	assert.Same(t, node, out, "node must be returned unchanged while waiting for the Machine NodeRef")
 }
 
-// TestImportedLabelSyncV2provWaitsWhenNoMachinesYet: a v2prov CAPI Cluster with no Machines yet makes
+// TestLifecycleLabelSyncV2provWaitsWhenNoMachinesYet: a v2prov CAPI Cluster with no Machines yet makes
 // the handler wait instead of stamping the wrong (mgmt v3) labels. Pins the no-fallthrough rule for
 // CAPI-backed clusters.
-func TestImportedLabelSyncV2provWaitsWhenNoMachinesYet(t *testing.T) {
+func TestLifecycleLabelSyncV2provWaitsWhenNoMachinesYet(t *testing.T) {
 	const (
 		mgmtName = "c-m-test"
 		capiName = "my-cluster"
@@ -303,14 +303,14 @@ func TestImportedLabelSyncV2provWaitsWhenNoMachinesYet(t *testing.T) {
 		Name: nodeName, Labels: map[string]string{}, Annotations: map[string]string{},
 	}}
 
-	out, err := h.ImportedLabelSync(nodeName, node)
+	out, err := h.lifecycleLabelSync(nodeName, node)
 	require.NoError(t, err)
 	assert.Same(t, node, out, "node must be returned unchanged while the CAPI cluster has no Machines yet")
 }
 
-// TestImportedLabelSyncV2provMissingProvClusterErrors: an administrated cluster must have a
+// TestLifecycleLabelSyncV2provMissingProvClusterErrors: an administrated cluster must have a
 // provisioning Cluster, so resolving none is an error rather than a silent mgmt v3 fallback.
-func TestImportedLabelSyncV2provMissingProvClusterErrors(t *testing.T) {
+func TestLifecycleLabelSyncV2provMissingProvClusterErrors(t *testing.T) {
 	const mgmtName = "c-m-test"
 
 	ctrl := gomock.NewController(t)
@@ -337,6 +337,6 @@ func TestImportedLabelSyncV2provMissingProvClusterErrors(t *testing.T) {
 		Name: "node-1", Labels: map[string]string{}, Annotations: map[string]string{},
 	}}
 
-	_, err := h.ImportedLabelSync("node-1", node)
+	_, err := h.lifecycleLabelSync("node-1", node)
 	require.Error(t, err)
 }

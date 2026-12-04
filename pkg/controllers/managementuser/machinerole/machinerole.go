@@ -47,10 +47,13 @@ func Register(ctx context.Context, userCtx *config.UserContext, capiCtx *wrangle
 		capiClusterCache: capiCtx.CAPI.Cluster().Cache(),
 		capiMachineCache: capiCtx.CAPI.Machine().Cache(),
 	}
-	userCtx.Corew.Node().OnChange(ctx, "machine-lifecycle-label", h.ImportedLabelSync)
+	userCtx.Corew.Node().OnChange(ctx, "machine-lifecycle-label", h.lifecycleLabelSync)
 }
 
-func (h *handler) ImportedLabelSync(_ string, node *corev1.Node) (*corev1.Node, error) {
+// lifecycleLabelSync stamps the plan.cattle.io/* lifecycle labels onto the downstream Node over the
+// API for rke2/k3s clusters (plain imported, turtles and v2prov), so the planner can keep them out
+// of node-label without restarting rke2 (rancher/rancher#58320).
+func (h *handler) lifecycleLabelSync(_ string, node *corev1.Node) (*corev1.Node, error) {
 	if node == nil || node.DeletionTimestamp != nil || node.Labels == nil || node.Annotations == nil {
 		return node, nil
 	}
