@@ -85,6 +85,9 @@ jobs:
       - name: Run tests
         env:
           CATTLE_AGENT_IMAGE: "${{ env.IMAGE_AGENT}}:${{ env.TAG }}"
+          # Keep CI on public releases when the latest KDM version is Prime-only.
+          RKE2_PINNED_VERSION: "v1.33.13+rke2r2"
+          K3S_PINNED_VERSION: "v1.33.13+k3s2"
         run: |
           set -eo pipefail
           ./scripts/container-run provisioning-tests | tee provtest_output.txt
