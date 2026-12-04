@@ -7,6 +7,7 @@ import (
 
 	apimgmtv3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/capr"
+	pkgcluster "github.com/rancher/rancher/pkg/cluster"
 	provcluster "github.com/rancher/rancher/pkg/controllers/provisioningv2/cluster"
 	capicontrollers "github.com/rancher/rancher/pkg/generated/controllers/cluster.x-k8s.io/v1beta2"
 	mgmtcontrollers "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
@@ -64,7 +65,11 @@ func (h *handler) ImportedLabelSync(_ string, node *corev1.Node) (*corev1.Node, 
 		return node, nil
 	}
 
-	if cluster.Status.Driver != apimgmtv3.ClusterDriverK3s && cluster.Status.Driver != apimgmtv3.ClusterDriverRke2 {
+	// Only stamp rke2/k3s clusters. v2prov clusters report Driver "imported", so IsAdministrated is
+	// needed to catch them; without it the controller leaves v2prov nodes unlabelled (#58320).
+	if cluster.Status.Driver != apimgmtv3.ClusterDriverK3s &&
+		cluster.Status.Driver != apimgmtv3.ClusterDriverRke2 &&
+		!pkgcluster.IsAdministrated(cluster) {
 		return node, err
 	}
 
@@ -77,10 +82,8 @@ func (h *handler) ImportedLabelSync(_ string, node *corev1.Node) (*corev1.Node, 
 		return node, nil
 	}
 
+	// node.Labels is non-nil here (guarded above), and DeepCopy preserves that.
 	newMgmtNode := node.DeepCopy()
-	if newMgmtNode.Labels == nil {
-		newMgmtNode.Labels = map[string]string{}
-	}
 
 	lifecycleLabels, err := planv1alpha1.ObjToClusterLifecycleLabels(clusterObj)
 	if err != nil {
