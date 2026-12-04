@@ -50,14 +50,31 @@ func Resolve(image string) string {
 // If either is not found, it returns the image.
 func ResolveWithCluster(image string, cluster *apisv3.Cluster) string {
 	reg := pkgcluster.GetPrivateRegistryURL(cluster)
-	if reg != "" && !strings.HasPrefix(image, reg) {
-		// Images from Dockerhub Library repo, we add rancher prefix when using private registry
-		if !strings.Contains(image, "/") {
-			image = "rancher/" + image
-		}
-		return path.Join(reg, image)
+	if reg == "" {
+		return image
 	}
-	return image
+	if image == reg || strings.HasPrefix(image, reg+"/") {
+		return image
+	}
+
+	image, hadRegistry := trimRegistry(image)
+	if !hadRegistry && !strings.Contains(image, "/") {
+		// Images from Dockerhub Library repo, we add rancher prefix when using private registry
+		image = "rancher/" + image
+	}
+	return path.Join(reg, image)
+}
+
+func trimRegistry(image string) (string, bool) {
+	slash := strings.IndexByte(image, '/')
+	if slash == -1 {
+		return image, false
+	}
+	first := image[:slash]
+	if strings.ContainsAny(first, ".:") || first == "localhost" {
+		return image[slash+1:], true
+	}
+	return image, false
 }
 
 // GetArtifacts fetches the list of container images/oci chart urls used in the sources provided in the chartsPath,

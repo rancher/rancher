@@ -7,6 +7,7 @@ import (
 	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	v1 "github.com/rancher/rancher/pkg/apis/provisioning.cattle.io/v1"
 	rkev1 "github.com/rancher/rancher/pkg/apis/rke.cattle.io/v1"
+	"github.com/rancher/rancher/pkg/settings"
 	"github.com/rancher/wrangler/v3/pkg/generic/fake"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -290,6 +291,62 @@ func TestController_createNewCluster(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestController_createNewClusterResolvesAssetsImageWithClusterRegistry(t *testing.T) {
+	const assetsImage = "rancher/rancher-assets:v2.16-20261126T1714Z"
+
+	origRegistry := settings.SystemDefaultRegistry.Get()
+	origAssetsImage := settings.AssetsImage.Get()
+	t.Cleanup(func() {
+		require.NoError(t, settings.SystemDefaultRegistry.Set(origRegistry))
+		require.NoError(t, settings.AssetsImage.Set(origAssetsImage))
+	})
+	require.NoError(t, settings.SystemDefaultRegistry.Set("r1.com"))
+	require.NoError(t, settings.AssetsImage.Set("r1.com/"+assetsImage))
+
+	mockCtrl := gomock.NewController(t)
+	clusterCache := fake.NewMockNonNamespacedCacheInterface[*v3.Cluster](mockCtrl)
+	clusterCache.EXPECT().Get(gomock.AssignableToTypeOf("")).Return(&v3.Cluster{}, nil).AnyTimes()
+	featureCache := fake.NewMockNonNamespacedCacheInterface[*v3.Feature](mockCtrl)
+	rkeLockedValue := true
+	featureCache.EXPECT().Get(gomock.AssignableToTypeOf("")).Return(&v3.Feature{
+		ObjectMeta: metav1.ObjectMeta{Name: "rke2"},
+		Status:     v3.FeatureStatus{LockedValue: &rkeLockedValue},
+	}, nil).AnyTimes()
+
+	provClusterCache := fake.NewMockCacheInterface[*v1.Cluster](mockCtrl)
+	provClusterCache.EXPECT().GetByIndex(ByCluster, gomock.Any()).Return(nil, nil).AnyTimes()
+	h := handler{
+		clusterCache:     provClusterCache,
+		mgmtClusterCache: clusterCache,
+		featureCache:     featureCache,
+	}
+
+	cluster := &v1.Cluster{
+		ObjectMeta: metav1.ObjectMeta{},
+		Spec: v1.ClusterSpec{
+			RKEConfig: &v1.RKEConfig{
+				ClusterConfiguration: rkev1.ClusterConfiguration{
+					MachineGlobalConfig: rkev1.GenericMap{
+						Data: map[string]any{
+							"system-default-registry": "r2.com",
+						},
+					},
+				},
+			},
+		},
+	}
+
+	obj, _, err := h.createNewCluster(cluster, cluster.Status, v3.ClusterSpec{})
+	require.NoError(t, err)
+	require.NotEmpty(t, obj)
+
+	jsonData, err := json.Marshal(obj[0])
+	require.NoError(t, err)
+	var legacyCluster v3.Cluster
+	require.NoError(t, json.Unmarshal(jsonData, &legacyCluster))
+	assert.Equal(t, "r2.com/"+assetsImage, legacyCluster.Spec.DesiredAssetsImage)
 }
 
 func Test_byCloudCredentialIndex(t *testing.T) {
