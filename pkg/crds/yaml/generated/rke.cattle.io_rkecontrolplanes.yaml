@@ -95,6 +95,29 @@ spec:
                   type: object
                 nullable: true
                 type: array
+              chartConfigs:
+                additionalProperties:
+                  description: ChartConfig contains HelmChartConfig fields that are
+                    not chart values.
+                  properties:
+                    failurePolicy:
+                      description: |-
+                        FailurePolicy controls how the Helm controller handles a failed chart
+                        installation or upgrade. The HelmChartConfig policy overrides the
+                        policy on the HelmChart it configures.
+                      enum:
+                      - abort
+                      - reinstall
+                      - retry
+                      nullable: true
+                      type: string
+                  type: object
+                description: |-
+                  ChartConfigs is a map whose keys correspond to charts to be installed
+                  by the distro, with values corresponding to the HelmChartConfig fields
+                  that are not chart values.
+                nullable: true
+                type: object
               chartValues:
                 description: |-
                   ChartValues is a map whose keys correspond to charts to be installed
@@ -974,6 +997,29 @@ spec:
                       type: object
                     nullable: true
                     type: array
+                  chartConfigs:
+                    additionalProperties:
+                      description: ChartConfig contains HelmChartConfig fields that
+                        are not chart values.
+                      properties:
+                        failurePolicy:
+                          description: |-
+                            FailurePolicy controls how the Helm controller handles a failed chart
+                            installation or upgrade. The HelmChartConfig policy overrides the
+                            policy on the HelmChart it configures.
+                          enum:
+                          - abort
+                          - reinstall
+                          - retry
+                          nullable: true
+                          type: string
+                      type: object
+                    description: |-
+                      ChartConfigs is a map whose keys correspond to charts to be installed
+                      by the distro, with values corresponding to the HelmChartConfig fields
+                      that are not chart values.
+                    nullable: true
+                    type: object
                   chartValues:
                     description: |-
                       ChartValues is a map whose keys correspond to charts to be installed

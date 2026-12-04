@@ -253,6 +253,10 @@ func reconcileClusterSpecEtcdRestore(cluster *provv1.Cluster, desiredSpec provv1
 		changed = true
 		cluster.Spec.RKEConfig.ChartValues = desiredSpec.RKEConfig.ChartValues
 	}
+	if !equality.Semantic.DeepEqual(cluster.Spec.RKEConfig.ChartConfigs, desiredSpec.RKEConfig.ChartConfigs) {
+		changed = true
+		cluster.Spec.RKEConfig.ChartConfigs = desiredSpec.RKEConfig.ChartConfigs
+	}
 	if !equality.Semantic.DeepEqual(cluster.Spec.RKEConfig.Registries, desiredSpec.RKEConfig.Registries) {
 		changed = true
 		cluster.Spec.RKEConfig.Registries = desiredSpec.RKEConfig.Registries

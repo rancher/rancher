@@ -28,6 +28,9 @@ func provResources() map[string]any {
 				"kubernetesVersion": kubernetesVersion,
 				"rkeConfig": map[string]any{
 					"additionalManifest": "# manifest",
+					"chartConfigs": map[string]any{
+						"rke2-cilium": map[string]any{"failurePolicy": "abort"},
+					},
 					"machineGlobalConfig": map[string]any{
 						"cni": "calico",
 					},
@@ -211,11 +214,12 @@ func TestResolveWildcard(t *testing.T) {
 			got = append(got, join(m.Path))
 		}
 
-		// Only the three writable fields provResources populates, and nothing else it contains
+		// Only the four writable fields provResources populates, and nothing else it contains
 		// (metadata, machinePools, the empty shapes).
 		assert.ElementsMatch(t, []string{
 			"spec/kubernetesVersion",
 			"spec/rkeConfig/additionalManifest",
+			"spec/rkeConfig/chartConfigs",
 			"spec/rkeConfig/machineGlobalConfig",
 		}, got)
 	})
