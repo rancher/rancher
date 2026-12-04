@@ -1167,3 +1167,34 @@ func slicesContains(s []string, v string) bool {
 	}
 	return false
 }
+
+// TestAddLabelsLatchDecodeErrorFails: a corrupt applied config.yaml makes addLabels fail instead of
+// silently dropping the labels (which would restart rke2).
+func TestAddLabelsLatchDecodeErrorFails(t *testing.T) {
+	const k8sVersion = "v1.31.2+rke2r1"
+	cp := &rkev1.RKEControlPlane{
+		Spec:   rkev1.RKEControlPlaneSpec{KubernetesVersion: k8sVersion},
+		Status: rkev1.RKEControlPlaneStatus{AgentConnected: true},
+	}
+	cluster := &capi.Cluster{
+		TypeMeta:   metav1.TypeMeta{Kind: "Cluster", APIVersion: capi.GroupVersion.String()},
+		ObjectMeta: metav1.ObjectMeta{Name: "z1-dev", Namespace: "fleet-default"},
+	}
+	entry := &planEntry{
+		Machine: &capi.Machine{
+			TypeMeta:   metav1.TypeMeta{Kind: "Machine", APIVersion: capi.GroupVersion.String()},
+			ObjectMeta: metav1.ObjectMeta{Name: "m1", UID: "uid-1"},
+			Status:     capi.MachineStatus{NodeInfo: &corev1.NodeSystemInfo{KubeletVersion: k8sVersion}},
+		},
+		// Steady state (applied plan present, kubelet up to date) so the latch path decodes the file.
+		Plan: &plan.Node{AppliedPlan: &plan.NodePlan{Files: []plan.File{{
+			Path:    "/etc/rancher/rke2/config.yaml.d/50-rancher.yaml",
+			Content: "not-valid-base64!!!",
+		}}}},
+		Metadata: &plan.Metadata{Annotations: map[string]string{}},
+	}
+
+	if err := addLabels(map[string]any{}, cp, cluster, entry); err == nil {
+		t.Fatal("expected addLabels to fail on a corrupt applied config.yaml, got nil")
+	}
+}
