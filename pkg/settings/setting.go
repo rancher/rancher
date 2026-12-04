@@ -518,6 +518,19 @@ func PrefixPrivateRegistry(image string) string {
 	return private + "/" + image
 }
 
+// AssetsImageWithoutSystemDefaultRegistry returns the charts-image setting without the system default registry in
+// front of it. The Rancher chart writes that registry into the setting (CATTLE_CHARTS_IMAGE), unlike the agent image,
+// and the image of a downstream cluster is resolved for the registry of that cluster, which may be another one. Only
+// the exact registry is removed, at a "/" boundary: a setting with any other registry is returned as it is.
+func AssetsImageWithoutSystemDefaultRegistry() string {
+	image := AssetsImage.Get()
+	registry := strings.TrimSuffix(SystemDefaultRegistry.Get(), "/")
+	if registry == "" {
+		return image
+	}
+	return strings.TrimPrefix(image, registry+"/")
+}
+
 // IsRelease returns true if the running server is a released version of rancher.
 func IsRelease() bool {
 	return !strings.Contains(ServerVersion.Get(), "head") && releasePattern.MatchString(ServerVersion.Get())
