@@ -52,9 +52,10 @@ func TestImportedLabelSyncV2provStampsCAPILabels(t *testing.T) {
 
 	clusterCache := fake.NewMockNonNamespacedCacheInterface[*apimgmtv3.Cluster](ctrl)
 	clusterCache.EXPECT().Get(mgmtName).Return(&apimgmtv3.Cluster{
-		// No CAPIClusterOwner labels: this is v2prov, not turtles-imported.
-		ObjectMeta: metav1.ObjectMeta{Name: mgmtName, UID: "uid-1"},
-		Status:     apimgmtv3.ClusterStatus{Driver: apimgmtv3.ClusterDriverRke2},
+		// Real v2prov: Driver "imported" + administrated annotation (not Driver rke2), no CAPIClusterOwner.
+		ObjectMeta: metav1.ObjectMeta{Name: mgmtName, UID: "uid-1",
+			Annotations: map[string]string{"provisioning.cattle.io/administrated": "true"}},
+		Status: apimgmtv3.ClusterStatus{Driver: apimgmtv3.ClusterDriverImported},
 	}, nil)
 
 	// The mgmt cluster name isn't the CAPI cluster name; it resolves through the provisioning cluster.
@@ -186,4 +187,151 @@ func TestImportedLabelSyncImportedFallsBackToMgmtV3(t *testing.T) {
 	assert.Equal(t, "Node", updated.Labels["plan.cattle.io/machine-kind"])
 	assert.Equal(t, mgmtNodeName, updated.Labels["plan.cattle.io/machine-name"])
 	assert.Equal(t, mgmtName, updated.Labels["plan.cattle.io/cluster-name"])
+}
+
+// TestImportedLabelSyncSkipsNonRke2NonAdministratedCluster: a cluster that is neither rke2/k3s nor
+// administrated (Driver "imported", no annotation) must be left untouched.
+func TestImportedLabelSyncSkipsNonRke2NonAdministratedCluster(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	clusterCache := fake.NewMockNonNamespacedCacheInterface[*apimgmtv3.Cluster](ctrl)
+	clusterCache.EXPECT().Get("c-m-test").Return(&apimgmtv3.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "c-m-test", UID: "uid-1"},
+		Status:     apimgmtv3.ClusterStatus{Driver: apimgmtv3.ClusterDriverImported},
+	}, nil)
+	// No other clients wired: if the guard lets this through, the stamping path panics on nil caches.
+	h := &handler{clusterName: "c-m-test", clusterUID: "uid-1", clusterCache: clusterCache}
+	node := &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: "node-1", Labels: map[string]string{}, Annotations: map[string]string{}}}
+
+	out, err := h.ImportedLabelSync("node-1", node)
+
+	require.NoError(t, err)
+	assert.Same(t, node, out)
+}
+
+// TestImportedLabelSyncV2provWaitsForMachineNodeRef: when a Machine exists but hasn't claimed this
+// Node yet, the handler waits instead of stamping the wrong (mgmt v3) values.
+func TestImportedLabelSyncV2provWaitsForMachineNodeRef(t *testing.T) {
+	const (
+		mgmtName = "c-m-test"
+		capiName = "my-cluster"
+		capiNS   = "fleet-default"
+		nodeName = "node-1"
+	)
+
+	ctrl := gomock.NewController(t)
+
+	clusterCache := fake.NewMockNonNamespacedCacheInterface[*apimgmtv3.Cluster](ctrl)
+	clusterCache.EXPECT().Get(mgmtName).Return(&apimgmtv3.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: mgmtName, UID: "uid-1",
+			Annotations: map[string]string{"provisioning.cattle.io/administrated": "true"}},
+		Status: apimgmtv3.ClusterStatus{Driver: apimgmtv3.ClusterDriverImported},
+	}, nil)
+
+	provClusterCache := fake.NewMockCacheInterface[*provv1.Cluster](ctrl)
+	provClusterCache.EXPECT().GetByIndex(provcluster.ByCluster, mgmtName).Return([]*provv1.Cluster{
+		{ObjectMeta: metav1.ObjectMeta{Name: capiName, Namespace: capiNS}},
+	}, nil)
+
+	capiClusterCache := fake.NewMockCacheInterface[*capi.Cluster](ctrl)
+	capiClusterCache.EXPECT().Get(capiNS, capiName).Return(&capi.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: capiName, Namespace: capiNS},
+	}, nil)
+
+	// A Machine exists but its NodeRef points at a different node.
+	capiMachineCache := fake.NewMockCacheInterface[*capi.Machine](ctrl)
+	capiMachineCache.EXPECT().List(capiNS, gomock.Any()).Return([]*capi.Machine{
+		{
+			ObjectMeta: metav1.ObjectMeta{Name: "my-cluster-pool-other", Namespace: capiNS,
+				Labels: map[string]string{capi.ClusterNameLabel: capiName}},
+			Status: capi.MachineStatus{NodeRef: capi.MachineNodeReference{Name: "some-other-node"}},
+		},
+	}, nil)
+
+	// No nodes client / mgmtNodeCache: the handler must not reach Update or the mgmt v3 fallback.
+	h := &handler{
+		clusterName:      mgmtName,
+		clusterUID:       "uid-1",
+		clusterCache:     clusterCache,
+		provClusterCache: provClusterCache,
+		capiClusterCache: capiClusterCache,
+		capiMachineCache: capiMachineCache,
+	}
+
+	node := &corev1.Node{ObjectMeta: metav1.ObjectMeta{
+		Name: nodeName, Labels: map[string]string{}, Annotations: map[string]string{},
+	}}
+
+	out, err := h.ImportedLabelSync(nodeName, node)
+	require.NoError(t, err)
+	assert.Same(t, node, out, "node must be returned unchanged while waiting for the Machine NodeRef")
+}
+
+// TestImportedLabelSyncCapiClusterNoMachinesFallsBackToMgmtV3: a CAPI Cluster with no Machines yet
+// falls through to the mgmt v3 objects instead of waiting. Pins the len(machines) > 0 boundary.
+func TestImportedLabelSyncCapiClusterNoMachinesFallsBackToMgmtV3(t *testing.T) {
+	const (
+		mgmtName     = "c-m-test"
+		capiName     = "my-cluster"
+		capiNS       = "fleet-default"
+		mgmtNodeName = "machine-xyz"
+		nodeName     = "node-1"
+	)
+
+	ctrl := gomock.NewController(t)
+
+	clusterCache := fake.NewMockNonNamespacedCacheInterface[*apimgmtv3.Cluster](ctrl)
+	clusterCache.EXPECT().Get(mgmtName).Return(&apimgmtv3.Cluster{
+		TypeMeta:   metav1.TypeMeta{Kind: "Cluster", APIVersion: apimgmtv3.SchemeGroupVersion.String()},
+		ObjectMeta: metav1.ObjectMeta{Name: mgmtName, UID: "uid-1"},
+		Status:     apimgmtv3.ClusterStatus{Driver: apimgmtv3.ClusterDriverRke2},
+	}, nil)
+
+	provClusterCache := fake.NewMockCacheInterface[*provv1.Cluster](ctrl)
+	provClusterCache.EXPECT().GetByIndex(provcluster.ByCluster, mgmtName).Return([]*provv1.Cluster{
+		{ObjectMeta: metav1.ObjectMeta{Name: capiName, Namespace: capiNS}},
+	}, nil)
+
+	capiClusterCache := fake.NewMockCacheInterface[*capi.Cluster](ctrl)
+	capiClusterCache.EXPECT().Get(capiNS, capiName).Return(&capi.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: capiName, Namespace: capiNS},
+	}, nil)
+
+	capiMachineCache := fake.NewMockCacheInterface[*capi.Machine](ctrl)
+	capiMachineCache.EXPECT().List(capiNS, gomock.Any()).Return([]*capi.Machine{}, nil)
+
+	mgmtNodeCache := fake.NewMockCacheInterface[*apimgmtv3.Node](ctrl)
+	mgmtNodeCache.EXPECT().List(mgmtName, gomock.Any()).Return([]*apimgmtv3.Node{
+		{
+			TypeMeta:   metav1.TypeMeta{Kind: "Node", APIVersion: apimgmtv3.SchemeGroupVersion.String()},
+			ObjectMeta: metav1.ObjectMeta{Name: mgmtNodeName, Namespace: mgmtName},
+		},
+	}, nil)
+
+	var updated *corev1.Node
+	nodes := fake.NewMockNonNamespacedClientInterface[*corev1.Node, *corev1.NodeList](ctrl)
+	nodes.EXPECT().Update(gomock.Any()).DoAndReturn(func(n *corev1.Node) (*corev1.Node, error) {
+		updated = n
+		return n, nil
+	})
+
+	h := &handler{
+		clusterName:      mgmtName,
+		clusterUID:       "uid-1",
+		nodes:            nodes,
+		clusterCache:     clusterCache,
+		mgmtNodeCache:    mgmtNodeCache,
+		provClusterCache: provClusterCache,
+		capiClusterCache: capiClusterCache,
+		capiMachineCache: capiMachineCache,
+	}
+
+	node := &corev1.Node{ObjectMeta: metav1.ObjectMeta{
+		Name: nodeName, Labels: map[string]string{}, Annotations: map[string]string{},
+	}}
+
+	_, err := h.ImportedLabelSync(nodeName, node)
+	require.NoError(t, err)
+	require.NotNil(t, updated, "node must fall through to mgmt v3 when the CAPI cluster has no machines")
+	assert.Equal(t, "Node", updated.Labels["plan.cattle.io/machine-kind"])
+	assert.Equal(t, mgmtNodeName, updated.Labels["plan.cattle.io/machine-name"])
 }
