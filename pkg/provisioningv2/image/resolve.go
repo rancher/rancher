@@ -21,15 +21,31 @@ func ResolveWithCluster(image string, cluster *v1.Cluster) string {
 }
 
 func resolve(reg, image string) string {
-	if reg != "" && !strings.HasPrefix(image, reg) {
-		//Images from Dockerhub Library repo, we add rancher prefix when using private registry
-		if !strings.Contains(image, "/") {
-			image = "rancher/" + image
-		}
-		return path.Join(reg, image)
+	if reg == "" {
+		return image
+	}
+	if image == reg || strings.HasPrefix(image, reg+"/") {
+		return image
 	}
 
-	return image
+	image, hadRegistry := trimRegistry(image)
+	if !hadRegistry && !strings.Contains(image, "/") {
+		//Images from Dockerhub Library repo, we add rancher prefix when using private registry
+		image = "rancher/" + image
+	}
+	return path.Join(reg, image)
+}
+
+func trimRegistry(image string) (string, bool) {
+	slash := strings.IndexByte(image, '/')
+	if slash == -1 {
+		return image, false
+	}
+	first := image[:slash]
+	if strings.ContainsAny(first, ".:") || first == "localhost" {
+		return image[slash+1:], true
+	}
+	return image, false
 }
 
 // GetPrivateRepoSecretFromCluster returns the name of the secret containing the credentials for the cluster level system-default-registry.

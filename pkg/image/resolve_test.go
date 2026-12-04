@@ -135,6 +135,66 @@ func TestResolveWithCluster(t *testing.T) {
 	require.NoError(t, err, "Failed to clean up TestResolveWithCluster(), unable to set SystemDefaultRegistry")
 }
 
+func TestResolveWithClusterReplacesExistingRegistry(t *testing.T) {
+	if os.Getenv("CATTLE_BASE_REGISTRY") != "" {
+		fmt.Println("Skipping TestResolveWithClusterReplacesExistingRegistry. Can't run the tests with CATTLE_BASE_REGISTRY set")
+		return
+	}
+
+	const assetsImage = "rancher/rancher-assets:v2.16-20261126T1714Z"
+
+	tests := []struct {
+		name     string
+		image    string
+		global   string
+		registry string
+		expected string
+	}{
+		{
+			name:     "cluster registry replaces global registry already present in image",
+			image:    "r1.com/" + assetsImage,
+			global:   "r1.com",
+			registry: "r2.com",
+			expected: "r2.com/" + assetsImage,
+		},
+		{
+			name:     "cluster registry replaces any registry already present in image",
+			image:    "r1.com/" + assetsImage,
+			global:   "",
+			registry: "r2.com",
+			expected: "r2.com/" + assetsImage,
+		},
+		{
+			name:     "image already using cluster registry is unchanged",
+			image:    "r2.com/" + assetsImage,
+			global:   "r1.com",
+			registry: "r2.com",
+			expected: "r2.com/" + assetsImage,
+		},
+	}
+
+	err := settings.SystemDefaultRegistry.Set("")
+	require.NoError(t, err, "Failed to test TestResolveWithClusterReplacesExistingRegistry(), unable to clean SystemDefaultRegistry")
+	t.Cleanup(func() {
+		require.NoError(t, settings.SystemDefaultRegistry.Set(""), "Failed to clean up TestResolveWithClusterReplacesExistingRegistry(), unable to clean SystemDefaultRegistry")
+	})
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := settings.SystemDefaultRegistry.Set(tt.global)
+			require.NoError(t, err, "Failed to test TestResolveWithClusterReplacesExistingRegistry(), unable to set SystemDefaultRegistry")
+			cluster := &apisv3.Cluster{
+				Spec: apisv3.ClusterSpec{
+					ImportedConfig: &apisv3.ImportedConfig{
+						PrivateRegistryURL: tt.registry,
+					},
+				},
+			}
+			assert.Equal(t, tt.expected, ResolveWithCluster(tt.image, cluster))
+		})
+	}
+}
+
 func TestGetArtifacts(t *testing.T) {
 	// Setup a httpserver
 	server := setupTestServer()
