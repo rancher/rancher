@@ -3,8 +3,8 @@
 package buildconfig
 
 const (
-	AksOperatorVersion        = "111.0.0+up1.16.0"
-	AliOperatorVersion        = "111.0.0+up1.16.0-rc.3"
+	AksOperatorVersion        = "111.0.1+up1.16.1-rc.1"
+	AliOperatorVersion        = "111.0.0+up1.16.1-rc.2"
 	ChartAuditLogImage        = "rancher/mirrored-bci-micro:16.0-23.2"
 	ChartDefaultBranch        = "release-v2.16"
 	ClusterAPIControllerImage = "rancher/cluster-api-controller:v1.14.4_turtles.3"
@@ -12,9 +12,9 @@ const (
 	DefaultKubeAPIAuthImage   = "rancher/kube-api-auth:v0.16.0"
 	DefaultSccOperatorImage   = "rancher/scc-operator:v0.5.4"
 	DefaultShellVersion       = "rancher/shell:v0.9.1"
-	EksOperatorVersion        = "111.0.0+up1.16.0"
+	EksOperatorVersion        = "111.0.1+up1.16.1-rc.1"
 	FleetVersion              = "111.0.1+up0.17.0"
-	GkeOperatorVersion        = "111.0.0+up1.16.0"
+	GkeOperatorVersion        = "111.0.1+up1.16.1-rc.1"
 	MachineProvisionImage     = "rancher/machine:v0.15.0-rancher146"
 	PartnerChartDefaultBranch = "main"
 	RemoteDialerProxyVersion  = "111.0.1+up0.9.1"
