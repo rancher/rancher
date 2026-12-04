@@ -655,62 +655,45 @@ func updateConfigWithAdvertiseAddresses(config map[string]any, info *machineNetw
 	}
 }
 
-// shouldEmbedLifecycleLabels reports whether the plan.cattle.io/* lifecycle labels should go into
-// the RKE2/K3s node-label setting for this node.
-//
-// node-label becomes kubelet --node-labels, which is non-dynamic: any change to it bumps
-// RESTART_STAMP and restarts rke2. Appending these labels unconditionally (the 2.15 behaviour) is
-// what restarts every downstream node after a management-server upgrade (rancher/rancher#58320).
-//
-// So we only embed them when a restart is happening regardless: first boot (no plan applied yet, so
-// the kubelet isn't running) or an in-flight Kubernetes version upgrade. On a steady-state reconcile
-// we return false and let the machinerole ImportedLabelSync controller stamp the labels on the Node
-// over the API instead, which doesn't restart anything.
-func shouldEmbedLifecycleLabels(controlPlane *rkev1.RKEControlPlane, entry *planEntry) bool {
-	if entry == nil || entry.Machine == nil {
-		return false
-	}
-	// First boot: no plan has ever been applied.
+// shouldEmbedLifecycleLabels reports whether the plan.cattle.io/* labels should go into node-label.
+// Changing node-label restarts rke2 (#58320), so embed only when rke2 restarts anyway (first boot,
+// version upgrade) or the labels are already there (latch); otherwise the controller adds them.
+func shouldEmbedLifecycleLabels(controlPlane *rkev1.RKEControlPlane, entry *planEntry) (bool, error) {
+	// First boot: no applied plan yet.
 	if entry.Plan == nil || entry.Plan.AppliedPlan == nil {
-		return true
+		return true, nil
 	}
-	// Version upgrade: kubelet isn't on the desired version yet, so rke2 is going to restart anyway.
+	// Version upgrade: rke2 restarts anyway.
 	if !kubeletVersionUpToDate(controlPlane, entry.Machine) {
-		return true
+		return true, nil
 	}
-	// Latch: if the labels are already in the applied node-label, keep rendering them. The decision
-	// has to be one-way (off to on, never on to off): dropping labels that are already there would
-	// change node-label and cause the very restart we're avoiding. Nodes that never had the labels
-	// don't match and stay restart-free.
-	return appliedPlanHasLifecycleLabels(entry)
+	// Latch: keep labels already in the applied plan, so node-label never changes once they are set.
+	return appliedPlanHasLifecycleLabels(controlPlane, entry)
 }
 
-// appliedPlanHasLifecycleLabels reports whether the node's last-applied 50-rancher.yaml already has
-// a plan.cattle.io/* entry in its node-label. This is the latch for shouldEmbedLifecycleLabels. A
-// decode error is treated as "no labels", so the worst case is one reconcile re-rendering them.
-func appliedPlanHasLifecycleLabels(entry *planEntry) bool {
-	if entry.Plan == nil || entry.Plan.AppliedPlan == nil {
-		return false
-	}
+// appliedPlanHasLifecycleLabels reports whether the applied config.yaml already has a plan.cattle.io/*
+// node-label. Decode errors are returned so a corrupt file fails the plan instead of dropping labels.
+func appliedPlanHasLifecycleLabels(controlPlane *rkev1.RKEControlPlane, entry *planEntry) (bool, error) {
+	configPath := fmt.Sprintf(ConfigYamlFileName, capr.GetRuntime(controlPlane.Spec.KubernetesVersion))
 	for _, f := range entry.Plan.AppliedPlan.Files {
-		if !strings.HasSuffix(f.Path, "/50-rancher.yaml") {
+		if f.Path != configPath {
 			continue
 		}
 		raw, err := base64.StdEncoding.DecodeString(f.Content)
 		if err != nil {
-			return false
+			return false, fmt.Errorf("decoding applied %s: %w", configPath, err)
 		}
 		cfg := map[string]any{}
 		if err := json.Unmarshal(raw, &cfg); err != nil {
-			return false
+			return false, fmt.Errorf("unmarshalling applied %s: %w", configPath, err)
 		}
 		for _, l := range convert.ToStringSlice(cfg["node-label"]) {
 			if strings.HasPrefix(l, lifecycleNodeLabelPrefix) {
-				return true
+				return true, nil
 			}
 		}
 	}
-	return false
+	return false, nil
 }
 
 func addLabels(config map[string]any, controlPlane *rkev1.RKEControlPlane, cluster *capi.Cluster, entry *planEntry) error {
@@ -727,9 +710,13 @@ func addLabels(config map[string]any, controlPlane *rkev1.RKEControlPlane, clust
 
 	labels = append(labels, capr.MachineUIDLabel+"="+string(entry.Machine.UID))
 
-	// Only put the plan.cattle.io/* labels in node-label when it won't cost an extra rke2 restart.
-	// Otherwise they're synced onto the Node by the machinerole controller. See rancher/rancher#58320.
-	if shouldEmbedLifecycleLabels(controlPlane, entry) {
+	// Embed in node-label only when it won't cost an extra rke2 restart; otherwise the machinerole
+	// controller syncs them onto the Node (#58320).
+	embed, err := shouldEmbedLifecycleLabels(controlPlane, entry)
+	if err != nil {
+		return err
+	}
+	if embed {
 		lifecycleLabels, err := planv1alpha1.ObjToClusterLifecycleLabels(cluster)
 		if err != nil {
 			return err
