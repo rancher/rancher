@@ -453,7 +453,7 @@ func GetDesiredAssetsImage(cluster *apimgmtv3.Cluster) string {
 		desiredAssetsImage = cluster.Spec.AssetsImageOverride
 	}
 	if desiredAssetsImage == "" || desiredAssetsImage == "fixed" {
-		desiredAssetsImage = image.ResolveWithCluster(settings.AssetsImage.Get(), cluster)
+		desiredAssetsImage = image.ResolveWithCluster(settings.AssetsImageWithoutSystemDefaultRegistry(), cluster)
 	}
 	logrus.Tracef("clusterDeploy: desiredAssets is [%s] for cluster [%s]", desiredAssetsImage, cluster.Name)
 	return desiredAssetsImage

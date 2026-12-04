@@ -22,7 +22,7 @@ func ResolveWithCluster(image string, cluster *v1.Cluster) string {
 
 // ResolveAssetsImageWithCluster returns the assets image (the charts-image setting) for the registry of cluster.
 func ResolveAssetsImageWithCluster(cluster *v1.Cluster) string {
-	return ResolveWithCluster(settings.AssetsImage.Get(), cluster)
+	return ResolveWithCluster(settings.AssetsImageWithoutSystemDefaultRegistry(), cluster)
 }
 
 func resolve(reg, image string) string {
