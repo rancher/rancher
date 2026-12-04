@@ -18,7 +18,6 @@ import (
 	"github.com/rancher/rancher/pkg/wrangler"
 	corecontrollers "github.com/rancher/wrangler/v3/pkg/generated/controllers/core/v1"
 	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -109,21 +108,14 @@ func (h *handler) ImportedLabelSync(_ string, node *corev1.Node) (*corev1.Node, 
 }
 
 // lifecycleObjectsForNode returns the cluster and machine objects whose lifecycle labels should be
-// stamped on the downstream node. Three kinds of cluster reach this handler (driver rke2/k3s):
+// stamped on the downstream node. capiClusterRef tells CAPI-backed clusters (turtles-imported and
+// v2prov) apart from plain imported RKE2/K3s. For CAPI-backed clusters we stamp the CAPI Cluster and
+// CAPI Machine, matching what the planner bakes into node-label at boot (pkg/capr/planner/config.go
+// addLabels). That match is what lets the planner stop writing those labels to node-label on
+// steady-state reconciles without restarting rke2 (rancher/rancher#58320). Plain imported clusters
+// have no CAPI objects, so we fall back to the mgmt v3 Cluster and mgmt v3 Node.
 //
-//   - turtles-imported CAPI clusters: the mgmt cluster carries the CAPIClusterOwner labels.
-//   - v2prov (Rancher-provisioned) RKE2/K3s: backed by a provisioning.cattle.io Cluster and a CAPI
-//     Cluster whose Machines carry a Status.NodeRef.
-//   - plain imported RKE2/K3s: no CAPI Machines back the nodes.
-//
-// For the two CAPI-backed kinds we stamp the CAPI Cluster + CAPI Machine, so the plan.cattle.io/*
-// labels match what the planner bakes into node-label at boot (see pkg/capr/planner/config.go
-// addLabels). That match is what lets the planner stop putting those labels in node-label on
-// steady-state reconciles: they still land on the Node here, over the API, without restarting rke2
-// (rancher/rancher#58320). Plain imported clusters have no CAPI Machine, so we fall back to the mgmt
-// v3 Cluster + mgmt v3 Node, as before.
-//
-// Returns (nil, nil, nil) when the backing objects don't exist yet; the caller retries on the next
+// Returns (nil, nil, nil) when the backing objects do not exist yet; the caller retries on the next
 // informer event.
 func (h *handler) lifecycleObjectsForNode(mgmtCluster *apimgmtv3.Cluster, node *corev1.Node) (runtime.Object, runtime.Object, error) {
 	capiRef, err := h.capiClusterRef(mgmtCluster)
@@ -131,42 +123,29 @@ func (h *handler) lifecycleObjectsForNode(mgmtCluster *apimgmtv3.Cluster, node *
 		return nil, nil, err
 	}
 
-	// Both v2prov and plain imported clusters have a provisioning Cluster, so a non-nil capiRef alone
-	// doesn't prove this node is CAPI-backed. Only v2prov clusters have an actual cluster.x-k8s.io
-	// Cluster and Machines. So we take the CAPI branch only when that Cluster exists, and otherwise
-	// fall through to the mgmt v3 objects. Getting this wrong leaves imported Nodes unlabelled, which
-	// breaks snapshot back-population.
 	if capiRef != nil {
 		capiCluster, err := h.capiClusterCache.Get(capiRef.Namespace, capiRef.Name)
-		if err != nil && !apierrors.IsNotFound(err) {
+		if err != nil {
 			return nil, nil, err
 		}
+		capiClusterTyped := capiCluster.DeepCopy()
+		capiClusterTyped.TypeMeta = metav1.TypeMeta{Kind: "Cluster", APIVersion: capi.GroupVersion.String()}
 
-		if capiCluster != nil {
-			machines, err := h.capiMachineCache.List(capiCluster.Namespace, labels.SelectorFromSet(labels.Set{
-				capi.ClusterNameLabel: capiCluster.Name,
-			}))
-			if err != nil {
-				return nil, nil, err
-			}
-
-			for _, m := range machines {
-				if m.DeletionTimestamp == nil && m.Status.NodeRef.IsDefined() && m.Status.NodeRef.Name == node.Name {
-					capiClusterTyped := capiCluster.DeepCopy()
-					capiClusterTyped.TypeMeta = metav1.TypeMeta{Kind: "Cluster", APIVersion: capi.GroupVersion.String()}
-					machineTyped := m.DeepCopy()
-					machineTyped.TypeMeta = metav1.TypeMeta{Kind: "Machine", APIVersion: capi.GroupVersion.String()}
-					return capiClusterTyped, machineTyped, nil
-				}
-			}
-
-			// CAPI cluster whose Machine hasn't claimed this node yet: wait for the NodeRef rather than
-			// stamping the wrong (mgmt v3) labels.
-			if len(machines) > 0 {
-				return nil, nil, nil
+		machines, err := h.capiMachineCache.List(capiCluster.Namespace, labels.SelectorFromSet(labels.Set{
+			capi.ClusterNameLabel: capiCluster.Name,
+		}))
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, m := range machines {
+			if m.Status.NodeRef.IsDefined() && m.Status.NodeRef.Name == node.Name {
+				machineTyped := m.DeepCopy()
+				machineTyped.TypeMeta = metav1.TypeMeta{Kind: "Machine", APIVersion: capi.GroupVersion.String()}
+				return capiClusterTyped, machineTyped, nil
 			}
 		}
-		// No CAPI Cluster (plain imported), or one with no Machines yet: fall through to mgmt v3.
+		// Machine has not claimed this node yet: wait for the NodeRef instead of stamping mgmt v3 labels.
+		return nil, nil, nil
 	}
 
 	mgmtNodes, err := h.mgmtNodeCache.List(h.clusterName, labels.SelectorFromSet(labels.Set{
@@ -181,9 +160,10 @@ func (h *handler) lifecycleObjectsForNode(mgmtCluster *apimgmtv3.Cluster, node *
 	return mgmtCluster, mgmtNodes[0], nil
 }
 
-// capiClusterRef resolves the CAPI Cluster backing the given management cluster. The mgmt cluster
-// name (c-m-xxxxx) is never the CAPI cluster name, so for v2prov clusters we resolve it through the
-// provisioning.cattle.io Cluster that owns it. Returns nil when there's no provisioning cluster.
+// capiClusterRef resolves the CAPI Cluster backing the given management cluster, or nil for plain
+// imported RKE2/K3s. Turtles-imported clusters carry the CAPIClusterOwner labels. v2prov clusters do
+// not, so we key off IsAdministrated and resolve the CAPI Cluster through the provisioning.cattle.io
+// Cluster that owns the mgmt cluster (the mgmt name c-m-xxxxx is never the CAPI cluster name).
 func (h *handler) capiClusterRef(mgmtCluster *apimgmtv3.Cluster) (*types.NamespacedName, error) {
 	ownerName := mgmtCluster.Labels[capr.CAPIClusterOwnerLabel]
 	ownerNS := mgmtCluster.Labels[capr.CAPIClusterOwnerNSLabel]
@@ -198,16 +178,19 @@ func (h *handler) capiClusterRef(mgmtCluster *apimgmtv3.Cluster) (*types.Namespa
 		return &types.NamespacedName{Namespace: ownerNS, Name: ownerName}, nil
 	}
 
+	// Plain imported RKE2/K3s is not CAPI-backed. Only v2prov (administrated) clusters resolve to a
+	// provisioning Cluster, so decide on IsAdministrated rather than on the cache lookup below.
+	if !pkgcluster.IsAdministrated(mgmtCluster) {
+		return nil, nil
+	}
+
 	provClusters, err := h.provClusterCache.GetByIndex(provcluster.ByCluster, mgmtCluster.Name)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get provisioning cluster for %s: %w", mgmtCluster.Name, err)
 	}
-	switch len(provClusters) {
-	case 0:
-		return nil, nil
-	case 1:
-		return &types.NamespacedName{Namespace: provClusters[0].Namespace, Name: provClusters[0].Name}, nil
-	default:
-		return nil, fmt.Errorf("expected 1 provisioning cluster for cluster %s, got %d", mgmtCluster.Name, len(provClusters))
+	// An administrated cluster must have exactly one provisioning Cluster.
+	if len(provClusters) != 1 {
+		return nil, fmt.Errorf("expected 1 provisioning cluster for administrated cluster %s, got %d", mgmtCluster.Name, len(provClusters))
 	}
+	return &types.NamespacedName{Namespace: provClusters[0].Namespace, Name: provClusters[0].Name}, nil
 }
