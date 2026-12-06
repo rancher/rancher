@@ -1,0 +1,30 @@
+pkg/clustermanager in rancher/rancher
+
+What must hold:
+
+1. A deliberate stop that races a failed start always leaves the cluster reported as stopped, never failed. A
+   failure recorded on stopping never disappears because a start that succeeded at the same time finished
+   later. No mix of concurrent stops, starts and failures for one cluster deadlocks or leaves a record running
+   after the last stop.
+2. When a cluster is deleted, or replaced by a new cluster with the same name, every replica stops its own
+   user controllers for the old cluster and closes the tunnel sessions it serves for it. The new cluster's
+   controllers and sessions are not touched.
+
+What we assume:
+
+3. The cluster lister returns the cluster with its current UID, so a start meant for an old cluster with the
+   same name is refused.
+4. On one replica, a cluster key is never handled by two workers of the same controller at once, and enqueuing
+   a key that is already queued adds nothing.
+5. A replica can crash at any point. Its records of running controllers, start failures and retry delays live
+   only in memory and are rebuilt from the Cluster objects after a restart.
+6. The Kubernetes API rejects a write made against an out-of-date resource version with a conflict, and it
+   never reuses a UID for a different object. Two objects of the same kind cannot have the same name at the
+   same time.
+7. Each replica's cluster cache is only eventually consistent and can be behind. A deletion can arrive as a
+   tombstone. A replica that was disconnected can see a cluster replaced under the same name as an ordinary
+   update, but that update still carries both the old and the new object.
+8. In-memory state is lost when a replica restarts. That includes which sessions it tracks, which clusters it
+   has closed, and its start failures. A restarted replica rebuilds what it needs from the API server.
+9. Downstream agents reconnect to any replica after their session is closed or dropped, and present the
+   registration token of the cluster they belong to.
