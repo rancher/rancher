@@ -7,6 +7,7 @@ import (
 	provv1 "github.com/rancher/rancher/pkg/apis/provisioning.cattle.io/v1"
 	provcluster "github.com/rancher/rancher/pkg/controllers/provisioningv2/cluster"
 	"github.com/rancher/wrangler/v3/pkg/generic/fake"
+	"github.com/rancher/wrangler/v3/pkg/relatedresource"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -339,4 +340,138 @@ func TestLifecycleLabelSyncV2provMissingProvClusterErrors(t *testing.T) {
 
 	_, err := h.lifecycleLabelSync("node-1", node)
 	require.Error(t, err)
+}
+
+// nodeKeysForMachine (the relatedresource trigger) closes the race Copilot flagged on PR #58851: a
+// downstream Node observed before its CAPI Machine has a Status.NodeRef makes lifecycleObjectsForNode
+// wait, and without this trigger the Node stays unlabelled until its next unrelated update. When the
+// Machine later claims the Node, the trigger re-enqueues that Node so lifecycleLabelSync runs again.
+
+// TestNodeKeysForMachineReturnsNodeKeyWhenMachineClaimsNode: a Machine of this (v2prov) cluster with a
+// NodeRef resolves to the referenced downstream Node's cluster-scoped key.
+func TestNodeKeysForMachineReturnsNodeKeyWhenMachineClaimsNode(t *testing.T) {
+	const (
+		mgmtName    = "c-m-test"
+		capiName    = "my-cluster"
+		capiNS      = "fleet-default"
+		machineName = "my-cluster-pool-abc12"
+		nodeName    = "node-1"
+	)
+
+	ctrl := gomock.NewController(t)
+
+	clusterCache := fake.NewMockNonNamespacedCacheInterface[*apimgmtv3.Cluster](ctrl)
+	clusterCache.EXPECT().Get(mgmtName).Return(&apimgmtv3.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: mgmtName, UID: "uid-1",
+			Annotations: map[string]string{"provisioning.cattle.io/administrated": "true"}},
+		Status: apimgmtv3.ClusterStatus{Driver: apimgmtv3.ClusterDriverImported},
+	}, nil)
+
+	provClusterCache := fake.NewMockCacheInterface[*provv1.Cluster](ctrl)
+	provClusterCache.EXPECT().GetByIndex(provcluster.ByCluster, mgmtName).Return([]*provv1.Cluster{
+		{ObjectMeta: metav1.ObjectMeta{Name: capiName, Namespace: capiNS}},
+	}, nil)
+
+	h := &handler{clusterName: mgmtName, clusterCache: clusterCache, provClusterCache: provClusterCache}
+
+	machine := &capi.Machine{
+		ObjectMeta: metav1.ObjectMeta{Name: machineName, Namespace: capiNS,
+			Labels: map[string]string{capi.ClusterNameLabel: capiName}},
+		Status: capi.MachineStatus{NodeRef: capi.MachineNodeReference{Name: nodeName}},
+	}
+
+	keys, err := h.nodeKeysForMachine(capiNS, machineName, machine)
+	require.NoError(t, err)
+	require.Len(t, keys, 1)
+	// Downstream Node is cluster-scoped, so the key carries only a name.
+	assert.Equal(t, relatedresource.Key{Name: nodeName}, keys[0])
+}
+
+// TestNodeKeysForMachineIgnoresMachineWithoutNodeRef: a Machine that has not claimed a Node yet must
+// not enqueue anything (it reaches the resolver before any cluster lookup).
+func TestNodeKeysForMachineIgnoresMachineWithoutNodeRef(t *testing.T) {
+	h := &handler{clusterName: "c-m-test"}
+	machine := &capi.Machine{ObjectMeta: metav1.ObjectMeta{Name: "m", Namespace: "fleet-default"}}
+
+	keys, err := h.nodeKeysForMachine("fleet-default", "m", machine)
+	require.NoError(t, err)
+	assert.Nil(t, keys)
+}
+
+// TestNodeKeysForMachineIgnoresNonMachine: nil and non-Machine objects are ignored without touching
+// any cache.
+func TestNodeKeysForMachineIgnoresNonMachine(t *testing.T) {
+	h := &handler{clusterName: "c-m-test"}
+
+	keys, err := h.nodeKeysForMachine("", "node-1", &corev1.Node{})
+	require.NoError(t, err)
+	assert.Nil(t, keys)
+
+	keys, err = h.nodeKeysForMachine("", "", (*capi.Machine)(nil))
+	require.NoError(t, err)
+	assert.Nil(t, keys)
+}
+
+// TestNodeKeysForMachineIgnoresMachineFromAnotherCluster: a Machine with a NodeRef that belongs to a
+// different cluster must not enqueue this cluster's Node controller.
+func TestNodeKeysForMachineIgnoresMachineFromAnotherCluster(t *testing.T) {
+	const (
+		mgmtName = "c-m-test"
+		capiName = "my-cluster"
+		capiNS   = "fleet-default"
+	)
+
+	ctrl := gomock.NewController(t)
+
+	clusterCache := fake.NewMockNonNamespacedCacheInterface[*apimgmtv3.Cluster](ctrl)
+	clusterCache.EXPECT().Get(mgmtName).Return(&apimgmtv3.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: mgmtName, UID: "uid-1",
+			Annotations: map[string]string{"provisioning.cattle.io/administrated": "true"}},
+		Status: apimgmtv3.ClusterStatus{Driver: apimgmtv3.ClusterDriverImported},
+	}, nil)
+
+	provClusterCache := fake.NewMockCacheInterface[*provv1.Cluster](ctrl)
+	provClusterCache.EXPECT().GetByIndex(provcluster.ByCluster, mgmtName).Return([]*provv1.Cluster{
+		{ObjectMeta: metav1.ObjectMeta{Name: capiName, Namespace: capiNS}},
+	}, nil)
+
+	h := &handler{clusterName: mgmtName, clusterCache: clusterCache, provClusterCache: provClusterCache}
+
+	machine := &capi.Machine{
+		ObjectMeta: metav1.ObjectMeta{Name: "other", Namespace: capiNS,
+			Labels: map[string]string{capi.ClusterNameLabel: "other-cluster"}},
+		Status: capi.MachineStatus{NodeRef: capi.MachineNodeReference{Name: "node-x"}},
+	}
+
+	keys, err := h.nodeKeysForMachine(capiNS, "other", machine)
+	require.NoError(t, err)
+	assert.Nil(t, keys)
+}
+
+// TestNodeKeysForMachineIgnoresWhenClusterNotCAPIBacked: a plain imported RKE2/K3s cluster is not
+// CAPI-backed (capiClusterRef returns nil), so Machine events never enqueue its Nodes.
+func TestNodeKeysForMachineIgnoresWhenClusterNotCAPIBacked(t *testing.T) {
+	const mgmtName = "c-m-test"
+
+	ctrl := gomock.NewController(t)
+
+	clusterCache := fake.NewMockNonNamespacedCacheInterface[*apimgmtv3.Cluster](ctrl)
+	clusterCache.EXPECT().Get(mgmtName).Return(&apimgmtv3.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: mgmtName, UID: "uid-1"},
+		Status:     apimgmtv3.ClusterStatus{Driver: apimgmtv3.ClusterDriverRke2},
+	}, nil)
+
+	// No prov/CAPI caches: capiClusterRef short-circuits before any lookup for a non-administrated,
+	// non-turtles cluster.
+	h := &handler{clusterName: mgmtName, clusterCache: clusterCache}
+
+	machine := &capi.Machine{
+		ObjectMeta: metav1.ObjectMeta{Name: "m", Namespace: "fleet-default",
+			Labels: map[string]string{capi.ClusterNameLabel: "whatever"}},
+		Status: capi.MachineStatus{NodeRef: capi.MachineNodeReference{Name: "node-1"}},
+	}
+
+	keys, err := h.nodeKeysForMachine("fleet-default", "m", machine)
+	require.NoError(t, err)
+	assert.Nil(t, keys)
 }

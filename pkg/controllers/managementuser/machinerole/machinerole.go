@@ -17,6 +17,7 @@ import (
 	"github.com/rancher/rancher/pkg/types/config"
 	"github.com/rancher/rancher/pkg/wrangler"
 	corecontrollers "github.com/rancher/wrangler/v3/pkg/generated/controllers/core/v1"
+	"github.com/rancher/wrangler/v3/pkg/relatedresource"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -48,6 +49,46 @@ func Register(ctx context.Context, userCtx *config.UserContext, capiCtx *wrangle
 		capiMachineCache: capiCtx.CAPI.Machine().Cache(),
 	}
 	userCtx.Corew.Node().OnChange(ctx, "machine-lifecycle-label", h.lifecycleLabelSync)
+	// A downstream Node can be observed before its CAPI Machine has a Status.NodeRef, so
+	// lifecycleObjectsForNode returns (nil,nil,nil) and waits. Re-enqueue the Node when the Machine
+	// later claims it, instead of relying on an unrelated Node update to retry (rancher/rancher#58320).
+	relatedresource.WatchClusterScoped(ctx, "machine-lifecycle-label-machine", h.nodeKeysForMachine,
+		userCtx.Corew.Node(), capiCtx.CAPI.Machine())
+}
+
+// nodeKeysForMachine is the relatedresource resolver that re-enqueues the downstream Node a CAPI
+// Machine has claimed, so lifecycleLabelSync stamps the lifecycle labels once the Status.NodeRef is
+// set rather than waiting for the Node's next unrelated update. jakefhyde recommended a relatedresource
+// trigger over returning an error (which would quickly back off) on PR #58851.
+func (h *handler) nodeKeysForMachine(_ string, _ string, obj runtime.Object) ([]relatedresource.Key, error) {
+	machine, ok := obj.(*capi.Machine)
+	if !ok || machine == nil || machine.DeletionTimestamp != nil {
+		return nil, nil
+	}
+	if !machine.Status.NodeRef.IsDefined() {
+		// No Node claimed yet; nothing to re-enqueue until the NodeRef is set.
+		return nil, nil
+	}
+
+	cluster, err := h.clusterCache.Get(h.clusterName)
+	if err != nil {
+		return nil, err
+	}
+	capiRef, err := h.capiClusterRef(cluster)
+	if err != nil {
+		return nil, err
+	}
+	if capiRef == nil {
+		// Plain imported RKE2/K3s is not CAPI-backed, so its Nodes are not driven by CAPI Machines.
+		return nil, nil
+	}
+	if machine.Namespace != capiRef.Namespace || machine.Labels[capi.ClusterNameLabel] != capiRef.Name {
+		// A Machine from another cluster: do not enqueue this cluster's Node controller.
+		return nil, nil
+	}
+
+	// The downstream Node is cluster-scoped, so the key carries only a name.
+	return []relatedresource.Key{{Name: machine.Status.NodeRef.Name}}, nil
 }
 
 // lifecycleLabelSync stamps the plan.cattle.io/* lifecycle labels onto the downstream Node over the
