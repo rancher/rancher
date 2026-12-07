@@ -79,6 +79,9 @@ tests:
             value: RELEASE-NAME-rancher
           - name: CATTLE_CHARTS_IMAGE
             value: rancher/rancher-assets:stable-tag
+    - equal:
+        path: spec.template.spec.initContainers[0].image
+        value: suseregistry/rancher/rancher-assets:stable-tag
 - it: should default imagePullPolicy to IfNotPresent
   asserts:
   - equal:
