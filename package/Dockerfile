@@ -172,7 +172,7 @@ ENV CATTLE_RKE2_CHART_DEFAULT_BRANCH=$RKE2_CHART_DEFAULT_BRANCH
 ENV CATTLE_MACHINE_VERSION=v0.15.0-rancher142.8
 ENV CATTLE_MACHINE_CHECKSUM_amd64=6a935a7ba04331f27e0ebc6278cd4a169ec16f8bbde4186c7a77cca710846aae
 ENV CATTLE_MACHINE_CHECKSUM_arm64=1e2238f9f8c223317ecc2d9e39c5a352757313a426cd72854322cf5c291fc72e
-ENV CATTLE_K3S_VERSION=v1.35.10+k3s1
+ENV CATTLE_K3S_VERSION=v1.35.11+k3s1
 ENV CATTLE_MACHINE_PROVISION_IMAGE=rancher/machine:${CATTLE_MACHINE_VERSION}
 ENV CATTLE_ETCD_VERSION=v3.6.12
 ENV CATTLE_ETCD_CHECKSUM_amd64=d2564bb50b58e52fbaf3bde4a9561a1d04e20cdc761f795580e4d615d5d41355
@@ -279,7 +279,7 @@ RUN case "${ARCH}" in \
 
 
 # Set up K3s: copy the necessary binaries from the K3s image.
-COPY --from=rancher/k3s:v1.35.10-k3s1 \
+COPY --from=rancher/k3s:v1.35.11-k3s1 \
     /bin/blkid \
     /bin/bandwidth \
     /bin/cni \
@@ -422,7 +422,7 @@ ENV ETCD_UNSUPPORTED_ARCH=${ETCD_UNSUPPORTED_ARCH}
 FROM --platform=$BUILDPLATFORM go-builder AS images
 WORKDIR /src
 ENV CGO_ENABLED=1
-ENV CATTLE_K3S_VERSION=v1.35.10+k3s1
+ENV CATTLE_K3S_VERSION=v1.35.11+k3s1
 RUN zypper -n install libbtrfs-devel libgpgme-devel
 COPY hack/airgap/go.mod hack/airgap/go.sum /src/
 RUN --mount=type=cache,target=/root/.cache,id=rancher go mod download
