@@ -6,6 +6,7 @@ import (
 
 	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/rbac"
+	"github.com/rancher/rancher/pkg/settings"
 	"github.com/rancher/wrangler/v3/pkg/generic/fake"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
@@ -902,14 +903,14 @@ func TestRTHandlerEnsureOnlyDesiredClusterRolesExist(t *testing.T) {
 					ObjectMeta: metav1.ObjectMeta{
 						Name:        "test-rt",
 						Annotations: map[string]string{"authz.cluster.cattle.io/clusterrole-owner": "test-rt"},
-						Labels:      map[string]string{rbac.ClusterRoleOwnerInstallUUIDLabel: "install-uuid"},
+						Labels:      map[string]string{rbac.ClusterRoleOwnerInstallUUIDLabel: settings.InstallUUID.Get()},
 					},
 					Rules: []rbacv1.PolicyRule{sampleRule},
 				}
 				m.EXPECT().Get("test-rt", metav1.GetOptions{}).Return(legacyCR, nil)
 
 				want := desiredCR1.DeepCopy()
-				want.Labels[rbac.ClusterRoleOwnerInstallUUIDLabel] = "install-uuid"
+				want.Labels[rbac.ClusterRoleOwnerInstallUUIDLabel] = settings.InstallUUID.Get()
 				m.EXPECT().Update(want).Return(want, nil)
 			},
 		},

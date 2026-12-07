@@ -438,7 +438,9 @@ func CreateOrUpdateResource[T generic.RuntimeMetaObject, TList runtime.Object](d
 // the ClusterRoleOwnerInstallUUIDLabel of an existing ClusterRole. The legacy RoleTemplate controllers stamp
 // that label and the webhook rejects any update that modifies or removes it, so replacing the object
 // wholesale would fail for ClusterRoles previously managed by the legacy controllers.
-func CreateOrUpdateClusterRole(desiredCR *rbacv1.ClusterRole, client generic.NonNamespacedClientInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList]) error {
+// An existing ClusterRole stamped with a different installUUID belongs to another Rancher install (nested
+// Rancher) and is left untouched, consistent with the legacy controllers.
+func CreateOrUpdateClusterRole(desiredCR *rbacv1.ClusterRole, client generic.NonNamespacedClientInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList], installUUID string) error {
 	existingCR, err := client.Get(desiredCR.Name, metav1.GetOptions{})
 	if err != nil {
 		if !apierrors.IsNotFound(err) {
@@ -455,12 +457,16 @@ func CreateOrUpdateClusterRole(desiredCR *rbacv1.ClusterRole, client generic.Non
 		return nil
 	}
 
-	if installUUID, ok := existingCR.Labels[ClusterRoleOwnerInstallUUIDLabel]; ok {
+	if ownerUUID, ok := existingCR.Labels[ClusterRoleOwnerInstallUUIDLabel]; ok {
+		if ownerUUID != installUUID {
+			logrus.Tracef("ClusterRole %s is owned by a different Rancher install (installUUID=%s), skipping update", desiredCR.Name, ownerUUID)
+			return nil
+		}
 		desiredCR = desiredCR.DeepCopy()
 		if desiredCR.Labels == nil {
 			desiredCR.Labels = map[string]string{}
 		}
-		desiredCR.Labels[ClusterRoleOwnerInstallUUIDLabel] = installUUID
+		desiredCR.Labels[ClusterRoleOwnerInstallUUIDLabel] = ownerUUID
 	}
 
 	logrus.Infof("ClusterRole %s needs to be updated", desiredCR.Name)
