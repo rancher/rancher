@@ -45,8 +45,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-const lifecycleNodeLabelPrefix = "plan.cattle.io/"
-
 // addEtcd mutates the given config map with etcd-specific configuration elements, and adds S3-related arguments and files if renderS3 is true.
 func (p *Planner) addETCD(config map[string]any, controlPlane *rkev1.RKEControlPlane, entry *planEntry, renderS3 bool) (result []plan.File, _ error) {
 	if !isEtcd(entry) || controlPlane.Spec.ETCD == nil {
@@ -671,8 +669,9 @@ func shouldEmbedLifecycleLabels(controlPlane *rkev1.RKEControlPlane, entry *plan
 	return appliedPlanHasLifecycleLabels(controlPlane, entry)
 }
 
-// appliedPlanHasLifecycleLabels reports whether the applied config.yaml already has a plan.cattle.io/*
-// node-label. Decode errors are returned so a corrupt file fails the plan instead of dropping labels.
+// appliedPlanHasLifecycleLabels reports whether the applied config.yaml already has one of the
+// internal lifecycle labels in node-label. Decode errors are returned so a corrupt file fails the
+// plan instead of dropping labels.
 func appliedPlanHasLifecycleLabels(controlPlane *rkev1.RKEControlPlane, entry *planEntry) (bool, error) {
 	configPath := fmt.Sprintf(ConfigYamlFileName, capr.GetRuntime(controlPlane.Spec.KubernetesVersion))
 	for _, f := range entry.Plan.AppliedPlan.Files {
@@ -688,12 +687,29 @@ func appliedPlanHasLifecycleLabels(controlPlane *rkev1.RKEControlPlane, entry *p
 			return false, fmt.Errorf("unmarshalling applied %s: %w", configPath, err)
 		}
 		for _, l := range convert.ToStringSlice(cfg["node-label"]) {
-			if strings.HasPrefix(l, lifecycleNodeLabelPrefix) {
+			if isInternalLifecycleNodeLabel(l) {
 				return true, nil
 			}
 		}
 	}
 	return false, nil
+}
+
+// isInternalLifecycleNodeLabel reports whether a "key=value" node-label entry is one of the six
+// internal plan.cattle.io/* lifecycle labels. It matches the exact keys rather than the
+// plan.cattle.io/ prefix, so a user-supplied label under that prefix does not arm the latch (#58851).
+func isInternalLifecycleNodeLabel(nodeLabel string) bool {
+	key, _, _ := strings.Cut(nodeLabel, "=")
+	switch key {
+	case planv1alpha1.ClusterLifecycleGroupLabel,
+		planv1alpha1.ClusterLifecycleKindLabel,
+		planv1alpha1.ClusterLifecycleNameLabel,
+		planv1alpha1.MachineLifecycleGroupLabel,
+		planv1alpha1.MachineLifecycleKindLabel,
+		planv1alpha1.MachineLifecycleNameLabel:
+		return true
+	}
+	return false
 }
 
 func addLabels(config map[string]any, controlPlane *rkev1.RKEControlPlane, cluster *capi.Cluster, entry *planEntry) error {

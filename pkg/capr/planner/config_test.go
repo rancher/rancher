@@ -1198,3 +1198,79 @@ func TestAddLabelsLatchDecodeErrorFails(t *testing.T) {
 		t.Fatal("expected addLabels to fail on a corrupt applied config.yaml, got nil")
 	}
 }
+
+// TestAddLabelsLatchIgnoresNonLifecyclePlanLabel: only the internal lifecycle keys arm the latch. A
+// user-supplied plan.cattle.io/* node-label (e.g. plan.cattle.io/team) must not trip it, otherwise a
+// steady-state reconcile would bake the internal labels and restart rke2.
+func TestAddLabelsLatchIgnoresNonLifecyclePlanLabel(t *testing.T) {
+	const k8sVersion = "v1.31.2+rke2r1"
+	cp := &rkev1.RKEControlPlane{
+		Spec:   rkev1.RKEControlPlaneSpec{KubernetesVersion: k8sVersion},
+		Status: rkev1.RKEControlPlaneStatus{AgentConnected: true},
+	}
+	cluster := &capi.Cluster{
+		TypeMeta:   metav1.TypeMeta{Kind: "Cluster", APIVersion: capi.GroupVersion.String()},
+		ObjectMeta: metav1.ObjectMeta{Name: "z1-dev", Namespace: "fleet-default"},
+	}
+
+	// Applied config carries only a user-supplied plan.cattle.io/* label, none of the internal keys.
+	cfg, err := json.Marshal(map[string]any{
+		"node-label": []string{
+			"rke.cattle.io/machine=uid-1",
+			"plan.cattle.io/team=payments",
+		},
+	})
+	if err != nil {
+		t.Fatalf("marshal applied config: %v", err)
+	}
+	entry := &planEntry{
+		Machine: &capi.Machine{
+			TypeMeta:   metav1.TypeMeta{Kind: "Machine", APIVersion: capi.GroupVersion.String()},
+			ObjectMeta: metav1.ObjectMeta{Name: "m1", UID: "uid-1"},
+			Status:     capi.MachineStatus{NodeInfo: &corev1.NodeSystemInfo{KubeletVersion: k8sVersion}},
+		},
+		// Steady state: applied plan present and kubelet up to date, so only the latch could embed.
+		Plan: &plan.Node{AppliedPlan: &plan.NodePlan{Files: []plan.File{{
+			Path:    "/etc/rancher/rke2/config.yaml.d/50-rancher.yaml",
+			Content: base64.StdEncoding.EncodeToString(cfg),
+		}}}},
+		Metadata: &plan.Metadata{Annotations: map[string]string{}},
+	}
+
+	config := map[string]any{}
+	if err := addLabels(config, cp, cluster, entry); err != nil {
+		t.Fatalf("addLabels returned error: %v", err)
+	}
+
+	nodeLabels := convert.ToStringSlice(config["node-label"])
+	for _, internal := range []string{
+		"plan.cattle.io/cluster-name=z1-dev",
+		"plan.cattle.io/machine-name=m1",
+	} {
+		if slicesContains(nodeLabels, internal) {
+			t.Errorf("internal lifecycle label %q must not be baked when only a user plan.cattle.io/* label is present; node-label=%v", internal, nodeLabels)
+		}
+	}
+}
+
+func TestIsInternalLifecycleNodeLabel(t *testing.T) {
+	for _, tt := range []struct {
+		label string
+		want  bool
+	}{
+		{"plan.cattle.io/cluster-group=cluster.x-k8s.io", true},
+		{"plan.cattle.io/cluster-kind=Cluster", true},
+		{"plan.cattle.io/cluster-name=z1-dev", true},
+		{"plan.cattle.io/machine-group=cluster.x-k8s.io", true},
+		{"plan.cattle.io/machine-kind=Machine", true},
+		{"plan.cattle.io/machine-name=m1", true},
+		{"plan.cattle.io/cluster-name", true},   // key only, no value
+		{"plan.cattle.io/team=payments", false}, // user-supplied under the same prefix
+		{"rke.cattle.io/machine=uid-1", false},
+		{"", false},
+	} {
+		if got := isInternalLifecycleNodeLabel(tt.label); got != tt.want {
+			t.Errorf("isInternalLifecycleNodeLabel(%q) = %v, want %v", tt.label, got, tt.want)
+		}
+	}
+}
