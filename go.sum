@@ -629,8 +629,8 @@ github.com/rancher/cluster-api-provider-rke2 v0.27.1 h1:pBQ0rgTixfHdyIj3Tbf6E7hi
 github.com/rancher/cluster-api-provider-rke2 v0.27.1/go.mod h1:LgqHwxJLlLpWJK/nFAMHKNgqGLYK1I0SAFdOdkHyjh4=
 github.com/rancher/dynamiclistener v0.10.1 h1:qchQyxKO6mVVcaA0YLEiWBU74kBFLD4hgWgl00r6qGg=
 github.com/rancher/dynamiclistener v0.10.1/go.mod h1:ILo9CaAlVjV4hUozsU6/prNylrIVMjW4mmOwPPAC7Js=
-github.com/rancher/eks-operator v1.16.1-rc.1 h1:LzhqWRguv710Voxqmj+2GHOsis0REKcRMeIwCsAZHr8=
-github.com/rancher/eks-operator v1.16.1-rc.1/go.mod h1:mVL28Cvka370+o0PCo/mSaISwj6AZfqmWn44supgG5o=
+github.com/rancher/eks-operator v1.16.1-rc.2 h1:il57jU1fv8jDKtAjcVIcyLOqcEPc/aLGuEDW6dn02Js=
+github.com/rancher/eks-operator v1.16.1-rc.2/go.mod h1:mVL28Cvka370+o0PCo/mSaISwj6AZfqmWn44supgG5o=
 github.com/rancher/fleet/pkg/apis v0.17.0 h1:0MMbpls2L5MYxngIrtV0oFXwCW4RpO35q1zr5kq9HG0=
 github.com/rancher/fleet/pkg/apis v0.17.0/go.mod h1:Mt7+L4EAGtpUACf6Nzc+qLVxKmG39c0iyNnIRrRRFW4=
 github.com/rancher/fleet/pkg/helmvalues v0.17.0 h1:Wk2kO5pOGoXhXS+mxWf79aMN/3yQnCJDTvCwvxSrtLM=
