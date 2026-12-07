@@ -54,29 +54,11 @@ sources:
     transformers:
       - find: 'v\d+\.\d+\.\d+\S*'
 
-  system-agent-latest-release:
-    name: 'Get latest upstream system-agent version'
-    kind: githubrelease
-    dependson:
-      - 'system-agent-current-base-version'
-    spec:
-      owner: '{{ .repos.system_agent.owner }}'
-      repository: '{{ .repos.system_agent.repo }}'
-      key: tagname
-      typefilter:
-        release: true
-        prerelease: true
-      username: '{{ .scm.username }}'
-      token: '{{ requiredEnv .scm.token }}'
-      versionfilter:
-        kind: semver
-        pattern: '~{{ source "system-agent-current-base-version" }}-0'
-
   system-agent-release:
     name: 'Get requested or latest upstream system-agent version'
     kind: shell
     dependson:
-      - 'system-agent-latest-release'
+      - 'system-agent-current-base-version'
     spec:
       environments:
         - name: 'TAG'
@@ -90,7 +72,27 @@ sources:
             { echo "system-agent tag does not exist: ${TAG}" >&2; exit 1; }
           printf '%s\n' "${TAG}"
         else
-          printf '%s\n' '{{ source "system-agent-latest-release" }}'
+          base_version='{{ source "system-agent-current-base-version" }}'
+          base_minor="${base_version%.*}"
+          tags="$(git ls-remote --tags https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}.git)" || {
+            echo "Failed to fetch system-agent tags" >&2
+            exit 1
+          }
+          matching_tags="$(
+            printf '%s\n' "${tags}" |
+            cut -f2 | sed -E 's#refs/tags/##; s/\^\{\}$//' |
+            sort -u | grep -E "^${base_minor}[.][0-9]+(-.*)?$"
+          )"
+          latest_core="$(printf '%s\n' "${matching_tags}" | sed -E 's/-.*$//' | sort -V | tail -1)"
+          latest_tag="$(printf '%s\n' "${matching_tags}" | grep -F -x "${latest_core}" || true)"
+          if [ -z "${latest_tag}" ]; then
+            latest_tag="$(printf '%s\n' "${matching_tags}" | grep -E "^${latest_core}-" | sort -V | tail -1)"
+          fi
+          if [ -z "${latest_tag}" ]; then
+            echo "No matching system-agent tags found for ${base_minor}.x" >&2
+            exit 1
+          fi
+          printf '%s\n' "${latest_tag}"
         fi
 
   system-agent-checksum-amd64:
@@ -99,7 +101,8 @@ sources:
     dependson:
       - 'system-agent-release'
     spec:
-      command: 'curl -sLf https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}/releases/download/{{ source "system-agent-release" }}/sha256sum.txt | grep " rancher-system-agent-amd64$" | cut -d " " -f1'
+      shell: bash
+      command: 'set -o pipefail; curl -fsSL "https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}/releases/download/{{ source "system-agent-release" }}/sha256sum.txt" | grep -E "^[[:xdigit:]]{64} +rancher-system-agent-amd64$" | cut -d " " -f1'
 
   system-agent-checksum-arm64:
     name: 'Get sha256 for rancher-system-agent-arm64 from {{ source "system-agent-release" }}'
@@ -107,7 +110,8 @@ sources:
     dependson:
       - 'system-agent-release'
     spec:
-      command: 'curl -sLf https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}/releases/download/{{ source "system-agent-release" }}/sha256sum.txt | grep " rancher-system-agent-arm64$" | cut -d " " -f1'
+      shell: bash
+      command: 'set -o pipefail; curl -fsSL "https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}/releases/download/{{ source "system-agent-release" }}/sha256sum.txt" | grep -E "^[[:xdigit:]]{64} +rancher-system-agent-arm64$" | cut -d " " -f1'
 
   system-agent-checksum-install:
     name: 'Get sha256 for install.sh from {{ source "system-agent-release" }}'
@@ -115,7 +119,8 @@ sources:
     dependson:
       - 'system-agent-release'
     spec:
-      command: 'curl -sLf https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}/releases/download/{{ source "system-agent-release" }}/sha256sum.txt | grep " install.sh$" | cut -d " " -f1'
+      shell: bash
+      command: 'set -o pipefail; curl -fsSL "https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}/releases/download/{{ source "system-agent-release" }}/sha256sum.txt" | grep -E "^[[:xdigit:]]{64} +install[.]sh$" | cut -d " " -f1'
 
   system-agent-checksum-uninstall:
     name: 'Get sha256 for system-agent-uninstall.sh from {{ source "system-agent-release" }}'
@@ -123,7 +128,8 @@ sources:
     dependson:
       - 'system-agent-release'
     spec:
-      command: 'curl -sLf https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}/releases/download/{{ source "system-agent-release" }}/sha256sum.txt | grep " system-agent-uninstall.sh$" | cut -d " " -f1'
+      shell: bash
+      command: 'set -o pipefail; curl -fsSL "https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}/releases/download/{{ source "system-agent-release" }}/sha256sum.txt" | grep -E "^[[:xdigit:]]{64} +system-agent-uninstall[.]sh$" | cut -d " " -f1'
 
 conditions:
   check-build-yaml-system-agent-version:

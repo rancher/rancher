@@ -101,7 +101,8 @@ sources:
     dependson:
       - 'wins-release'
     spec:
-      command: 'curl -sLf https://github.com/{{ .repos.wins.owner }}/{{ .repos.wins.repo }}/releases/download/{{ source "wins-release" }}/sha256.txt | grep " wins.exe$" | cut -d " " -f1'
+      shell: bash
+      command: 'set -o pipefail; curl -fsSL "https://github.com/{{ .repos.wins.owner }}/{{ .repos.wins.repo }}/releases/download/{{ source "wins-release" }}/sha256.txt" | grep -E "^[[:xdigit:]]{64} +wins[.]exe$" | cut -d " " -f1'
 
   wins-checksum-install:
     name: 'Get sha256 for install.ps1 from {{ source "wins-release" }}'
@@ -109,7 +110,8 @@ sources:
     dependson:
       - 'wins-release'
     spec:
-      command: 'curl -sLf https://github.com/{{ .repos.wins.owner }}/{{ .repos.wins.repo }}/releases/download/{{ source "wins-release" }}/sha256.txt | grep " install.ps1$" | cut -d " " -f1'
+      shell: bash
+      command: 'set -o pipefail; curl -fsSL "https://github.com/{{ .repos.wins.owner }}/{{ .repos.wins.repo }}/releases/download/{{ source "wins-release" }}/sha256.txt" | grep -E "^[[:xdigit:]]{64} +install[.]ps1$" | cut -d " " -f1'
 
   wins-checksum-uninstall:
     name: 'Get sha256 for uninstall.ps1 from {{ source "wins-release" }}'
@@ -117,7 +119,8 @@ sources:
     dependson:
       - 'wins-release'
     spec:
-      command: 'curl -sLf https://github.com/{{ .repos.wins.owner }}/{{ .repos.wins.repo }}/releases/download/{{ source "wins-release" }}/sha256.txt | grep " uninstall.ps1$" | cut -d " " -f1'
+      shell: bash
+      command: 'set -o pipefail; curl -fsSL "https://github.com/{{ .repos.wins.owner }}/{{ .repos.wins.repo }}/releases/download/{{ source "wins-release" }}/sha256.txt" | grep -E "^[[:xdigit:]]{64} +uninstall[.]ps1$" | cut -d " " -f1'
 
 conditions:
   check-build-yaml-wins-version:

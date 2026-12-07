@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Optional release tag; used by the machine, system-agent, or Wins update.'
+        description: 'Optional release tag; select the machine, system-agent, or wins target.'
         required: false
         type: string
       target:
@@ -33,6 +33,12 @@ jobs:
     timeout-minutes: 120
     if: github.ref == 'refs/heads/main'
     steps:
+      - name: Validate inputs
+        if: inputs.tag != '' && inputs.target == 'all'
+        run: |
+          echo "::error::A release tag is not compatible with multiple targets"
+          exit 1
+
       - name: Checkout
         # zizmor: ignore[artipacked] -- this job must retain checkout credentials for authenticated branch cleanup pushes.
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,12 +99,9 @@ jobs:
           if [[ "${GITHUB_EVENT_NAME}" = "schedule" ]] ||
              ([[ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]] && [[ "${{ inputs.target }}" = "all" ]]);
           then
-            echo "Running updatecli on all active targets"
-            for target in harvester-docker-machine machine system-agent wins; do
-              echo "Running updatecli on ${target} target"
-              updatecli apply --clean --values updatecli/values.d/values.yaml \
-                                      --config "updatecli/updatecli.d/update-${target}/"
-            done
+            echo "Running updatecli on all targets"
+            updatecli apply --clean --values updatecli/values.d/values.yaml \
+                                    --config updatecli/updatecli.d/
           elif [[ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]];
           then
             echo "Running updatecli on ${{ inputs.target }} target"
