@@ -20,11 +20,6 @@ func ResolveWithCluster(image string, cluster *v1.Cluster) string {
 	return resolve(url, image)
 }
 
-// ResolveAssetsImageWithCluster returns the assets image (the charts-image setting) for the registry of cluster.
-func ResolveAssetsImageWithCluster(cluster *v1.Cluster) string {
-	return ResolveWithCluster(settings.AssetsImageWithoutSystemDefaultRegistry(), cluster)
-}
-
 func resolve(reg, image string) string {
 	if reg != "" && !strings.HasPrefix(image, reg) {
 		//Images from Dockerhub Library repo, we add rancher prefix when using private registry
