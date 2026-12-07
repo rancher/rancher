@@ -460,8 +460,12 @@ var (
 	// Valid values: ture, false
 	ImportedClusterVersionManagement = NewSetting("imported-cluster-version-management", "true")
 
-	SQLCacheGCInterval  = NewSetting("sql-cache-gc-interval", "15m")
-	SQLCacheGCKeepCount = NewSetting("sql-cache-gc-keep-count", "1000")
+	// SQLCacheGCInterval controls how often old SQL cache events are collected.
+	SQLCacheGCInterval = NewSetting("sql-cache-gc-interval", "15m")
+	// SQLCacheGCKeepCount is the number of watch events kept in memory per cached GVK.
+	// Each event retains the previous and current object, so this directly bounds the
+	// SQL cache's warm-up memory. Rancher clamps it to a maximum safe value.
+	SQLCacheGCKeepCount = NewSetting("sql-cache-gc-keep-count", "100")
 
 	SCCOperatorImage = NewSetting("scc-operator-image", buildconfig.DefaultSccOperatorImage)
 
