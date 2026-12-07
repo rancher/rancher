@@ -12,7 +12,7 @@ const (
 	DefaultKubeAPIAuthImage   = "rancher/kube-api-auth:v0.16.0"
 	DefaultSccOperatorImage   = "rancher/scc-operator:v0.5.4"
 	DefaultShellVersion       = "rancher/shell:v0.9.1"
-	EksOperatorVersion        = "111.0.1+up1.16.1-rc.1"
+	EksOperatorVersion        = "111.0.1+up1.16.1-rc.2"
 	FleetVersion              = "111.0.1+up0.17.0"
 	GkeOperatorVersion        = "111.0.1+up1.16.1-rc.1"
 	MachineProvisionImage     = "rancher/machine:v0.15.0-rancher146"
