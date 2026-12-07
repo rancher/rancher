@@ -19,7 +19,7 @@ aksOperatorVersion: 111.0.1+up1.16.1-rc.1
 aliOperatorVersion: 111.0.0+up1.16.1-rc.2
 eksOperatorVersion: 111.0.1+up1.16.1-rc.2
 gkeOperatorVersion: 111.0.1+up1.16.1-rc.1
-fleetVersion: 111.0.1+up0.17.0
+fleetVersion: 111.0.2+up0.17.1-alpha.2
 remoteDialerProxyVersion: 111.0.1+up0.9.1
 turtlesVersion: 111.0.0+up0.28.0
 # Notes: tracks the CAPI version used by turtles
