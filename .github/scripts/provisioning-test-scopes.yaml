@@ -95,12 +95,12 @@ explicit:
       - { V2PROV_TEST_DIST: rke2, V2PROV_TEST_RUN_REGEX: '^Test_Operation_SetB_.*EtcdSnapshotOperationsOnNew.*$', V2PROV_TEST_PARALLELISM: 3 }
       - { V2PROV_TEST_DIST: rke2, V2PROV_TEST_RUN_REGEX: '^Test_Operation_SetB_MP_EtcdSnapshotOperationsWithThreeEtcdNodesOnNewNode$' }
       - { V2PROV_TEST_DIST: k3s,  V2PROV_TEST_RUN_REGEX: '^Test_Imported_Operation_SetD_(ImportedETCDSnapshotSave|ImportedETCDSnapshotRestore)$', V2PROV_TEST_CPUS: 8 }
-      - { V2PROV_TEST_DIST: k3s,  V2PROV_TEST_RUN_REGEX: '^Test_Imported_Operation_SetD_(ImportedDisableSingleNode|ImportedDisableMultiNode)$', V2PROV_TEST_CPUS: 8 }
+      - { V2PROV_TEST_DIST: k3s,  V2PROV_TEST_RUN_REGEX: '^Test_Imported_Operation_SetD_(ImportedDisableSingleNode|ImportedDisableMultiNode|ImportedMCMDisabledRancher)$', V2PROV_TEST_CPUS: 8 }
       - { V2PROV_TEST_DIST: k3s,  V2PROV_TEST_RUN_REGEX: '^Test_Imported_Operation_SetD_(ImportedCertificateRotation_Service_Argument|ImportedCertificateRotation_Mixed_Role_Service_Argument)$', V2PROV_TEST_CPUS: 8 }
       - { V2PROV_TEST_DIST: k3s,  V2PROV_TEST_RUN_REGEX: '^Test_Imported_Operation_SetD_(ImportedCertificateRotation|ImportedCertificateRotation_Multi_Node|ImportedCertificateRotation_Custom_Data_Dir)$', V2PROV_TEST_CPUS: 8 }
       - { V2PROV_TEST_DIST: k3s,  V2PROV_TEST_RUN_REGEX: '^Test_Imported_Operation_SetD_ETCDSnapshotRestoreMode(NoneLocal|KubernetesVersionLocal|KubernetesVersionLocalHA|AllLocal)$', V2PROV_TEST_CPUS: 8 }
       - { V2PROV_TEST_DIST: k3s,  V2PROV_TEST_RUN_REGEX: '^Test_Imported_Operation_SetD_ETCDSnapshotRestoreMode(NoneS3|KubernetesVersionS3|AllS3)$', V2PROV_TEST_CPUS: 8 }
-      - { V2PROV_TEST_DIST: rke2, V2PROV_TEST_RUN_REGEX: '^Test_Imported_Operation_SetD_(ImportedETCDSnapshotSave|ImportedETCDSnapshotRestore|ImportedDisableSingleNode|ImportedDisableMultiNode)$' }
+      - { V2PROV_TEST_DIST: rke2, V2PROV_TEST_RUN_REGEX: '^Test_Imported_Operation_SetD_(ImportedETCDSnapshotSave|ImportedETCDSnapshotRestore|ImportedDisableSingleNode|ImportedDisableMultiNode|ImportedMCMDisabledRancher)$' }
       - { V2PROV_TEST_DIST: rke2, V2PROV_TEST_RUN_REGEX: '^Test_Imported_Operation_SetD_(ImportedEncryptionKeyRotation|ImportedEncryptionKeyRotation_MultiNodeMixedRoles)$' }
       - { V2PROV_TEST_DIST: rke2, V2PROV_TEST_RUN_REGEX: '^Test_Imported_Operation_SetD_(ImportedCertificateRotation_Service_Argument|ImportedCertificateRotation_RKE2_TLS_Args|ImportedCertificateRotation_Mixed_Role_Service_Argument)$' }
       - { V2PROV_TEST_DIST: rke2, V2PROV_TEST_RUN_REGEX: '^Test_Imported_Operation_SetD_(ImportedCertificateRotation|ImportedCertificateRotation_Multi_Node|ImportedCertificateRotation_Custom_Data_Dir)$' }
