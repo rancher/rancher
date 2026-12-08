@@ -124,7 +124,7 @@ require (
 	github.com/rancher/apiserver v0.10.2
 	github.com/rancher/channelserver v0.12.1
 	github.com/rancher/cluster-api-provider-rke2 v0.27.1
-	github.com/rancher/dynamiclistener v0.10.1
+	github.com/rancher/dynamiclistener v0.10.2-rc.1
 	github.com/rancher/eks-operator v1.16.1-rc.2
 	github.com/rancher/fleet/pkg/apis v0.17.1-alpha.2
 	github.com/rancher/fleet/pkg/helmvalues v0.17.1-alpha.2
