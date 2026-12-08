@@ -78,7 +78,7 @@ func (p *Planner) hasEtcdVoter(controlPlane *rkev1.RKEControlPlane, candidate *p
 			continue
 		}
 		for _, condition := range node.Status.InternalNodeStatus.Conditions {
-			if condition.Type == corev1.NodeConditionType("EtcdIsVoter") && condition.Status == corev1.ConditionTrue {
+			if condition.Type == capr.EtcdIsVoterCondition && condition.Status == corev1.ConditionTrue {
 				return true
 			}
 		}

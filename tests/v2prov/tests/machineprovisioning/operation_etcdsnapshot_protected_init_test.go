@@ -29,7 +29,6 @@ import (
 const (
 	initProtectedPreTerminateHook = capi.PreTerminateDeleteHookAnnotationPrefix + "/rke-bootstrap-cleanup"
 	initProtectedEtcdPeerPort     = "2380"
-	initProtectedVoterCondition   = "EtcdIsVoter"
 )
 
 // Test_Provisioning_SetB_MP_EtcdRestoreWhileInitProtected deletes the last etcd Machine D while its replacement E
@@ -308,7 +307,7 @@ func Test_Provisioning_SetB_MP_EtcdRestoreWhileInitProtected(t *testing.T) {
 				continue
 			}
 			for _, condition := range n.Status.InternalNodeStatus.Conditions {
-				if condition.Type == corev1.NodeConditionType(initProtectedVoterCondition) && condition.Status == corev1.ConditionTrue {
+				if condition.Type == capr.EtcdIsVoterCondition && condition.Status == corev1.ConditionTrue {
 					return true
 				}
 			}
@@ -523,7 +522,7 @@ func Test_Provisioning_SetA_MP_SingleNodeDirectDeleteHandoff(t *testing.T) {
 				continue
 			}
 			for _, condition := range n.Status.InternalNodeStatus.Conditions {
-				if condition.Type == corev1.NodeConditionType(initProtectedVoterCondition) && condition.Status == corev1.ConditionTrue {
+				if condition.Type == capr.EtcdIsVoterCondition && condition.Status == corev1.ConditionTrue {
 					return true
 				}
 			}

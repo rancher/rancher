@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"strings"
 	"testing"
@@ -42,6 +43,10 @@ func TestHasEtcdVoter(t *testing.T) {
 		return controlPlane, &planEntry{Machine: replacement, Metadata: replacementMeta}
 	}
 
+	metadataLabelVoter := voterNode("replacement-uid", true)
+	metadataLabelVoter.Labels = metadataLabelVoter.Status.NodeLabels
+	metadataLabelVoter.Status.NodeLabels = nil
+
 	tests := []struct {
 		name      string
 		node      *apisv3.Node
@@ -51,7 +56,7 @@ func TestHasEtcdVoter(t *testing.T) {
 	}{
 		{name: "positive status label mapping", node: voterNode("replacement-uid", true), wantVoter: true},
 		{name: "wrong uid", node: voterNode("another-uid", true)},
-		{name: "metadata label does not map", node: &apisv3.Node{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{capr.MachineUIDLabel: "replacement-uid"}}}},
+		{name: "metadata label does not map", node: metadataLabelVoter},
 		{name: "missing condition", node: voterNode("replacement-uid", false)},
 		{name: "false condition", node: voterNodeWithStatus("replacement-uid", corev1.ConditionFalse)},
 		{name: "unknown condition", node: voterNodeWithStatus("replacement-uid", corev1.ConditionUnknown)},
@@ -119,6 +124,53 @@ func TestProtectedInitHandoffSelectsOnlyJoinedVoter(t *testing.T) {
 	require.NotContains(t, clusterPlan.Metadata["b-empty"].Labels, capr.InitNodeLabel)
 }
 
+func TestProtectedInitHandoffRecoversJoinedToFromDeliveredPlan(t *testing.T) {
+	mp, controlPlane, clusterPlan := protectedHandoffFixture(t)
+	controlPlane.Spec.KubernetesVersion = "v1.28.4+k3s1"
+	b := clusterPlan.Machines["b-qualified"]
+	c := clusterPlan.Machines["a-other"] // Sorts first and would win ordinary election.
+	old := clusterPlan.Machines["old"]
+	oldURL := clusterPlan.Metadata[old.Name].Annotations[capr.JoinURLAnnotation]
+	b.Status.NodeInfo = &corev1.NodeSystemInfo{}
+	delete(clusterPlan.Metadata[b.Name].Annotations, capr.JoinedToAnnotation)
+	delete(clusterPlan.Metadata[c.Name].Annotations, capr.JoinedToAnnotation)
+
+	secrets, updates := configureRecordedPlanSecretWrites(mp, clusterPlan, "", 0)
+	bSecret := capr.PlanSecretFromBootstrapName(b.Name)
+	oldSecret := capr.PlanSecretFromBootstrapName(old.Name)
+	config, err := json.Marshal(map[string]string{"server": oldURL})
+	require.NoError(t, err)
+	secrets[bSecret].Data["plan"], err = json.Marshal(plan.NodePlan{Files: []plan.File{{
+		Path:    fmt.Sprintf(ConfigYamlFileName, "k3s"),
+		Content: base64.StdEncoding.EncodeToString(config),
+	}}})
+	require.NoError(t, err)
+	require.Equal(t, oldURL, decodeJoinConfig(t, secrets[bSecret])["server"])
+	require.Empty(t, secrets[bSecret].Annotations[capr.JoinedToAnnotation])
+
+	cluster := &capi.Cluster{ObjectMeta: metav1.ObjectMeta{Name: "cluster", Namespace: "ns"}}
+	mp.machinesCache.EXPECT().List("ns", gomock.Any()).Return([]*capi.Machine{old, b, c}, nil).Times(2)
+	_, _, err = mp.planner.store.Load(cluster, controlPlane)
+	require.ErrorIs(t, err, generic.ErrSkip)
+	require.Equal(t, []string{bSecret}, *updates, "only the recovered annotation should be written")
+	require.Equal(t, oldURL, secrets[bSecret].Annotations[capr.JoinedToAnnotation])
+	require.NotContains(t, secrets[bSecret].Labels, capr.InitNodeLabel)
+
+	loaded, _, err := mp.planner.store.Load(cluster, controlPlane)
+	require.NoError(t, err)
+	require.Equal(t, oldURL, loaded.Metadata[b.Name].Annotations[capr.JoinedToAnnotation])
+	require.Empty(t, loaded.Metadata[c.Name].Annotations[capr.JoinedToAnnotation])
+	mp.managementNodes.EXPECT().List("management", labels.Everything()).Return([]*apisv3.Node{
+		voterNode(string(b.UID), true), voterNode(string(c.UID), true),
+	}, nil)
+
+	require.ErrorIs(t, reconcileProtectedHandoff(mp, controlPlane, loaded), generic.ErrSkip)
+	require.Equal(t, []string{bSecret, bSecret, oldSecret}, *updates, "persist B's init mark before clearing the old one")
+	require.Equal(t, "true", secrets[bSecret].Labels[capr.InitNodeLabel])
+	require.NotContains(t, secrets[oldSecret].Labels, capr.InitNodeLabel)
+	require.NotContains(t, secrets[capr.PlanSecretFromBootstrapName(c.Name)].Labels, capr.InitNodeLabel)
+}
+
 func TestProtectedHandoffDoesNotOverrideFixedInitSelection(t *testing.T) {
 	controlPlane := &rkev1.RKEControlPlane{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{capr.InitNodeMachineIDLabel: "fixed"}}}
 	old := &capi.Machine{ObjectMeta: metav1.ObjectMeta{Name: "old", DeletionTimestamp: &metav1.Time{Time: time.Now()}}}
@@ -139,7 +191,7 @@ func voterNode(uid string, include bool) *apisv3.Node {
 func voterNodeWithStatus(uid string, status corev1.ConditionStatus) *apisv3.Node {
 	return &apisv3.Node{Status: apisv3.NodeStatus{
 		NodeLabels:         map[string]string{capr.MachineUIDLabel: uid},
-		InternalNodeStatus: corev1.NodeStatus{Conditions: []corev1.NodeCondition{{Type: "EtcdIsVoter", Status: status}}},
+		InternalNodeStatus: corev1.NodeStatus{Conditions: []corev1.NodeCondition{{Type: capr.EtcdIsVoterCondition, Status: status}}},
 	}}
 }
 

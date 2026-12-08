@@ -7,6 +7,7 @@ import (
 	"time"
 
 	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
+	"github.com/rancher/rancher/pkg/capr"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -89,7 +90,7 @@ func TestReconcileAll_ClusterStatusEdgeCases(t *testing.T) {
 
 func TestCleanStatusRetainsVoterInternallyAndProjectsOnlyReady(t *testing.T) {
 	ready := corev1.NodeCondition{Type: corev1.NodeReady, Status: corev1.ConditionTrue, Reason: "Ready", Message: "node is ready", LastHeartbeatTime: metav1.NewTime(time.Unix(10, 0)), LastTransitionTime: metav1.NewTime(time.Unix(9, 0))}
-	voter := corev1.NodeCondition{Type: corev1.NodeConditionType("EtcdIsVoter"), Status: corev1.ConditionTrue, Reason: "MemberNotLearner", Message: "member is voting", LastHeartbeatTime: metav1.NewTime(time.Unix(12, 0)), LastTransitionTime: metav1.NewTime(time.Unix(11, 0))}
+	voter := corev1.NodeCondition{Type: capr.EtcdIsVoterCondition, Status: corev1.ConditionTrue, Reason: "MemberNotLearner", Message: "member is voting", LastHeartbeatTime: metav1.NewTime(time.Unix(12, 0)), LastTransitionTime: metav1.NewTime(time.Unix(11, 0))}
 	other := corev1.NodeCondition{Type: corev1.NodeMemoryPressure, Status: corev1.ConditionFalse, Reason: "KubeletHasSufficientMemory"}
 	node := &v3.Node{Status: v3.NodeStatus{InternalNodeStatus: corev1.NodeStatus{Conditions: []corev1.NodeCondition{ready, voter, other}}}}
 
