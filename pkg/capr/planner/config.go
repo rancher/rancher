@@ -654,15 +654,25 @@ func updateConfigWithAdvertiseAddresses(config map[string]any, info *machineNetw
 }
 
 func addLabels(config map[string]any, cluster *capi.Cluster, entry *planEntry) error {
-	var labels []string
+	labelMap := map[string]string{}
 	if data := entry.Metadata.Annotations[capr.LabelsAnnotation]; data != "" {
-		labelMap := map[string]string{}
 		if err := json.Unmarshal([]byte(data), &labelMap); err != nil {
 			return err
 		}
-		for k, v := range labelMap {
-			labels = append(labels, fmt.Sprintf("%s=%s", k, v))
+	}
+	// node-label from machineGlobalConfig/machineSelectorConfig overrides registration-time labels, and "key-" removes one.
+	for _, l := range convert.ToStringSlice(config["node-label"]) {
+		if k, ok := strings.CutSuffix(l, "-"); ok && !strings.Contains(l, "=") {
+			delete(labelMap, k)
+			continue
 		}
+		k, v, _ := strings.Cut(l, "=")
+		labelMap[k] = v
+	}
+
+	var labels []string
+	for k, v := range labelMap {
+		labels = append(labels, fmt.Sprintf("%s=%s", k, v))
 	}
 
 	labels = append(labels, capr.MachineUIDLabel+"="+string(entry.Machine.UID))
