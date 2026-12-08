@@ -3,10 +3,12 @@
 package audit
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -23,18 +25,25 @@ func TestAuditLogFilePermissions(t *testing.T) {
 		group = 65534
 	}
 	for _, tc := range []struct {
-		name     string
-		existing os.FileMode
-		group    int
-		want     os.FileMode
+		name          string
+		existing      os.FileMode
+		missingParent bool
+		group         int
+		want          os.FileMode
 	}{
 		{name: "new sidecar log", group: group, want: 0640},
+		{name: "new sidecar log with missing directories", missingParent: true, group: group, want: 0640},
 		{name: "existing private sidecar log", existing: 0600, group: group, want: 0640},
 		{name: "existing readable sidecar log", existing: 0640, group: group, want: 0640},
 		{name: "private log", want: 0600},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "rancher-api-audit.log")
+			base := t.TempDir()
+			dir := base
+			if tc.missingParent {
+				dir = filepath.Join(base, "audit", "nested")
+			}
+			path := filepath.Join(dir, "rancher-api-audit.log")
 			if tc.existing != 0 {
 				require.NoError(t, os.WriteFile(path, []byte("previous event\n"), 0600))
 				require.NoError(t, os.Chmod(path, tc.existing))
@@ -43,6 +52,17 @@ func TestAuditLogFilePermissions(t *testing.T) {
 			output, err := NewFileOutput(&lumberjack.Logger{Filename: path, MaxSize: 1}, tc.group)
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, output.Close()) })
+			if tc.missingParent {
+				for parent := dir; parent != base; parent = filepath.Dir(parent) {
+					info, err := os.Stat(parent)
+					require.NoError(t, err)
+					assert.Equal(t, os.FileMode(0710), info.Mode().Perm())
+					assert.Equal(t, uint32(tc.group), info.Sys().(*syscall.Stat_t).Gid)
+				}
+				info, err := os.Stat(base)
+				require.NoError(t, err)
+				assert.Equal(t, os.FileMode(0700), info.Mode().Perm())
+			}
 			writer, err := NewWriter(output, WriterOptions{DefaultPolicyLevel: auditlogv1.LevelRequestResponse})
 			require.NoError(t, err)
 
@@ -72,4 +92,69 @@ func TestAuditLogFilePermissions(t *testing.T) {
 			require.Len(t, backups, 1)
 		})
 	}
+}
+
+func TestAuditLogGroupPermissionFailureDoesNotFailWrites(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can set a group it does not belong to")
+	}
+	groups, err := os.Getgroups()
+	require.NoError(t, err)
+	groups = append(groups, os.Getegid())
+	group := 65534
+	for slices.Contains(groups, group) {
+		group++
+	}
+
+	path := filepath.Join(t.TempDir(), "rancher-api-audit.log")
+	output, err := NewFileOutput(&lumberjack.Logger{Filename: path, MaxSize: 1}, group)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, output.Close()) })
+
+	// The second write rotates. Neither the initial chown failure nor the
+	// permission repair failure after rotation should be reported as write errors.
+	for _, fill := range []byte{'a', 'b'} {
+		payload := bytes.Repeat([]byte{fill}, 600*1024)
+		n, err := output.Write(payload)
+		require.NoError(t, err)
+		assert.Equal(t, len(payload), n)
+		record, err := os.ReadFile(path)
+		require.NoError(t, err)
+		assert.True(t, bytes.Equal(payload, record), "audit entry missing after the write")
+		info, err := os.Stat(path)
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0600), info.Mode().Perm())
+	}
+
+	n, err := output.Write(make([]byte, 1024*1024+1))
+	require.ErrorContains(t, err, "exceeds maximum file size")
+	assert.Zero(t, n)
+}
+
+func TestAuditLogFilePermissionsAfterReopen(t *testing.T) {
+	group := os.Getegid()
+	if group == 0 {
+		group = 65534
+	}
+	path := filepath.Join(t.TempDir(), "rancher-api-audit.log")
+	output, err := NewFileOutput(&lumberjack.Logger{Filename: path, MaxSize: 1}, group)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, output.Close()) })
+
+	const initial = "prior entry"
+	n, err := output.Write([]byte(initial))
+	require.NoError(t, err)
+	require.Equal(t, len(initial), n)
+	require.NoError(t, output.Close())
+
+	// Lumberjack's first write after opening rotates at the exact size limit.
+	writeSize := 1024*1024 - len(initial)
+	n, err = output.Write(make([]byte, writeSize))
+	require.NoError(t, err)
+	require.Equal(t, writeSize, n)
+	info, err := os.Stat(path)
+	require.NoError(t, err)
+	assert.Equal(t, int64(writeSize), info.Size())
+	assert.Equal(t, os.FileMode(0640), info.Mode().Perm())
+	assert.Equal(t, uint32(group), info.Sys().(*syscall.Stat_t).Gid)
 }

@@ -132,6 +132,45 @@ tests:
           mountPath: /var/log/auditlog
           name: audit-log
           readOnly: true
+- it: should let operators change the audit sidecar UID and shared GID
+  set:
+    auditLog:
+      enabled: true
+      securityContext:
+        runAsUser: 1000920000
+        runAsGroup: 1000920001
+  asserts:
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: AUDIT_LOG_GROUP
+          value: "1000920001"
+    - equal:
+        path: spec.template.spec.containers[1].securityContext.runAsUser
+        value: 1000920000
+    - equal:
+        path: spec.template.spec.containers[1].securityContext.runAsGroup
+        value: 1000920001
+    - equal:
+        path: spec.template.spec.containers[1].securityContext.allowPrivilegeEscalation
+        value: false
+- it: should let admission assign the audit sidecar UID without disabling group access
+  set:
+    auditLog:
+      enabled: true
+      securityContext:
+        runAsUser: null
+  asserts:
+    - notExists:
+        path: spec.template.spec.containers[1].securityContext.runAsUser
+    - equal:
+        path: spec.template.spec.containers[1].securityContext.runAsNonRoot
+        value: true
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: AUDIT_LOG_GROUP
+          value: "65534"
 - it: should keep hostPath audit logs private and omit the sidecar
   set:
     auditLog:
