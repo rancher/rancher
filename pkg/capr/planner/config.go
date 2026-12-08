@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"maps"
 	"net"
 	"path"
 	"slices"
@@ -670,26 +671,28 @@ func addLabels(config map[string]any, cluster *capi.Cluster, entry *planEntry) e
 		labelMap[k] = v
 	}
 
+	// Labels Rancher relies on (e.g. machine-to-node lookup) can't be overridden or removed by users.
+	reserved := map[string]string{capr.MachineUIDLabel: string(entry.Machine.UID)}
+	clusterLifecycleLabels, err := planv1alpha1.ObjToClusterLifecycleLabels(cluster)
+	if err != nil {
+		return err
+	}
+	machineLifecycleLabels, err := planv1alpha1.ObjToMachineLifecycleLabels(entry.Machine)
+	if err != nil {
+		return err
+	}
+	maps.Copy(reserved, clusterLifecycleLabels)
+	maps.Copy(reserved, machineLifecycleLabels)
+
 	var labels []string
 	for k, v := range labelMap {
+		if _, ok := reserved[k]; ok {
+			logrus.Warnf("[planner] ignoring user-supplied node-label %q on machine %s/%s: key is managed by Rancher", k, entry.Machine.Namespace, entry.Machine.Name)
+			continue
+		}
 		labels = append(labels, fmt.Sprintf("%s=%s", k, v))
 	}
-
-	labels = append(labels, capr.MachineUIDLabel+"="+string(entry.Machine.UID))
-
-	lifecycleLabels, err := planv1alpha1.ObjToClusterLifecycleLabels(cluster)
-	if err != nil {
-		return err
-	}
-	for k, v := range lifecycleLabels {
-		labels = append(labels, fmt.Sprintf("%s=%s", k, v))
-	}
-
-	lifecycleLabels, err = planv1alpha1.ObjToMachineLifecycleLabels(entry.Machine)
-	if err != nil {
-		return err
-	}
-	for k, v := range lifecycleLabels {
+	for k, v := range reserved {
 		labels = append(labels, fmt.Sprintf("%s=%s", k, v))
 	}
 
