@@ -8,8 +8,8 @@ github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 h1:JeSE6pjso5T
 github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674/go.mod h1:r4w70xmWCQKmi1ONH4KIaBptdivuRPyosB9RmPlGEwA=
 github.com/rancher/norman v0.10.2 h1:38zi1PeOxL3Hr2JkNukxhPS8Yr1TE1V+BOMc45bzTAY=
 github.com/rancher/norman v0.10.2/go.mod h1:iR2zGgQ4OJtBMN+tXHTBwhdjRJN3mMAHiLkF1owaJFo=
-github.com/rancher/wrangler/v3 v3.8.1-rc.1 h1:6NBgQdqWbbXaPm3wQP5ZqBnQXTJFoeST3glGbNARP4U=
-github.com/rancher/wrangler/v3 v3.8.1-rc.1/go.mod h1:qFRIgegXRsKJ+nyxWHLgxBHldz5QEm9ySaGiZDNAe/A=
+github.com/rancher/wrangler/v3 v3.8.1 h1:gzuEHutcW1Xru5ZIpy/TriiWfV7PtgxFnn0cTTxtMVw=
+github.com/rancher/wrangler/v3 v3.8.1/go.mod h1:qFRIgegXRsKJ+nyxWHLgxBHldz5QEm9ySaGiZDNAe/A=
 github.com/sirupsen/logrus v1.10.2 h1:G2SED73/qrAu6YwbdxOD6peLkCBI3z7L+ykJFTXJBBo=
 github.com/sirupsen/logrus v1.10.2/go.mod h1:SLEg8TqYulVKKfIGHldVp2K2aYz2DKSVBq4g/H5bR7Q=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
