@@ -89,7 +89,7 @@ func (p *pLifecycle) Remove(project *v3.Project) (runtime.Object, error) {
 		} else {
 			namespace = namespace.DeepCopy()
 			if namespace.Annotations != nil {
-				logrus.Infof("namespace %s: removing %s (was %q) for cluster %s, project %s is being removed", namespace.Name, projectIDAnnotation, namespace.Annotations[projectIDAnnotation], p.m.clusterName, project.Name)
+				logrus.Infof("namespace %s: removing %s (was %q) for cluster %s (install %s), project %s is being removed", namespace.Name, projectIDAnnotation, namespace.Annotations[projectIDAnnotation], p.m.clusterName, settings.InstallUUID.Get(), project.Name)
 				delete(namespace.Annotations, projectIDAnnotation)
 				_, err := p.m.namespaces.Update(namespace)
 				if err != nil {
@@ -213,7 +213,7 @@ func (p *pLifecycle) assignNamespacesToProject(project *v3.Project, projectName 
 			ns.Annotations = map[string]string{}
 		}
 		newID := fmt.Sprintf("%v:%v", p.m.clusterName, project.Name)
-		logrus.Infof("namespace %s: setting %s to %q for cluster %s (project %s namespace assignment)", ns.Name, projectIDAnnotation, newID, p.m.clusterName, project.Name)
+		logrus.Infof("namespace %s: setting %s to %q for cluster %s (install %s) (project %s namespace assignment)", ns.Name, projectIDAnnotation, newID, p.m.clusterName, settings.InstallUUID.Get(), project.Name)
 		ns.Annotations[projectIDAnnotation] = newID
 		if _, err := p.m.namespaces.Update(ns); err != nil {
 			return err
