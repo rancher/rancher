@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"maps"
 	"net"
 	"path"
 	"slices"
@@ -654,32 +655,44 @@ func updateConfigWithAdvertiseAddresses(config map[string]interface{}, info *mac
 }
 
 func addLabels(config map[string]interface{}, cluster *capi.Cluster, entry *planEntry) error {
-	var labels []string
+	labelMap := map[string]string{}
 	if data := entry.Metadata.Annotations[capr.LabelsAnnotation]; data != "" {
-		labelMap := map[string]string{}
 		if err := json.Unmarshal([]byte(data), &labelMap); err != nil {
 			return err
 		}
-		for k, v := range labelMap {
-			labels = append(labels, fmt.Sprintf("%s=%s", k, v))
+	}
+	// node-label from machineGlobalConfig/machineSelectorConfig overrides registration-time labels, and "key-" removes one.
+	for _, l := range convert.ToStringSlice(config["node-label"]) {
+		if k, ok := strings.CutSuffix(l, "-"); ok && !strings.Contains(l, "=") {
+			delete(labelMap, k)
+			continue
 		}
+		k, v, _ := strings.Cut(l, "=")
+		labelMap[k] = v
 	}
 
-	labels = append(labels, capr.MachineUIDLabel+"="+string(entry.Machine.UID))
-
-	lifecycleLabels, err := planv1alpha1.ObjToClusterLifecycleLabels(cluster)
+	// Labels Rancher relies on (e.g. machine-to-node lookup) can't be overridden or removed by users.
+	reserved := map[string]string{capr.MachineUIDLabel: string(entry.Machine.UID)}
+	clusterLifecycleLabels, err := planv1alpha1.ObjToClusterLifecycleLabels(cluster)
 	if err != nil {
 		return err
 	}
-	for k, v := range lifecycleLabels {
+	machineLifecycleLabels, err := planv1alpha1.ObjToMachineLifecycleLabels(entry.Machine)
+	if err != nil {
+		return err
+	}
+	maps.Copy(reserved, clusterLifecycleLabels)
+	maps.Copy(reserved, machineLifecycleLabels)
+
+	var labels []string
+	for k, v := range labelMap {
+		if _, ok := reserved[k]; ok {
+			logrus.Warnf("[planner] ignoring user-supplied node-label %q on machine %s/%s: key is managed by Rancher", k, entry.Machine.Namespace, entry.Machine.Name)
+			continue
+		}
 		labels = append(labels, fmt.Sprintf("%s=%s", k, v))
 	}
-
-	lifecycleLabels, err = planv1alpha1.ObjToMachineLifecycleLabels(entry.Machine)
-	if err != nil {
-		return err
-	}
-	for k, v := range lifecycleLabels {
+	for k, v := range reserved {
 		labels = append(labels, fmt.Sprintf("%s=%s", k, v))
 	}
 
