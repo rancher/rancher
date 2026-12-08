@@ -60,8 +60,8 @@ github.com/prometheus/procfs v0.19.2 h1:zUMhqEW66Ex7OXIiDkll3tl9a1ZdilUOd/F6ZXw4
 github.com/prometheus/procfs v0.19.2/go.mod h1:M0aotyiemPhBCM0z5w87kL22CxfcH05ZpYlu+b4J7mw=
 github.com/rancher/lasso v0.2.9 h1:5Xk9Qid+YDOLpa6s5xalcSR0cA5BMbgWcaOZ8kdNU7k=
 github.com/rancher/lasso v0.2.9/go.mod h1:PMtxoVahRQvhEAi1HVOfyLDe1CrtGwTqOtkPVjSSkns=
-github.com/rancher/wrangler/v3 v3.7.3-rc.1 h1:hr9BrFhp8J3JsGyPz1zywuwwfVU1dOhwmZF9SAnVVi0=
-github.com/rancher/wrangler/v3 v3.7.3-rc.1/go.mod h1:UIeiG+KT+hzoZUihX7KatIECoVu1o1qYf2ZBY/ikKYI=
+github.com/rancher/wrangler/v3 v3.7.3 h1:KgR+XmdCF1FF9J2Uaus3jSqu3cT2e9keZZ16fUvtpTw=
+github.com/rancher/wrangler/v3 v3.7.3/go.mod h1:UIeiG+KT+hzoZUihX7KatIECoVu1o1qYf2ZBY/ikKYI=
 github.com/rogpeppe/go-internal v1.14.1 h1:UQB4HGPB6osV0SQTLymcB4TgvyWu6ZyliaW0tI/otEQ=
 github.com/rogpeppe/go-internal v1.14.1/go.mod h1:MaRKkUm5W0goXpeCfT7UZI6fk/L7L7so1lCWt35ZSgc=
 github.com/sirupsen/logrus v1.10.0 h1:T8MxJJXVZkfcC5zSRMRAg2F8+lxjmUCGGWPzFxO+Msc=

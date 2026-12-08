@@ -37,7 +37,7 @@ replace (
 
 require (
 	github.com/rancher/lasso v0.2.9
-	github.com/rancher/wrangler/v3 v3.7.3-rc.1
+	github.com/rancher/wrangler/v3 v3.7.3
 	github.com/stretchr/testify v1.12.0
 	k8s.io/api v0.36.7
 	k8s.io/apimachinery v0.36.7
