@@ -48,6 +48,30 @@ func (p *Planner) protectedInitReplacement(controlPlane *rkev1.RKEControlPlane, 
 	return nil
 }
 
+// etcdJoinServerMissing reports whether a non-deleting etcd machine has a plan joined to a server
+// whose join URL no machine in the plan has. This happens when the deleting init node is removed
+// before its replacement is promoted, for example by etcd-force-remove. Without this check, ordinary
+// election could mark a machine that never joined as init, and it would start an empty etcd.
+//
+// Deleting machines still own their join URL. It returns false when a fixed init node is set or a
+// non-deleting etcd machine already has the init mark.
+func etcdJoinServerMissing(controlPlane *rkev1.RKEControlPlane, clusterPlan *plan.Plan) bool {
+	if controlPlane.Labels[capr.InitNodeMachineIDLabel] != "" {
+		return false
+	}
+	missing := false
+	for _, entry := range collect(clusterPlan, roleAnd(isEtcd, roleNot(isDeleting))) {
+		if isInitNode(entry) {
+			return false
+		}
+		if joinedTo := entry.Metadata.Annotations[capr.JoinedToAnnotation]; anyPlanDataExists(entry) && joinedTo != "" &&
+			!collectAndValidateAnnotationValue(clusterPlan, hasJoinURL, capr.JoinURLAnnotation, joinedTo) {
+			missing = true
+		}
+	}
+	return missing
+}
+
 // findInitNodeForOperation lets snapshot, certificate and encryption-key operations wait during a protected
 // hand-off. It reports no init node without an error so callers can skip the operation and allow ordinary
 // reconciliation to continue. The existing pause check still applies.

@@ -78,6 +78,7 @@ func Test_Provisioning_SetB_MP_EtcdRestoreWhileInitProtected(t *testing.T) {
 	c, err = cluster.WaitForCreate(clients, c)
 	require.NoError(t, err)
 
+	var removePeerBlocks []func()
 	defer func() {
 		if t.Failed() {
 			data, newErr := cluster.GatherDebugData(clients, c)
@@ -85,6 +86,9 @@ func Test_Provisioning_SetB_MP_EtcdRestoreWhileInitProtected(t *testing.T) {
 				logrus.Error(newErr)
 			}
 			fmt.Printf("cluster %s protected init restore test failed\ncluster %s test data bundle: \n%s\n", c.Name, c.Name, data)
+		}
+		for i := len(removePeerBlocks) - 1; i >= 0; i-- {
+			removePeerBlocks[i]()
 		}
 	}()
 
@@ -145,10 +149,10 @@ func Test_Provisioning_SetB_MP_EtcdRestoreWhileInitProtected(t *testing.T) {
 		insert := initProtectedPeerRejectCmd("-I", rule.chain, rule.iface)
 		out, err := cluster.ExecOnPod(clients, dPodNamespace, dPodName, insert...)
 		require.NoError(t, err, "failed to insert %s peer-port block: %s", rule.chain, out)
-		// Registered before the rest of the test so a failed run still removes the rule while clients are open.
-		defer func() {
+		// Remove the rule after collecting debug data, even when the test fails.
+		removePeerBlocks = append(removePeerBlocks, func() {
 			_, _ = cluster.ExecOnPod(clients, dPodNamespace, dPodName, initProtectedPeerRejectCmd("-D", rule.chain, rule.iface)...)
-		}()
+		})
 		check := initProtectedPeerRejectCmd("-C", rule.chain, rule.iface)
 		out, err = cluster.ExecOnPod(clients, dPodNamespace, dPodName, check...)
 		require.NoError(t, err, "%s peer-port block was not present after insertion: %s", rule.chain, out)

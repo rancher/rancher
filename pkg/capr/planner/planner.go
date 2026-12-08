@@ -3,6 +3,7 @@ package planner
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"hash/crc32"
 	"math"
@@ -26,6 +27,7 @@ import (
 	rkecontrollers "github.com/rancher/rancher/pkg/generated/controllers/rke.cattle.io/v1"
 	"github.com/rancher/rancher/pkg/wrangler"
 	corecontrollers "github.com/rancher/wrangler/v3/pkg/generated/controllers/core/v1"
+	"github.com/rancher/wrangler/v3/pkg/generic"
 	"github.com/rancher/wrangler/v3/pkg/name"
 	"github.com/rancher/wrangler/v3/pkg/randomtoken"
 	"github.com/rancher/wrangler/v3/pkg/summary"
@@ -308,7 +310,8 @@ func (p *Planner) Process(cp *rkev1.RKEControlPlane, status rkev1.RKEControlPlan
 			return status, errWaitingf("uninitializing CAPI cluster: %v", err)
 		}
 
-		if len(collect(plan, roleAnd(isEtcd, isDeleting))) > 0 && len(collect(plan, roleAnd(isEtcd, roleNot(isDeleting)))) == 0 {
+		// Machines that failed before getting a join URL, such as during infrastructure creation, get the generic message.
+		if len(collect(plan, roleAnd(isEtcd, roleAnd(isDeleting, hasJoinURL)))) > 0 && len(collect(plan, roleAnd(isEtcd, roleNot(isDeleting)))) == 0 {
 			return status, errWaiting("last etcd member is protected: waiting for a replacement etcd node, add an etcd node or scale the pool up")
 		}
 		return status, errWaiting("waiting for at least one control plane, etcd, and worker node to be registered")
@@ -398,6 +401,30 @@ func (p *Planner) fullReconcile(controlPlane *rkev1.RKEControlPlane, status rkev
 		// EtcdIsVoter arrives on the v3 Node, which doesn't wake the planner, so re-check while the hand-off waits.
 		p.rkeControlPlanes.EnqueueAfter(controlPlane.Namespace, controlPlane.Name, protectedHandoffRetryDelay)
 		joinServer = protectedTarget.Metadata.Annotations[capr.JoinURLAnnotation]
+	} else if !ignoreDrainAndConcurrency && etcdJoinServerMissing(controlPlane, plan) {
+		for _, candidate := range collect(plan, canBeInitNode) {
+			if !hasJoinURL(candidate) || !p.hasEtcdVoter(controlPlane, candidate) {
+				continue
+			}
+			// Persist the voter choice before clearing any remaining init marks.
+			marked := p.setInitNodeMark(candidate)
+			if marked != nil && !errors.Is(marked, generic.ErrSkip) {
+				return status, marked
+			}
+			for _, oldInit := range collect(plan, isInitNode) {
+				if oldInit.Machine.Name != candidate.Machine.Name {
+					if err := p.clearInitNodeMark(oldInit); err != nil && !errors.Is(err, generic.ErrSkip) {
+						return status, err
+					}
+				}
+			}
+			return status, generic.ErrSkip
+		}
+
+		// Voter observations from the management Node cache do not wake the planner.
+		capr.Stable.False(&status)
+		p.rkeControlPlanes.EnqueueAfter(controlPlane.Namespace, controlPlane.Name, protectedHandoffRetryDelay)
+		return status, errWaiting("rkecontrolplane was already initialized but no etcd machines exist that have plans, indicating the etcd plane has been entirely replaced. Restoration from etcd snapshot is required.")
 	} else {
 		// On the first run through, electInitNode returns ErrSkip while its cache catches up.
 		joinServer, err = p.electInitNode(controlPlane, plan, true)
@@ -461,6 +488,7 @@ func (p *Planner) fullReconcile(controlPlane *rkev1.RKEControlPlane, status rkev
 		status.Initialization.ControlPlaneInitialized = ptr.To(true)
 		return status, handoffWaiting(errWaiting("marking control plane as initialized"))
 	}
+	// While a hand-off waits, report it as the status message and stop before the worker tiers. They run again once the replacement is promoted.
 	if protectedTarget != nil {
 		return status, errWaitingf(protectedHandoffWait, protectedTarget.Machine.Name)
 	}
