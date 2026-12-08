@@ -16,8 +16,8 @@ github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 h1:Jamvg5psRI
 github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/rancher/norman v0.8.10 h1:msdJCnlhcpRLxRyyBRuH0+ScgqJwsU3tlipVguJ+InE=
 github.com/rancher/norman v0.8.10/go.mod h1:aq64GTlFAgIYhmJDRpBBaC3LMuki/p4ORkHyAkcj4rs=
-github.com/rancher/wrangler/v3 v3.6.2-rc.1 h1:vCo4zJtGRYC9E0xIAr0vhAgENbA2IAf7YGkuya1QYvA=
-github.com/rancher/wrangler/v3 v3.6.2-rc.1/go.mod h1:QhJevC5UmhJN+8aNGwP1RrMPPGdE8DEtUhqGw2I2WfU=
+github.com/rancher/wrangler/v3 v3.6.2 h1:p+k7Ca58CE7r4o4Lzsy2FYWkUIAyDK5O1ryNVKiNbpU=
+github.com/rancher/wrangler/v3 v3.6.2/go.mod h1:QhJevC5UmhJN+8aNGwP1RrMPPGdE8DEtUhqGw2I2WfU=
 github.com/sirupsen/logrus v1.9.4 h1:TsZE7l11zFCLZnZ+teH4Umoq5BhEIfIzfRDZ1Uzql2w=
 github.com/sirupsen/logrus v1.9.4/go.mod h1:ftWc9WdOfJ0a92nsE2jF5u5ZwH8Bv2zdeOC42RjbV2g=
 github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
