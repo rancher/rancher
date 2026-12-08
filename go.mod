@@ -111,7 +111,7 @@ require (
 	github.com/rancher/ali-operator v1.13.10-rc.1
 	github.com/rancher/apiserver v0.7.10
 	github.com/rancher/channelserver v0.9.1-0.20260116181358-8dcd92dec745
-	github.com/rancher/dynamiclistener v0.7.7
+	github.com/rancher/dynamiclistener v0.7.8-rc.1
 	github.com/rancher/eks-operator v1.13.13-rc.1
 	github.com/rancher/fleet/pkg/apis v0.14.14-beta.1
 	github.com/rancher/gke-operator v1.13.14-rc.1
@@ -131,7 +131,7 @@ require (
 	github.com/rancher/wrangler v1.1.2
 	github.com/rancher/wrangler/v3 v3.3.5
 	github.com/robfig/cron v1.2.0
-	github.com/sirupsen/logrus v1.9.4
+	github.com/sirupsen/logrus v1.10.2
 	github.com/stretchr/testify v1.12.1
 	github.com/tomnomnom/linkheader v0.0.0-20180905144013-02ca5825eb80
 	github.com/urfave/cli v1.22.16
@@ -150,9 +150,9 @@ require (
 	gopkg.in/yaml.v2 v2.4.0
 	gopkg.in/yaml.v3 v3.0.1
 	helm.sh/helm/v3 v3.19.0
-	k8s.io/api v0.34.10
+	k8s.io/api v0.34.11
 	k8s.io/apiextensions-apiserver v0.34.9
-	k8s.io/apimachinery v0.34.10
+	k8s.io/apimachinery v0.34.12
 	k8s.io/apiserver v0.34.9
 	k8s.io/cli-runtime v0.34.9
 	k8s.io/client-go v12.0.0+incompatible
