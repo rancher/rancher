@@ -1045,6 +1045,7 @@ func TestAddLabelsUserConfigOverridesRegistrationLabels(t *testing.T) {
 	}{
 		{"no user config", nil, []string{"keep=a", "change=old", "drop=x"}, nil},
 		{"override, remove, add", []any{"change=new", "drop-", "extra=y"}, []string{"keep=a", "change=new", "extra=y"}, []string{"change=old", "drop=x", "drop-"}},
+		{"reserved keys ignored", []any{capr.MachineUIDLabel + "-", capr.MachineUIDLabel + "=evil"}, []string{"keep=a"}, []string{capr.MachineUIDLabel + "=evil"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
