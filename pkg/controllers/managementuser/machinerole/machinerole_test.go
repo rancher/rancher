@@ -6,6 +6,7 @@ import (
 	apimgmtv3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	provv1 "github.com/rancher/rancher/pkg/apis/provisioning.cattle.io/v1"
 	provcluster "github.com/rancher/rancher/pkg/controllers/provisioningv2/cluster"
+	nodepkg "github.com/rancher/rancher/pkg/node"
 	"github.com/rancher/wrangler/v3/pkg/generic/fake"
 	"github.com/rancher/wrangler/v3/pkg/relatedresource"
 	"github.com/stretchr/testify/assert"
@@ -472,6 +473,111 @@ func TestNodeKeysForMachineIgnoresWhenClusterNotCAPIBacked(t *testing.T) {
 	}
 
 	keys, err := h.nodeKeysForMachine("fleet-default", "m", machine)
+	require.NoError(t, err)
+	assert.Nil(t, keys)
+}
+
+// TestNodeKeysForMachineStillSyncsTerminatingMachine: a Machine with a DeletionTimestamp is still
+// resolved (the node can exist for a while and re-stamping is harmless), per pedromfcarvalho's review.
+func TestNodeKeysForMachineStillSyncsTerminatingMachine(t *testing.T) {
+	const (
+		mgmtName    = "c-m-test"
+		capiName    = "my-cluster"
+		capiNS      = "fleet-default"
+		machineName = "my-cluster-pool-abc12"
+		nodeName    = "node-1"
+	)
+
+	ctrl := gomock.NewController(t)
+
+	clusterCache := fake.NewMockNonNamespacedCacheInterface[*apimgmtv3.Cluster](ctrl)
+	clusterCache.EXPECT().Get(mgmtName).Return(&apimgmtv3.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: mgmtName, UID: "uid-1",
+			Annotations: map[string]string{"provisioning.cattle.io/administrated": "true"}},
+		Status: apimgmtv3.ClusterStatus{Driver: apimgmtv3.ClusterDriverImported},
+	}, nil)
+
+	provClusterCache := fake.NewMockCacheInterface[*provv1.Cluster](ctrl)
+	provClusterCache.EXPECT().GetByIndex(provcluster.ByCluster, mgmtName).Return([]*provv1.Cluster{
+		{ObjectMeta: metav1.ObjectMeta{Name: capiName, Namespace: capiNS}},
+	}, nil)
+
+	h := &handler{clusterName: mgmtName, clusterCache: clusterCache, provClusterCache: provClusterCache}
+
+	now := metav1.Now()
+	machine := &capi.Machine{
+		ObjectMeta: metav1.ObjectMeta{Name: machineName, Namespace: capiNS, DeletionTimestamp: &now,
+			Labels: map[string]string{capi.ClusterNameLabel: capiName}},
+		Status: capi.MachineStatus{NodeRef: capi.MachineNodeReference{Name: nodeName}},
+	}
+
+	keys, err := h.nodeKeysForMachine(capiNS, machineName, machine)
+	require.NoError(t, err)
+	require.Len(t, keys, 1)
+	assert.Equal(t, relatedresource.Key{Name: nodeName}, keys[0])
+}
+
+// nodeKeysForMgmtNode (the relatedresource trigger for the plain-imported path, pedromfcarvalho review)
+// re-enqueues the downstream Node when its mgmt v3 Node changes, filtering to this controller's cluster
+// via the mgmt Node namespace (== cluster name) and reading the downstream node name off LabelNodeName.
+
+// TestNodeKeysForMgmtNodeReturnsDownstreamNodeKey: a mgmt v3 Node in this cluster's namespace resolves
+// to the downstream Node named in its LabelNodeName label.
+func TestNodeKeysForMgmtNodeReturnsDownstreamNodeKey(t *testing.T) {
+	const (
+		mgmtName = "c-m-test"
+		nodeName = "node-1"
+	)
+	h := &handler{clusterName: mgmtName}
+
+	mgmtNode := &apimgmtv3.Node{ObjectMeta: metav1.ObjectMeta{
+		Name: "machine-xyz", Namespace: mgmtName,
+		Labels: map[string]string{nodepkg.LabelNodeName: nodeName},
+	}}
+
+	keys, err := h.nodeKeysForMgmtNode(mgmtName, "machine-xyz", mgmtNode)
+	require.NoError(t, err)
+	require.Len(t, keys, 1)
+	assert.Equal(t, relatedresource.Key{Name: nodeName}, keys[0])
+}
+
+// TestNodeKeysForMgmtNodeIgnoresOtherCluster: a mgmt v3 Node in another cluster's namespace must not
+// enqueue this cluster's Node controller.
+func TestNodeKeysForMgmtNodeIgnoresOtherCluster(t *testing.T) {
+	h := &handler{clusterName: "c-m-test"}
+
+	mgmtNode := &apimgmtv3.Node{ObjectMeta: metav1.ObjectMeta{
+		Name: "machine-xyz", Namespace: "c-m-other",
+		Labels: map[string]string{nodepkg.LabelNodeName: "node-1"},
+	}}
+
+	keys, err := h.nodeKeysForMgmtNode("c-m-other", "machine-xyz", mgmtNode)
+	require.NoError(t, err)
+	assert.Nil(t, keys)
+}
+
+// TestNodeKeysForMgmtNodeIgnoresWithoutNodeNameLabel: without LabelNodeName there is no downstream Node
+// to resolve to.
+func TestNodeKeysForMgmtNodeIgnoresWithoutNodeNameLabel(t *testing.T) {
+	const mgmtName = "c-m-test"
+	h := &handler{clusterName: mgmtName}
+
+	mgmtNode := &apimgmtv3.Node{ObjectMeta: metav1.ObjectMeta{Name: "machine-xyz", Namespace: mgmtName}}
+
+	keys, err := h.nodeKeysForMgmtNode(mgmtName, "machine-xyz", mgmtNode)
+	require.NoError(t, err)
+	assert.Nil(t, keys)
+}
+
+// TestNodeKeysForMgmtNodeIgnoresNonNode: nil and non-mgmt-Node objects are ignored.
+func TestNodeKeysForMgmtNodeIgnoresNonNode(t *testing.T) {
+	h := &handler{clusterName: "c-m-test"}
+
+	keys, err := h.nodeKeysForMgmtNode("", "node-1", &corev1.Node{})
+	require.NoError(t, err)
+	assert.Nil(t, keys)
+
+	keys, err = h.nodeKeysForMgmtNode("", "", (*apimgmtv3.Node)(nil))
 	require.NoError(t, err)
 	assert.Nil(t, keys)
 }

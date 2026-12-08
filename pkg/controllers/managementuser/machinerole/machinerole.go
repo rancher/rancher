@@ -54,6 +54,10 @@ func Register(ctx context.Context, userCtx *config.UserContext, capiCtx *wrangle
 	// later claims it, instead of relying on an unrelated Node update to retry (rancher/rancher#58320).
 	relatedresource.WatchClusterScoped(ctx, "machine-lifecycle-label-machine", h.nodeKeysForMachine,
 		userCtx.Corew.Node(), capiCtx.CAPI.Machine())
+	// Plain imported clusters have no CAPI Machine; their mgmt v3 Node can likewise appear after the
+	// downstream Node, so re-enqueue the downstream Node when its mgmt v3 Node changes (#58320).
+	relatedresource.WatchClusterScoped(ctx, "machine-lifecycle-label-mgmt-node", h.nodeKeysForMgmtNode,
+		userCtx.Corew.Node(), userCtx.Management.Wrangler.Mgmt.Node())
 }
 
 // nodeKeysForMachine is the relatedresource resolver that re-enqueues the downstream Node a CAPI
@@ -62,7 +66,7 @@ func Register(ctx context.Context, userCtx *config.UserContext, capiCtx *wrangle
 // trigger over returning an error (which would quickly back off) on PR #58851.
 func (h *handler) nodeKeysForMachine(_ string, _ string, obj runtime.Object) ([]relatedresource.Key, error) {
 	machine, ok := obj.(*capi.Machine)
-	if !ok || machine == nil || machine.DeletionTimestamp != nil {
+	if !ok || machine == nil {
 		return nil, nil
 	}
 	if !machine.Status.NodeRef.IsDefined() {
@@ -89,6 +93,28 @@ func (h *handler) nodeKeysForMachine(_ string, _ string, obj runtime.Object) ([]
 
 	// The downstream Node is cluster-scoped, so the key carries only a name.
 	return []relatedresource.Key{{Name: machine.Status.NodeRef.Name}}, nil
+}
+
+// nodeKeysForMgmtNode is the relatedresource resolver for the plain-imported path: when a management
+// v3 Node changes, re-enqueue the downstream Node it represents so lifecycleLabelSync stamps the labels
+// once the mgmt v3 Node exists, rather than waiting for an unrelated downstream Node update (#58320).
+// A mgmt v3 Node lives in a namespace equal to the cluster name and carries the downstream node name
+// in its LabelNodeName label, so we only enqueue nodes that belong to this controller's cluster.
+func (h *handler) nodeKeysForMgmtNode(_ string, _ string, obj runtime.Object) ([]relatedresource.Key, error) {
+	mgmtNode, ok := obj.(*apimgmtv3.Node)
+	if !ok || mgmtNode == nil {
+		return nil, nil
+	}
+	if mgmtNode.Namespace != h.clusterName {
+		// A mgmt v3 Node from another cluster: do not enqueue this cluster's Node controller.
+		return nil, nil
+	}
+	nodeName := mgmtNode.Labels[nodepkg.LabelNodeName]
+	if nodeName == "" {
+		return nil, nil
+	}
+	// The downstream Node is cluster-scoped, so the key carries only a name.
+	return []relatedresource.Key{{Name: nodeName}}, nil
 }
 
 // lifecycleLabelSync stamps the plan.cattle.io/* lifecycle labels onto the downstream Node over the
