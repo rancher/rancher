@@ -118,11 +118,43 @@ func newCredTestCluster(clusterCred string, pools ...provv1.RKEMachinePool) *pro
 	}
 }
 
+// clonedFrom sets the annotations CAPI adds to an infra machine cloned from a machine template.
+func clonedFrom(u *unstructured.Unstructured, templateName, groupKind string) *unstructured.Unstructured {
+	u.SetAnnotations(map[string]string{
+		capi.TemplateClonedFromNameAnnotation:      templateName,
+		capi.TemplateClonedFromGroupKindAnnotation: groupKind,
+	})
+	return u
+}
+
+const harvesterTemplateGK = "HarvesterMachineTemplate." + capr.RKEMachineAPIGroup
+
+func newCredTestTemplate(name, cred string) *unstructured.Unstructured {
+	return &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": capr.RKEMachineAPIVersion,
+		"kind":       "HarvesterMachineTemplate",
+		"metadata": map[string]any{
+			"name":      name,
+			"namespace": credTestNamespace,
+		},
+		"spec": map[string]any{
+			"template": map[string]any{
+				"spec": map[string]any{
+					"common": map[string]any{
+						"cloudCredentialSecretName": cred,
+					},
+				},
+			},
+		},
+	}}
+}
+
 func credTestPool(name, cred string) provv1.RKEMachinePool {
-	return provv1.RKEMachinePool{
-		Name:                      name,
-		CloudCredentialSecretName: cred,
-	}
+	// CloudCredentialSecretName is promoted from the embedded RKECommonNodeConfig. Assign it instead of using a
+	// keyed literal, which requires go1.27.
+	pool := provv1.RKEMachinePool{Name: name}
+	pool.CloudCredentialSecretName = cred
+	return pool
 }
 
 func credTestCredential(t *testing.T, u *unstructured.Unstructured) string {
@@ -142,6 +174,7 @@ func TestOnClusterChangeSyncCloudCredential(t *testing.T) {
 		cluster         *provv1.Cluster
 		machines        []*capi.Machine
 		infra           []*unstructured.Unstructured
+		templates       []*unstructured.Unstructured
 		existingSecrets []string
 		getErr          error
 		wantUpdated     map[string]string // infra machine name -> expected credential
@@ -202,11 +235,71 @@ func TestOnClusterChangeSyncCloudCredential(t *testing.T) {
 			wantUpdated: map[string]string{},
 		},
 		{
-			name:        "pool removed from cluster spec is skipped",
-			cluster:     newCredTestCluster(newCred, credTestPool("pool2", "")),
+			name:            "removed pool: uses credential from the cloned-from template",
+			cluster:         newCredTestCluster(newCred, credTestPool("pool2", "")),
+			machines:        []*capi.Machine{harvester("m1", "pool1")},
+			infra:           []*unstructured.Unstructured{clonedFrom(newCredTestInfraMachine("m1", oldCred, true), "pool1-tmpl", harvesterTemplateGK)},
+			templates:       []*unstructured.Unstructured{newCredTestTemplate("pool1-tmpl", poolCred)},
+			existingSecrets: []string{poolCred, newCred},
+			wantUpdated:     map[string]string{"m1": poolCred},
+		},
+		{
+			name:            "removed pool, all pools removed: template credential still applied",
+			cluster:         newCredTestCluster(newCred),
+			machines:        []*capi.Machine{harvester("m1", "pool1")},
+			infra:           []*unstructured.Unstructured{clonedFrom(newCredTestInfraMachine("m1", oldCred, true), "pool1-tmpl", harvesterTemplateGK)},
+			templates:       []*unstructured.Unstructured{newCredTestTemplate("pool1-tmpl", poolCred)},
+			existingSecrets: []string{poolCred},
+			wantUpdated:     map[string]string{"m1": poolCred},
+		},
+		{
+			name:            "removed pool, template gone, current credential deleted: cluster credential fallback",
+			cluster:         newCredTestCluster(newCred),
+			machines:        []*capi.Machine{harvester("m1", "pool1")},
+			infra:           []*unstructured.Unstructured{clonedFrom(newCredTestInfraMachine("m1", oldCred, true), "pool1-tmpl", harvesterTemplateGK)},
+			existingSecrets: []string{newCred},
+			wantUpdated:     map[string]string{"m1": newCred},
+		},
+		{
+			name:            "removed pool, template credential deleted, current credential deleted: cluster credential fallback",
+			cluster:         newCredTestCluster(newCred),
+			machines:        []*capi.Machine{harvester("m1", "pool1")},
+			infra:           []*unstructured.Unstructured{clonedFrom(newCredTestInfraMachine("m1", oldCred, true), "pool1-tmpl", harvesterTemplateGK)},
+			templates:       []*unstructured.Unstructured{newCredTestTemplate("pool1-tmpl", poolCred)},
+			existingSecrets: []string{newCred},
+			wantUpdated:     map[string]string{"m1": newCred},
+		},
+		{
+			name:            "removed pool, template gone, current credential still exists: not overridden",
+			cluster:         newCredTestCluster(newCred),
+			machines:        []*capi.Machine{harvester("m1", "pool1")},
+			infra:           []*unstructured.Unstructured{newCredTestInfraMachine("m1", oldCred, true)},
+			existingSecrets: []string{oldCred, newCred},
+			wantUpdated:     map[string]string{},
+		},
+		{
+			name:        "removed pool, nothing resolvable: no update, no error",
+			cluster:     newCredTestCluster(""),
 			machines:    []*capi.Machine{harvester("m1", "pool1")},
-			infra:       []*unstructured.Unstructured{newCredTestInfraMachine("m1", oldCred, false)},
+			infra:       []*unstructured.Unstructured{newCredTestInfraMachine("m1", oldCred, true)},
 			wantUpdated: map[string]string{},
+		},
+		{
+			name:            "removed pool, cluster credential missing too: no update, no error",
+			cluster:         newCredTestCluster(newCred),
+			machines:        []*capi.Machine{harvester("m1", "pool1")},
+			infra:           []*unstructured.Unstructured{newCredTestInfraMachine("m1", oldCred, true)},
+			wantUpdated:     map[string]string{},
+			existingSecrets: []string{},
+		},
+		{
+			name:            "removed pool, cloned-from annotation of another API group is ignored",
+			cluster:         newCredTestCluster(""),
+			machines:        []*capi.Machine{harvester("m1", "pool1")},
+			infra:           []*unstructured.Unstructured{clonedFrom(newCredTestInfraMachine("m1", oldCred, true), "pool1-tmpl", "AWSMachineTemplate.infrastructure.cluster.x-k8s.io")},
+			templates:       []*unstructured.Unstructured{newCredTestTemplate("pool1-tmpl", poolCred)},
+			existingSecrets: []string{poolCred},
+			wantUpdated:     map[string]string{},
 		},
 		{
 			name:        "custom machine is skipped",
@@ -273,7 +366,7 @@ func TestOnClusterChangeSyncCloudCredential(t *testing.T) {
 			}).AnyTimes()
 
 			dyn := &recordingDynamicFake{objects: map[string]*unstructured.Unstructured{}, getErr: tt.getErr}
-			for _, obj := range tt.infra {
+			for _, obj := range append(tt.infra, tt.templates...) {
 				dyn.objects[obj.GetNamespace()+"/"+obj.GetName()] = obj
 			}
 
@@ -305,9 +398,8 @@ func TestOnClusterChangeSyncCloudCredentialNoop(t *testing.T) {
 	h := &handler{machineCache: ctrlfake.NewMockCacheInterface[*capi.Machine](gomock.NewController(t))}
 
 	for name, cluster := range map[string]*provv1.Cluster{
-		"nil cluster":      nil,
-		"no rke config":    {ObjectMeta: metav1.ObjectMeta{Name: credTestCluster, Namespace: credTestNamespace}},
-		"no machine pools": newCredTestCluster(newCred),
+		"nil cluster":   nil,
+		"no rke config": {ObjectMeta: metav1.ObjectMeta{Name: credTestCluster, Namespace: credTestNamespace}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := h.OnClusterChangeSyncCloudCredential("", cluster)

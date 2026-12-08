@@ -12,6 +12,11 @@ func TestCloudCredentialSecretNameForMachinePool(t *testing.T) {
 	clusterWith := func(cred string) *provv1.Cluster {
 		return &provv1.Cluster{Spec: provv1.ClusterSpec{CloudCredentialSecretName: cred}}
 	}
+	poolWith := func(cred string) *provv1.RKEMachinePool {
+		pool := &provv1.RKEMachinePool{}
+		pool.CloudCredentialSecretName = cred
+		return pool
+	}
 
 	tests := []struct {
 		name        string
@@ -22,8 +27,8 @@ func TestCloudCredentialSecretNameForMachinePool(t *testing.T) {
 		{name: "nil cluster and pool", want: ""},
 		{name: "nil pool uses cluster credential", cluster: clusterWith("cluster-cc"), want: "cluster-cc"},
 		{name: "pool without credential uses cluster credential", cluster: clusterWith("cluster-cc"), machinePool: &provv1.RKEMachinePool{}, want: "cluster-cc"},
-		{name: "pool credential overrides cluster credential", cluster: clusterWith("cluster-cc"), machinePool: &provv1.RKEMachinePool{CloudCredentialSecretName: "pool-cc"}, want: "pool-cc"},
-		{name: "pool credential with nil cluster", machinePool: &provv1.RKEMachinePool{CloudCredentialSecretName: "pool-cc"}, want: "pool-cc"},
+		{name: "pool credential overrides cluster credential", cluster: clusterWith("cluster-cc"), machinePool: poolWith("pool-cc"), want: "pool-cc"},
+		{name: "pool credential with nil cluster", machinePool: poolWith("pool-cc"), want: "pool-cc"},
 		{name: "no credential anywhere", cluster: clusterWith(""), machinePool: &provv1.RKEMachinePool{}, want: ""},
 	}
 
