@@ -83,8 +83,8 @@ github.com/rancher/aks-operator v1.12.16-rc.1 h1:GB9/cUiB+OBakvEvquFG24l0pIBK8sx
 github.com/rancher/aks-operator v1.12.16-rc.1/go.mod h1:MeLA3HGO2LIj0PVvvR7bnEUQmnfhk3LMWUFnYgyk1Bs=
 github.com/rancher/eks-operator v1.12.16-rc.1 h1:2P9d1cAOXKieK9L8pymObdjgzP/Hdy4C0ztK7WXqvBg=
 github.com/rancher/eks-operator v1.12.16-rc.1/go.mod h1:AxSbNDJHFU6ZBx+CJ4i5Jm8e8ukj0jpW+GS76nDoTfY=
-github.com/rancher/fleet/pkg/apis v0.13.18 h1:IZx1Mfl3A4A2OwcnsdWuO0QwM8QRMrFoV2CkyxFPZF0=
-github.com/rancher/fleet/pkg/apis v0.13.18/go.mod h1:wr5tmASUhjkydr8+vipuM0lr9R0EWZyhiqFQYjy8oeg=
+github.com/rancher/fleet/pkg/apis v0.13.19-beta.1 h1:c/aDaUyAITGWMbNuhD0WIEgqmZVlTtkXDR7ZasIsxxk=
+github.com/rancher/fleet/pkg/apis v0.13.19-beta.1/go.mod h1:wr5tmASUhjkydr8+vipuM0lr9R0EWZyhiqFQYjy8oeg=
 github.com/rancher/gke-operator v1.12.17-rc.1 h1:vADtyM56/eNuIkOIVpE2AmpnH32jC3ivuF2yGG0ttmM=
 github.com/rancher/gke-operator v1.12.17-rc.1/go.mod h1:+vAoPY1Iqb/SRFG8H6GAu5QrLNUcotjEA3/ZpPuNWLk=
 github.com/rancher/lasso v0.2.5 h1:K++lWDDdfeN98Ixc1kCfUq0/q6tLjoHN++Np6QntXw0=
