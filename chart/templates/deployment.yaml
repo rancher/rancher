@@ -185,7 +185,7 @@ spec:
           value: "{{ range $i, $v := .Values.imagePullSecrets }}{{- if $i }},{{ end }}{{ $v.name }}{{ end }}"
 {{- end }}
         - name: CATTLE_CHARTS_IMAGE
-          value: "{{ template "rancherCharts.image" . }}:{{ .Values.assetsImage.tag }}"
+          value: "{{ template "rancherCharts.imageRepo" . }}:{{ .Values.assetsImage.tag }}"
 {{- if .Values.extraEnv }}
 {{ toYaml .Values.extraEnv | indent 8}}
 {{- end }}
