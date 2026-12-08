@@ -78,7 +78,10 @@ tests:
           - name: IMPERATIVE_API_APP_SELECTOR
             value: RELEASE-NAME-rancher
           - name: CATTLE_CHARTS_IMAGE
-            value: suseregistry/rancher/rancher-assets:stable-tag
+            value: rancher/rancher-assets:stable-tag
+    - equal:
+        path: spec.template.spec.initContainers[0].image
+        value: suseregistry/rancher/rancher-assets:stable-tag
 - it: should default imagePullPolicy to IfNotPresent
   asserts:
   - equal:
