@@ -15,17 +15,6 @@ import (
 	"k8s.io/client-go/util/retry"
 )
 
-var Conditions = []string{
-	string(apimgmtv3.ClusterConditionPending),
-	string(apimgmtv3.ClusterConditionProvisioned),
-	string(apimgmtv3.ClusterConditionWaiting),
-	string(apimgmtv3.ClusterConditionPreBootstrapped),
-	string(apimgmtv3.ClusterConditionAgentDeployed),
-	string(apimgmtv3.ClusterConditionConnected),
-	string(apimgmtv3.ClusterConditionProbeSucceeded),
-	string(apimgmtv3.ClusterConditionControllersRunning),
-}
-
 func RequiredConditions() []string {
 	if features.MCM.Enabled() {
 		return []string{
@@ -112,13 +101,11 @@ func SummarizeReadyCondition(cluster *apimgmtv3.Cluster) {
 	if cluster.Status.ReadyReconciling {
 		return
 	}
-
-	clusterConditions := slices.Clone(cluster.Status.Conditions)
-	if len(clusterConditions) == 0 {
+	if len(cluster.Status.Conditions) == 0 {
 		return
 	}
 
-	clusterConditions = FilterConditions(clusterConditions)
+	clusterConditions := FilterConditions(cluster.Status.Conditions)
 
 	required := RequiredConditions()
 
