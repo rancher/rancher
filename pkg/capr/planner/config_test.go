@@ -1031,3 +1031,33 @@ func buildExtractConfigGzipPayload(t *testing.T, payload []byte) string {
 
 	return base64.StdEncoding.EncodeToString(buf.Bytes())
 }
+
+func TestAddLabelsUserConfigOverridesRegistrationLabels(t *testing.T) {
+	entry := &planEntry{
+		Machine:  &capi.Machine{ObjectMeta: metav1.ObjectMeta{Name: "m", UID: "uid"}},
+		Metadata: &plan.Metadata{Annotations: map[string]string{capr.LabelsAnnotation: `{"keep":"a","change":"old","drop":"x"}`}},
+	}
+	tests := []struct {
+		name      string
+		nodeLabel any
+		want      []string
+		notWant   []string
+	}{
+		{"no user config", nil, []string{"keep=a", "change=old", "drop=x"}, nil},
+		{"override, remove, add", []any{"change=new", "drop-", "extra=y"}, []string{"keep=a", "change=new", "extra=y"}, []string{"change=old", "drop=x", "drop-"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			config := map[string]any{}
+			if tt.nodeLabel != nil {
+				config["node-label"] = tt.nodeLabel
+			}
+			assert.NoError(t, addLabels(config, &capi.Cluster{ObjectMeta: metav1.ObjectMeta{Name: "c"}}, entry))
+			got := convert.ToStringSlice(config["node-label"])
+			assert.Subset(t, got, append(tt.want, capr.MachineUIDLabel+"=uid"))
+			for _, l := range tt.notWant {
+				assert.NotContains(t, got, l)
+			}
+		})
+	}
+}
