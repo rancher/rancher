@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/rancher/norman/types/convert"
 	v32 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/capr/installer"
 	v3 "github.com/rancher/rancher/pkg/generated/norman/management.cattle.io/v3"
@@ -25,25 +24,48 @@ const (
 )
 
 func (h *handler) assignStatus(crt *v32.ClusterRegistrationToken) (v32.ClusterRegistrationTokenStatus, error) {
-	if crt.Status.TokenSecretName == "" {
-		return crt.Status, nil
-	}
-
-	clusterID := convert.ToString(crt.Spec.ClusterName)
 	crtStatus := crt.Status.DeepCopy()
 
-	cluster, err := h.clustersCache.Get(clusterID)
-	if err != nil {
-		return *crtStatus, err
-	}
+	// Command fields embed the registration token, which is stored in a Secret
+	// so that reading the CRD does not disclose it. Never persist commands with
+	// a token placeholder: readers outside the Rancher API cannot substitute it
+	// and end up running an invalid command. The Norman and Steve API layers
+	// render the commands from the Secret instead.
+	ClearCommands(crtStatus)
 
-	return AssignCommands(crtStatus, cluster)
+	return *crtStatus, nil
+}
+
+// ClearCommands removes every command field from a CRT status.
+func ClearCommands(crtStatus *v32.ClusterRegistrationTokenStatus) {
+	crtStatus.Command = ""
+	crtStatus.InsecureCommand = ""
+	crtStatus.ManifestURL = ""
+	crtStatus.NodeCommand = ""
+	crtStatus.InsecureNodeCommand = ""
+	crtStatus.WindowsNodeCommand = ""
+	crtStatus.InsecureWindowsNodeCommand = ""
 }
 
 // AssignCommands populates the command fields in a CRT status using the "{token}" placeholder.
-// Substitution of the placeholder with the real token happens at the API layer.
+// Callers returning commands to an authenticated API reader must use AssignCommandsWithToken
+// so that the token stored in the CRT's Secret is substituted.
 func AssignCommands(crtStatus *v32.ClusterRegistrationTokenStatus, cluster *v32.Cluster) (v32.ClusterRegistrationTokenStatus, error) {
-	checksum := systemtemplate.CAChecksum()
+	return AssignCommandsWithToken(crtStatus, cluster, tokenPlaceholder)
+}
+
+// AssignCommandsWithToken populates the command fields in a CRT status with token.
+// It must only be called for responses that are already scoped to a reader allowed
+// to see the CRT's token Secret.
+func AssignCommandsWithToken(crtStatus *v32.ClusterRegistrationTokenStatus, cluster *v32.Cluster, token string) (v32.ClusterRegistrationTokenStatus, error) {
+	return AssignCommandsWithTokenAndServerURL(crtStatus, cluster, token, settings.ServerURL.Get(), systemtemplate.CAChecksum())
+}
+
+// AssignCommandsWithTokenAndServerURL is AssignCommandsWithToken with an explicit
+// Rancher server URL and CA checksum. It exists for callers outside the Rancher
+// process, such as the v2prov test helpers, that read settings from the cluster
+// instead of the process-wide settings cache.
+func AssignCommandsWithTokenAndServerURL(crtStatus *v32.ClusterRegistrationTokenStatus, cluster *v32.Cluster, token, serverURL, checksum string) (v32.ClusterRegistrationTokenStatus, error) {
 	ca := ""
 	caWindows := ""
 	if checksum != "" {
@@ -51,7 +73,7 @@ func AssignCommands(crtStatus *v32.ClusterRegistrationTokenStatus, cluster *v32.
 		caWindows = " -CaChecksum " + checksum
 	}
 
-	url, err := getURL(tokenPlaceholder, cluster.Name)
+	url, err := getURLForServer(serverURL, token, cluster.Name)
 	if err != nil {
 		return *crtStatus, err
 	}
@@ -64,7 +86,7 @@ func AssignCommands(crtStatus *v32.ClusterRegistrationTokenStatus, cluster *v32.
 	crtStatus.Command = fmt.Sprintf(commandFormat, url)
 	crtStatus.ManifestURL = url
 
-	rootURL, err := getRootURL()
+	rootURL, err := getRootURLForServer(serverURL)
 	if err != nil {
 		return *crtStatus, err
 	}
@@ -75,14 +97,14 @@ func AssignCommands(crtStatus *v32.ClusterRegistrationTokenStatus, cluster *v32.
 		rootURL+installer.SystemAgentInstallPath,
 		AgentEnvVars(cluster, Linux),
 		rootURL,
-		tokenPlaceholder,
+		token,
 		ca)
 	crtStatus.InsecureNodeCommand = fmt.Sprintf(provisioningV2InsecureNodeCommandFormat,
 		AgentEnvVars(cluster, Linux),
 		rootURL+installer.SystemAgentInstallPath,
 		AgentEnvVars(cluster, Linux),
 		rootURL,
-		tokenPlaceholder,
+		token,
 		ca)
 
 	// for windows
@@ -90,13 +112,13 @@ func AssignCommands(crtStatus *v32.ClusterRegistrationTokenStatus, cluster *v32.
 		AgentEnvVars(cluster, PowerShell),
 		rootURL+installer.WindowsRke2InstallPath,
 		rootURL,
-		tokenPlaceholder,
+		token,
 		caWindows)
 	crtStatus.InsecureWindowsNodeCommand = fmt.Sprintf(provisioningV2InsecureWindowsNodeCommandFormat,
 		AgentEnvVars(cluster, PowerShell),
 		rootURL+installer.WindowsRke2InstallPath,
 		rootURL,
-		tokenPlaceholder,
+		token,
 		caWindows)
 
 	return *crtStatus, nil
@@ -124,7 +146,10 @@ func ShareMntCommand(nodeName, token string, cluster *v3.Cluster) ([]string, err
 }
 
 func getRootURL() (string, error) {
-	serverURL := settings.ServerURL.Get()
+	return getRootURLForServer(settings.ServerURL.Get())
+}
+
+func getRootURLForServer(serverURL string) (string, error) {
 	u, err := url.Parse(serverURL)
 	if err != nil {
 		return "", err
@@ -135,7 +160,10 @@ func getRootURL() (string, error) {
 }
 
 func getURL(token, clusterID string) (string, error) {
-	serverURL := settings.ServerURL.Get()
+	return getURLForServer(settings.ServerURL.Get(), token, clusterID)
+}
+
+func getURLForServer(serverURL, token, clusterID string) (string, error) {
 	if serverURL == "" {
 		return "", nil
 	}

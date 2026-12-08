@@ -5,6 +5,9 @@ import (
 
 	"github.com/rancher/norman/types"
 	"github.com/rancher/norman/types/convert"
+	v32 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
+	crtcontroller "github.com/rancher/rancher/pkg/controllers/dashboard/clusterregistrationtoken"
+	mgmtcontrollers "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
 	corecontrollers "github.com/rancher/wrangler/v3/pkg/generated/controllers/core/v1"
 	"github.com/rancher/wrangler/v3/pkg/randomtoken"
 	"github.com/sirupsen/logrus"
@@ -12,7 +15,8 @@ import (
 
 type RegistrationTokenStore struct {
 	types.Store
-	SecretCache corecontrollers.SecretCache
+	SecretCache  corecontrollers.SecretCache
+	ClusterCache mgmtcontrollers.ClusterCache
 }
 
 func (r *RegistrationTokenStore) Create(apiContext *types.APIContext, schema *types.Schema, data map[string]interface{}) (map[string]interface{}, error) {
@@ -114,13 +118,39 @@ func (r *RegistrationTokenStore) populateCommands(data map[string]interface{}) m
 		return r.clearCommands(data)
 	}
 
-	data["token"] = token
+	if r.ClusterCache != nil {
+		cluster, err := r.ClusterCache.Get(convert.ToString(data["clusterId"]))
+		if err != nil {
+			logrus.Tracef("[CRT norman] error getting cluster %v: %v, clearing commands", data["clusterId"], err)
+			return r.clearCommands(data)
+		}
 
-	for _, field := range commandFields {
-		r.replaceTokenPlaceholder(data, field, token)
+		status, err := crtcontroller.AssignCommandsWithToken(&v32.ClusterRegistrationTokenStatus{}, cluster, token)
+		if err != nil {
+			logrus.Tracef("[CRT norman] error assigning commands for cluster %v: %v, clearing commands", cluster.Name, err)
+			return r.clearCommands(data)
+		}
+
+		setCommands(data, &status)
+	} else {
+		for _, field := range commandFields {
+			r.replaceTokenPlaceholder(data, field, token)
+		}
 	}
 
+	data["token"] = token
+
 	return data
+}
+
+func setCommands(data map[string]interface{}, status *v32.ClusterRegistrationTokenStatus) {
+	data["command"] = status.Command
+	data["insecureCommand"] = status.InsecureCommand
+	data["manifestUrl"] = status.ManifestURL
+	data["nodeCommand"] = status.NodeCommand
+	data["insecureNodeCommand"] = status.InsecureNodeCommand
+	data["windowsNodeCommand"] = status.WindowsNodeCommand
+	data["insecureWindowsNodeCommand"] = status.InsecureWindowsNodeCommand
 }
 
 func (r *RegistrationTokenStore) replaceTokenPlaceholder(data map[string]interface{}, field, token string) {

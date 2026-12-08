@@ -1,9 +1,10 @@
 package clusterregistrationtoken
 
 import (
-	"strings"
-
 	"github.com/rancher/apiserver/pkg/types"
+	v32 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
+	crtcontroller "github.com/rancher/rancher/pkg/controllers/dashboard/clusterregistrationtoken"
+	mgmtcontrollers "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/wrangler"
 	schema2 "github.com/rancher/steve/pkg/schema"
 	steve "github.com/rancher/steve/pkg/server"
@@ -13,11 +14,12 @@ import (
 
 func Register(server *steve.Server, clients *wrangler.Context) {
 	secretCache := clients.Core.Secret().Cache()
+	clusterCache := clients.Mgmt.Cluster().Cache()
 
 	server.SchemaFactory.AddTemplate(schema2.Template{
 		Group:     "management.cattle.io",
 		Kind:      "ClusterRegistrationToken",
-		Formatter: formatter(secretCache), // Formatter applies to all operations: GET, List, Watch
+		Formatter: formatter(secretCache, clusterCache), // Formatter applies to all operations: GET, List, Watch
 	})
 }
 
@@ -31,7 +33,7 @@ var commandFields = []string{
 	"insecureWindowsNodeCommand",
 }
 
-func formatter(secretCache corecontrollers.SecretCache) types.Formatter {
+func formatter(secretCache corecontrollers.SecretCache, clusterCache mgmtcontrollers.ClusterCache) types.Formatter {
 	return func(request *types.APIRequest, resource *types.RawResource) {
 		tokenSecretName := resource.APIObject.Data().String("status", "tokenSecretName")
 		if tokenSecretName == "" {
@@ -55,20 +57,37 @@ func formatter(secretCache corecontrollers.SecretCache) types.Formatter {
 			return
 		}
 
-		resource.APIObject.Data().SetNested(token, "status", "token")
-
-		for _, field := range commandFields {
-			replaceTokenInField(resource, "status", field, token)
+		clusterName := resource.APIObject.Data().String("spec", "clusterName")
+		if clusterName == "" {
+			clusterName = ns
 		}
+		cluster, err := clusterCache.Get(clusterName)
+		if err != nil {
+			logrus.Tracef("[CRT steve] failed to get cluster %s: %v", clusterName, err)
+			clearCommands(resource)
+			return
+		}
+
+		status, err := crtcontroller.AssignCommandsWithToken(&v32.ClusterRegistrationTokenStatus{}, cluster, token)
+		if err != nil {
+			logrus.Tracef("[CRT steve] failed to assign commands for cluster %s: %v", clusterName, err)
+			clearCommands(resource)
+			return
+		}
+
+		resource.APIObject.Data().SetNested(token, "status", "token")
+		setCommands(resource, &status)
 	}
 }
 
-func replaceTokenInField(resource *types.RawResource, path1, path2, token string) {
-	val := resource.APIObject.Data().String(path1, path2)
-	if val != "" {
-		replaced := strings.ReplaceAll(val, "{token}", token)
-		resource.APIObject.Data().SetNested(replaced, path1, path2)
-	}
+func setCommands(resource *types.RawResource, status *v32.ClusterRegistrationTokenStatus) {
+	resource.APIObject.Data().SetNested(status.Command, "status", "command")
+	resource.APIObject.Data().SetNested(status.InsecureCommand, "status", "insecureCommand")
+	resource.APIObject.Data().SetNested(status.ManifestURL, "status", "manifestUrl")
+	resource.APIObject.Data().SetNested(status.NodeCommand, "status", "nodeCommand")
+	resource.APIObject.Data().SetNested(status.InsecureNodeCommand, "status", "insecureNodeCommand")
+	resource.APIObject.Data().SetNested(status.WindowsNodeCommand, "status", "windowsNodeCommand")
+	resource.APIObject.Data().SetNested(status.InsecureWindowsNodeCommand, "status", "insecureWindowsNodeCommand")
 }
 
 func clearCommands(resource *types.RawResource) {

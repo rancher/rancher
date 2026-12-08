@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -27,6 +28,8 @@ import (
 	rkev1 "github.com/rancher/rancher/pkg/apis/rke.cattle.io/v1"
 	"github.com/rancher/rancher/pkg/capr"
 	"github.com/rancher/rancher/pkg/controllers/capr/machineprovision"
+	crtcontroller "github.com/rancher/rancher/pkg/controllers/dashboard/clusterregistrationtoken"
+	"github.com/rancher/rancher/pkg/settings"
 	"github.com/rancher/rancher/tests/v2prov/clients"
 	"github.com/rancher/rancher/tests/v2prov/defaults"
 	"github.com/rancher/rancher/tests/v2prov/namespace"
@@ -701,10 +704,10 @@ func CustomCommand(clients *clients.Clients, c *provisioningv1api.Cluster) (stri
 		return clients.Mgmt.ClusterRegistrationToken().Watch(namespace, opts)
 	}, crt, func(obj runtime.Object) (bool, error) {
 		crt = obj.(*v3.ClusterRegistrationToken)
-		return crt.Status.TokenSecretName != "" && crt.Status.NodeCommand != "", nil
+		return crt.Status.TokenSecretName != "", nil
 	})
 	if err != nil {
-		return "", fmt.Errorf("timeout waiting for CRT TokenSecretName and NodeCommand: %w", err)
+		return "", fmt.Errorf("timeout waiting for CRT TokenSecretName: %w", err)
 	}
 	secret, err := clients.Core.Secret().Get(crt.Namespace, crt.Status.TokenSecretName, metav1.GetOptions{})
 	if err != nil {
@@ -715,8 +718,47 @@ func CustomCommand(clients *clients.Clients, c *provisioningv1api.Cluster) (stri
 		return "", fmt.Errorf("token not found in secret %s/%s", crt.Namespace, crt.Status.TokenSecretName)
 	}
 
-	command := strings.ReplaceAll(crt.Status.InsecureNodeCommand, "{token}", token)
+	mgmtCluster, err := clients.Mgmt.Cluster().Get(c.Status.ClusterName, metav1.GetOptions{})
+	if err != nil {
+		return "", fmt.Errorf("failed to get cluster %s: %w", c.Status.ClusterName, err)
+	}
+	serverURL, caChecksum, err := commandSettings(clients)
+	if err != nil {
+		return "", err
+	}
+	status, err := crtcontroller.AssignCommandsWithTokenAndServerURL(&v3.ClusterRegistrationTokenStatus{}, mgmtCluster, token, serverURL, caChecksum)
+	if err != nil {
+		return "", fmt.Errorf("failed to assign commands: %w", err)
+	}
+
+	command := status.InsecureNodeCommand
 	return strings.Replace(command, "curl", "curl --retry-connrefused --retry-delay 5 --retry 30", -1), nil
+}
+
+// commandSettings reads the Rancher server URL and CA checksum from the
+// management Settings because the test process does not share Rancher's
+// in-process settings cache.
+func commandSettings(clients *clients.Clients) (string, string, error) {
+	serverURLSetting, err := clients.Mgmt.Setting().Get(settings.ServerURL.Name, metav1.GetOptions{})
+	if err != nil {
+		return "", "", fmt.Errorf("failed to get %s setting: %w", settings.ServerURL.Name, err)
+	}
+
+	caSetting, err := clients.Mgmt.Setting().Get(settings.CACerts.Name, metav1.GetOptions{})
+	if err != nil {
+		return "", "", fmt.Errorf("failed to get %s setting: %w", settings.CACerts.Name, err)
+	}
+
+	ca := caSetting.Value
+	if ca != "" {
+		if !strings.HasSuffix(ca, "\n") {
+			ca += "\n"
+		}
+		digest := sha256.Sum256([]byte(ca))
+		return serverURLSetting.Value, fmt.Sprintf("%x", digest[:]), nil
+	}
+
+	return serverURLSetting.Value, "", nil
 }
 
 func ImportCommand(clients *clients.Clients, mgmtCluster *v3.Cluster) (string, error) {
@@ -736,16 +778,16 @@ func ImportCommand(clients *clients.Clients, mgmtCluster *v3.Cluster) (string, e
 		return "", fmt.Errorf("timeout waiting for CRT to be created")
 	}
 
-	// Wait for the CRT to have a TokenSecretName and a populated InsecureCommand.
-	// InsecureCommand contains a "{token}" placeholder that must be resolved from the secret.
+	// Wait for the CRT to have a TokenSecretName. The command fields are rendered
+	// from the token Secret by the API layers instead of being stored in the CRD.
 	err := wait.Object(clients.Ctx, func(namespace string, opts metav1.ListOptions) (watch.Interface, error) {
 		return clients.Mgmt.ClusterRegistrationToken().Watch(namespace, opts)
 	}, crt, func(obj runtime.Object) (bool, error) {
 		crt = obj.(*v3.ClusterRegistrationToken)
-		return crt.Status.TokenSecretName != "" && crt.Status.InsecureCommand != "", nil
+		return crt.Status.TokenSecretName != "", nil
 	})
 	if err != nil {
-		return "", fmt.Errorf("timeout waiting for CRT TokenSecretName and InsecureCommand: %w", err)
+		return "", fmt.Errorf("timeout waiting for CRT TokenSecretName: %w", err)
 	}
 
 	secret, err := clients.Core.Secret().Get(crt.Namespace, crt.Status.TokenSecretName, metav1.GetOptions{})
@@ -757,7 +799,16 @@ func ImportCommand(clients *clients.Clients, mgmtCluster *v3.Cluster) (string, e
 		return "", fmt.Errorf("token not found in secret %s/%s", crt.Namespace, crt.Status.TokenSecretName)
 	}
 
-	command := strings.ReplaceAll(crt.Status.InsecureCommand, "{token}", token)
+	serverURL, caChecksum, err := commandSettings(clients)
+	if err != nil {
+		return "", err
+	}
+	status, err := crtcontroller.AssignCommandsWithTokenAndServerURL(&v3.ClusterRegistrationTokenStatus{}, mgmtCluster, token, serverURL, caChecksum)
+	if err != nil {
+		return "", fmt.Errorf("failed to assign commands: %w", err)
+	}
+
+	command := status.InsecureCommand
 	return strings.Replace(command, "curl", "curl --retry-connrefused --retry-delay 5 --retry 30", -1), nil
 }
 

@@ -1083,11 +1083,6 @@ func migrateSingleCRT(w *wrangler.Context, crt *v32.ClusterRegistrationToken) er
 		}
 	}
 
-	cluster, err := w.Mgmt.Cluster().Get(crt.Spec.ClusterName, metav1.GetOptions{})
-	if err != nil && !apierrors.IsNotFound(err) {
-		return fmt.Errorf("failed to get cluster: %w", err)
-	}
-
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
 		latest, err := w.Mgmt.ClusterRegistrationToken().Get(crt.Namespace, crt.Name, metav1.GetOptions{})
 		if err != nil {
@@ -1097,16 +1092,9 @@ func migrateSingleCRT(w *wrangler.Context, crt *v32.ClusterRegistrationToken) er
 		crtCopy := latest.DeepCopy()
 		crtCopy.Status.Token = ""
 		crtCopy.Status.TokenSecretName = secretName
-
-		if cluster != nil {
-			newStatus, err := clusterregistrationtoken.AssignCommands(&crtCopy.Status, cluster)
-			if err != nil {
-				logrus.Warnf("Failed to regenerate commands for CRT %s/%s: %v",
-					crt.Namespace, crt.Name, err)
-			} else {
-				crtCopy.Status = newStatus
-			}
-		}
+		// Commands embed the token. Do not keep the old token-bearing values in
+		// status; the API layers render them from the Secret on demand.
+		clusterregistrationtoken.ClearCommands(&crtCopy.Status)
 
 		if expiresAt != "" {
 			crtCopy.Status.ExpiresAt = expiresAt
