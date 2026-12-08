@@ -322,7 +322,7 @@ func (r *repoHandler) download(repository *catalog.ClusterRepo, newStatus *catal
 			newStatus.Branch = repoSpec.GitBranch
 			if newStatus.Commit == commit {
 				newStatus.DownloadTime = downloadTime
-				return setErrorCondition(repository, err, newStatus, interval, repoCondition, r.clusterRepos)
+				return setErrorCondition(repository, nil, newStatus, interval, repoCondition, r.clusterRepos)
 			}
 			index, err = git.BuildOrGetIndex(metadata.Namespace, metadata.Name, repoSpec.GitRepo)
 		}
@@ -332,7 +332,7 @@ func (r *repoHandler) download(repository *catalog.ClusterRepo, newStatus *catal
 		newStatus.URL = repoSpec.URL
 		newStatus.Branch = ""
 	} else {
-		return setErrorCondition(repository, err, newStatus, interval, repoCondition, r.clusterRepos)
+		return setErrorCondition(repository, nil, newStatus, interval, repoCondition, r.clusterRepos)
 	}
 	if retriable && err != nil {
 		newStatus.NumberOfRetries++
