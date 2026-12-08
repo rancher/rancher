@@ -40,7 +40,7 @@ require (
 	github.com/rancher/gke-operator v1.14.10-rc.1
 	github.com/rancher/norman v0.8.10
 	github.com/rancher/rke v1.8.0
-	github.com/rancher/wrangler/v3 v3.6.1
+	github.com/rancher/wrangler/v3 v3.6.2-rc.1
 	github.com/sirupsen/logrus v1.9.4
 	github.com/stretchr/testify v1.12.1
 	k8s.io/api v0.35.7
