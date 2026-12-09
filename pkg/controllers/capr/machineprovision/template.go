@@ -23,6 +23,7 @@ const (
 
 	pathToMachineFiles = "/path/to/machine/files"
 	sslCertDir         = "/etc/rancher/ssl"
+	machineStoragePath = "/home/machine/.docker/machine"
 )
 
 var (
@@ -223,6 +224,12 @@ func objects(ready bool, args driverArgs) []runtime.Object {
 							Image:           args.ImageName,
 							ImagePullPolicy: args.ImagePullPolicy,
 							Args:            args.Args,
+							Env: []corev1.EnvVar{
+								{
+									Name:  "MACHINE_STORAGE_PATH",
+									Value: machineStoragePath,
+								},
+							},
 							EnvFrom: []corev1.EnvFromSource{
 								{
 									SecretRef: &corev1.SecretEnvSource{
