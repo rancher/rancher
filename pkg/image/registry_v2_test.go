@@ -244,7 +244,7 @@ func TestCheckImagesExistFailsWhenTheRegistryDoesNotLetItAsk(t *testing.T) {
 func TestImagesOfChartsTakesTheImagesWithAChartAsSource(t *testing.T) {
 	lines := []string{
 		"rancher/fleet:v0.17.0 fleet-agent:111.0.1,fleet:111.0.1",
-		"rancher/rancher:v2.16.0 rancher",
+		"rancher/rancher-server:v2.16.0 rancher",
 		"rancher/mirrored-pause:3.6 k3sUpgrade,rke2All",
 		"rancher/kuberlr-kubectl:v9.0.4 rancher,system-upgrade-controller:111.0.1",
 		"rancher/turtles:v0.28.0-rc.7 rancher-turtles:111.0.0+up0.28.0-rc.7",

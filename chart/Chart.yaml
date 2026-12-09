@@ -18,7 +18,7 @@ annotations:
   # by go generate; %APP_VERSION% is replaced by the chart build.
   helm.sh/images: |
     - name: rancher
-      image: rancher/rancher:%APP_VERSION%
+      image: rancher/rancher-server:%APP_VERSION%
     - name: rancher-assets
       image: rancher/rancher-assets:v2.16-20261209T1741Z-dev
     - name: shell
