@@ -10,7 +10,7 @@ const (
 	DefaultShellVersion           = "rancher/shell:v0.6.7"
 	FleetVersion                  = "108.0.14+up0.14.14-rc.1"
 	ProvisioningCAPIVersion       = "108.0.0+up0.9.0"
-	RemoteDialerProxyVersion      = "108.0.6+up0.6.6"
+	RemoteDialerProxyVersion      = "108.0.7+up0.6.7-rc.1"
 	TurtlesVersion                = "108.0.10+up0.25.10"
 	WebhookVersion                = "108.0.13+up0.9.13-rc.1"
 )
