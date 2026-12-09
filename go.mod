@@ -110,7 +110,7 @@ require (
 	github.com/rancher/ali-operator v1.14.8-rc.1
 	github.com/rancher/apiserver v0.8.9
 	github.com/rancher/channelserver v0.9.1-0.20260116181358-8dcd92dec745
-	github.com/rancher/dynamiclistener v0.8.5-rc.1
+	github.com/rancher/dynamiclistener v0.8.5
 	github.com/rancher/eks-operator v1.14.9-rc.1
 	github.com/rancher/fleet/pkg/apis v0.15.10-beta.1
 	github.com/rancher/gke-operator v1.14.10-rc.1
