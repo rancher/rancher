@@ -124,7 +124,7 @@ require (
 	github.com/rancher/remotedialer v0.6.1
 	github.com/rancher/remotedialer-proxy v0.7.9-rc.1
 	github.com/rancher/rke v1.8.0
-	github.com/rancher/shepherd v0.0.0-20260804210509-d33eb553955c
+	github.com/rancher/shepherd v0.0.0-20261209222128-d7d293be856e
 	github.com/rancher/steve v0.8.30
 	github.com/rancher/system-upgrade-controller/pkg/apis v0.0.0-20260218133309-b0ff1f4c330d
 	github.com/rancher/wrangler v1.1.2
