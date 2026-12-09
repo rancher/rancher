@@ -14,6 +14,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
+	"github.com/rancher/rancher/pkg/catalogv2/internal/sizelimit"
 	"github.com/rancher/rancher/pkg/settings"
 	"github.com/sirupsen/logrus"
 	"helm.sh/helm/v4/pkg/repo/v1"
@@ -26,11 +27,10 @@ func Icon(secret *corev1.Secret, repoURL string, caBundle []byte, insecureSkipTL
 	}
 
 	client, err := HelmClient(secret, caBundle, insecureSkipTLSVerify, disableSameOriginCheck, repoURL)
-	client.Timeout = 2 * time.Second
 	if err != nil {
 		return nil, "", err
 	}
-	defer client.CloseIdleConnections()
+	client.Timeout = 2 * time.Second
 
 	u, err := url.Parse(chart.Icon)
 	if err != nil {
@@ -52,20 +52,15 @@ func Icon(secret *corev1.Secret, repoURL string, caBundle []byte, insecureSkipTL
 	}
 	defer resp.Body.Close()
 
-	limitedReader := io.LimitedReader{
-		R: resp.Body,
-		N: 1 * 1024 * 1024, // 1MB limit
-	}
 	if resp.StatusCode != http.StatusOK {
-		io.Copy(io.Discard, &limitedReader)
 		return nil, "", validation.ErrorCode{
 			Status: resp.StatusCode,
 		}
 	}
 
-	data, err := io.ReadAll(&limitedReader)
+	data, err := sizelimit.ReadAll(resp.Body, settings.CatalogIconMaxSize)
 	if err != nil {
-		return nil, "", err
+		return nil, "", fmt.Errorf("failed to download icon for chart %s version %s: %w", chart.Name, chart.Version, err)
 	}
 	return io.NopCloser(bytes.NewBuffer(data)), path.Ext(u.Path), nil
 }
@@ -79,7 +74,6 @@ func Chart(secret *corev1.Secret, repoURL string, caBundle []byte, insecureSkipT
 	if err != nil {
 		return nil, err
 	}
-	defer client.CloseIdleConnections()
 
 	u, err := url.Parse(chart.URLs[0])
 	if err != nil {
@@ -105,20 +99,15 @@ func Chart(secret *corev1.Secret, repoURL string, caBundle []byte, insecureSkipT
 	}
 	defer resp.Body.Close()
 
-	limitedReader := io.LimitedReader{
-		R: resp.Body,
-		N: 5 * 1024 * 1024, // 5MB limit
-	}
 	if resp.StatusCode != http.StatusOK {
-		io.Copy(io.Discard, &limitedReader)
 		return nil, validation.ErrorCode{
 			Status: resp.StatusCode,
 		}
 	}
 
-	data, err := io.ReadAll(&limitedReader)
+	data, err := sizelimit.ReadAll(resp.Body, settings.CatalogChartMaxSize)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to download chart %s version %s: %w", chart.Name, chart.Version, err)
 	}
 	return io.NopCloser(bytes.NewBuffer(data)), err
 }
@@ -128,7 +117,6 @@ func DownloadIndex(secret *corev1.Secret, repoURL string, caBundle []byte, insec
 	if err != nil {
 		return nil, err
 	}
-	defer client.CloseIdleConnections()
 
 	parsedURL, err := url.Parse(repoURL)
 	if err != nil {
@@ -153,20 +141,15 @@ func DownloadIndex(secret *corev1.Secret, repoURL string, caBundle []byte, insec
 	}
 	defer resp.Body.Close()
 
-	limitedReader := io.LimitedReader{
-		R: resp.Body,
-		N: 5 * 1024 * 1024, // 5MB limit
-	}
 	if resp.StatusCode != http.StatusOK {
-		io.Copy(io.Discard, &limitedReader)
 		return nil, validation.ErrorCode{
 			Status: resp.StatusCode,
 		}
 	}
 
-	b, err := io.ReadAll(&limitedReader)
+	b, err := sizelimit.ReadAll(resp.Body, settings.CatalogIndexMaxSize)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to download %s: %w", url, err)
 	}
 
 	// Marshall to file to ensure it matches the schema and this component doesn't just

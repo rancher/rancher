@@ -7,13 +7,15 @@ import (
 	"strings"
 
 	"github.com/rancher/rancher/pkg/api/steve/catalog/types"
+	"github.com/rancher/rancher/pkg/catalogv2/internal/sizelimit"
+	"github.com/rancher/rancher/pkg/settings"
 
 	"sigs.k8s.io/yaml"
 )
 
 // decodeYAML reads YAML data from input and decodes it into target
 func decodeYAML(input io.Reader, target interface{}) error {
-	data, err := io.ReadAll(&io.LimitedReader{R: input, N: 5 * 1024 * 1024})
+	data, err := sizelimit.ReadAll(input, settings.CatalogChartFileMaxSize)
 	if err != nil {
 		return err
 	}
@@ -66,13 +68,13 @@ func InfoFromTarball(input io.Reader) (*types.ChartInfo, error) {
 				return nil, err
 			}
 		case "app-readme.md":
-			bytes, err := io.ReadAll(&io.LimitedReader{R: tarball, N: 1 * 1024 * 1024})
+			bytes, err := sizelimit.ReadAll(tarball, settings.CatalogChartReadmeMaxSize)
 			if err != nil {
 				return nil, err
 			}
 			result.APPReadme = string(bytes)
 		case "readme.md":
-			bytes, err := io.ReadAll(&io.LimitedReader{R: tarball, N: 1 * 1024 * 1024})
+			bytes, err := sizelimit.ReadAll(tarball, settings.CatalogChartReadmeMaxSize)
 			if err != nil {
 				return nil, err
 			}
