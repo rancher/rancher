@@ -2,7 +2,8 @@ package external
 
 import (
 	"fmt"
-	"net/url"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/coreos/go-semver/semver"
@@ -243,7 +244,7 @@ func Test_downloadExternalSupportingImages(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			a := assert.New(t)
 
-			got, err := downloadExternalSupportingImages(url.QueryEscape(tt.args.release), tt.args.source, tt.args.os)
+			got, err := downloadExternalSupportingImages(tt.args.release, tt.args.source, tt.args.os)
 			if err != nil {
 				t.Errorf("downloadExternalSupportingImages() error = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -342,4 +343,34 @@ func Test_extractBuildNumber(t *testing.T) {
 			assert.Equal(t, tt.want, extractBuildNumber(tt.metadata))
 		})
 	}
+}
+
+func TestDownloadRKE2ImagesFromCustomBaseURL(t *testing.T) {
+	var gotPath string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.EscapedPath()
+		fmt.Fprint(w, "rancher/pause:3.6\n")
+	}))
+	defer srv.Close()
+	// trailing slash must be tolerated
+	t.Setenv(RKE2ImagesBaseURLEnv, srv.URL+"/rke2/")
+
+	got, err := downloadExternalSupportingImages("v1.37.3+rke2r1", RKE2, image.Linux)
+	assert.NoError(t, err)
+	assert.Equal(t, "/rke2/v1.37.3%2Brke2r1/rke2-images-all.linux-amd64.txt", gotPath)
+	assert.Equal(t, "rancher/pause:3.6\n", got)
+}
+
+func TestGetExternalImagesIgnoresRegistry(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "registry.rancher.com/rancher/hardened-addon-resizer:1.8.24-build20261127\ndocker.io/rancher/pause:3.6\nrancher/etcd:v3.5\n")
+	}))
+	defer srv.Close()
+	t.Setenv(RKE2ImagesBaseURLEnv, srv.URL)
+
+	got, err := GetExternalImages("dev", makeExternalData("v1.35.2+rke2r1"), RKE2, &semver.Version{Major: 1, Minor: 32}, image.Linux)
+	assert.NoError(t, err)
+	assert.Contains(t, got, "rancher/hardened-addon-resizer:1.8.24-build20261127")
+	assert.Contains(t, got, "rancher/pause:3.6")
+	assert.Contains(t, got, "rancher/etcd:v3.5")
 }

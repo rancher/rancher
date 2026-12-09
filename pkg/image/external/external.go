@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,6 +20,12 @@ type Source string
 const (
 	K3S  Source = "k3s"
 	RKE2 Source = "rke2"
+)
+
+const (
+	// RKE2ImagesBaseURLEnv is the optional env var that overrides defaultRKE2ImagesBaseURL.
+	RKE2ImagesBaseURLEnv     = "RKE2_IMAGES_BASE_URL"
+	defaultRKE2ImagesBaseURL = "https://github.com/rancher/rke2/releases/download"
 )
 
 func GetExternalImages(rancherVersion string, externalData map[string]interface{}, source Source, minimumKubernetesVersion *semver.Version, osType image.OSType) ([]string, error) {
@@ -110,7 +118,11 @@ func GetExternalImages(rancherVersion string, externalData map[string]interface{
 		}
 
 		for _, imageName := range supportingImages {
-			imageName = strings.TrimPrefix(imageName, "docker.io/")
+			// Drop any registry (docker.io in the default lists, a different one in the Prime lists) so every image is
+			// rancher/<name>:<tag>, as the rest of the generator expects. A registry is a first segment with a "." or ":".
+			if host, rest, ok := strings.Cut(imageName, "/"); ok && strings.ContainsAny(host, ".:") {
+				imageName = rest
+			}
 			externalImagesMap[imageName] = true
 		}
 	}
@@ -160,12 +172,20 @@ func downloadExternalSupportingImages(release string, source Source, osType imag
 	case RKE2:
 		// FIXME: Support s390x and arm64 images lists.
 		// rke2 publishes a list of images for s390x but not for arm64 at the moment.
+		// RKE2_IMAGES_BASE_URL optionally overrides where the image lists are pulled from
+		base := strings.TrimSuffix(os.Getenv(RKE2ImagesBaseURLEnv), "/")
+		if base == "" {
+			base = defaultRKE2ImagesBaseURL
+		}
+		// QueryEscape (not PathEscape) because it encodes "+" as %2B, which the Prime layout uses. Fine for release names,
+		// which have no spaces.
+		escapedRelease := url.QueryEscape(release)
 		var externalImageURL string
 		switch osType {
 		case image.Linux:
-			externalImageURL = fmt.Sprintf("https://github.com/rancher/rke2/releases/download/%s/rke2-images-all.linux-amd64.txt", release)
+			externalImageURL = fmt.Sprintf("%s/%s/rke2-images-all.linux-amd64.txt", base, escapedRelease)
 		case image.Windows:
-			externalImageURL = fmt.Sprintf("https://github.com/rancher/rke2/releases/download/%s/rke2-images.windows-amd64.txt", release)
+			externalImageURL = fmt.Sprintf("%s/%s/rke2-images.windows-amd64.txt", base, escapedRelease)
 		default:
 			return "", fmt.Errorf("could not download external supporting images: unsupported os type %v", osType)
 		}
