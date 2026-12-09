@@ -26,7 +26,7 @@
     "category": "DevOps",
     "capabilities": ["Read", "Write"],
     "websiteURL": "https://www.rancher.com",
-    "logo": "./.claude-plugin/logo.svg",
+    "logo": "./.claude-plugin/logo.png",
     "defaultPrompt": [
       "Install Rancher with the Docker quick start and open the UI on https://localhost.",
       "Use the Rancher CLI: log in, run rancher schema, and dry-run creating a project before apply.",

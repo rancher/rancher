@@ -16,5 +16,6 @@
     "cluster-management",
     "devops",
     "agent-skills"
-  ]
+  ],
+  "icon": "./.claude-plugin/logo.png"
 }
