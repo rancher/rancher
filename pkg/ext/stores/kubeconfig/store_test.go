@@ -1555,6 +1555,15 @@ func TestStoreCreate(t *testing.T) {
 			wantErr:                  "exceeds max ttl 7776000",
 		},
 		{
+			// Review: the 10 year check must not mask the configured max, which applies.
+			name:                     "ttl above the hard limit and the finite max reports the max",
+			maxMinutes:               "129600", // 90 days
+			kubeconfigMaxMinutes:     "129600",
+			kubeconfigDefaultMinutes: "43200",
+			ttlSeconds:               400_000_000,
+			wantErr:                  "exceeds max ttl 7776000",
+		},
+		{
 			name:                     "both kubeconfig settings 0 give the token max",
 			maxMinutes:               "129600",
 			kubeconfigMaxMinutes:     "0",

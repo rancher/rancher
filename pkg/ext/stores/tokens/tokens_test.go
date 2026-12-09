@@ -3992,6 +3992,15 @@ func TestTTLLimits(t *testing.T) {
 			wantMax:                  never,
 		},
 		{
+			// Review: time.ParseDuration fails above about 292 years (153 million minutes).
+			name:           "derived, default above the range of time.Duration is capped",
+			kind:           "",
+			maxMinutes:     "0",
+			defaultMinutes: "200000000",
+			wantDefault:    MaxTTL,
+			wantMax:        never,
+		},
+		{
 			name:           "derived, no max, never expiring default is kept",
 			kind:           "",
 			maxMinutes:     "0",
@@ -4275,11 +4284,25 @@ func TestSystemStoreUpdateTTLAboveMax(t *testing.T) {
 	const day = int64(24 * time.Hour / time.Millisecond)
 
 	tests := []struct {
-		name    string
-		oldTTL  int64
-		ttl     int64
-		wantErr bool
+		name       string
+		maxMinutes string // "0" (no max) when empty
+		oldTTL     int64
+		ttl        int64
+		wantErr    bool
 	}{
+		{
+			// Review: only enabled changes, but ingest clamps both TTLs to the max.
+			name:       "unchanged never-expiring ttl, max above the hard limit",
+			maxMinutes: "7000000", // about 13.3 years
+			oldTTL:     -1,
+			ttl:        -1,
+		},
+		{
+			name:       "unchanged ttl above the hard limit, max above the hard limit",
+			maxMinutes: "7000000",
+			oldTTL:     10_000_000_000_000,
+			ttl:        10_000_000_000_000,
+		},
 		{
 			name:    "changed ttl above the hard limit is rejected",
 			oldTTL:  30 * day,
@@ -4301,7 +4324,11 @@ func TestSystemStoreUpdateTTLAboveMax(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			setTTLSettings(t, "0", "129600", "960")
+			maxMinutes := test.maxMinutes
+			if maxMinutes == "" {
+				maxMinutes = "0"
+			}
+			setTTLSettings(t, maxMinutes, "129600", "960")
 
 			ctrl := gomock.NewController(t)
 
@@ -4318,7 +4345,9 @@ func TestSystemStoreUpdateTTLAboveMax(t *testing.T) {
 			if !test.wantErr {
 				secrets.EXPECT().Update(gomock.Any()).
 					DoAndReturn(func(secret *corev1.Secret) (*corev1.Secret, error) {
-						assert.Equal(t, strconv.FormatInt(test.ttl, 10), secret.StringData[FieldTTL])
+						if test.maxMinutes == "" { // the max does not clamp the stored ttl
+							assert.Equal(t, strconv.FormatInt(test.ttl, 10), secret.StringData[FieldTTL])
+						}
 						return &properSecret, nil
 					})
 			}
@@ -4384,6 +4413,13 @@ func TestSystemStoreCreateDryRun(t *testing.T) {
 			maxMinutes: "0",
 			ttl:        -1,
 			want:       -1,
+		},
+		{
+			// Review: never expires is clamped to the max, which is above the hard limit.
+			name:       "max above the hard limit, never expires",
+			maxMinutes: "7000000", // about 13.3 years
+			ttl:        -1,
+			want:       MaxTTL,
 		},
 		{
 			name: "longer than the max",
