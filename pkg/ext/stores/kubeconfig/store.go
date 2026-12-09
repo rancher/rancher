@@ -314,11 +314,16 @@ func (s *Store) Create(
 	defaultTTL := exttokens.ClampToMaxTTL(exttokens.DefaultTTL(*defaultTTLPtr, maxTTL), maxTTL)
 	defaultTTLSeconds := defaultTTL / 1000
 
-	// Checked before converting to milliseconds, which could overflow otherwise.
-	switch {
-	case kubeconfig.Spec.TTL < 0:
+	// Checked before converting to milliseconds, which could overflow otherwise. The limit is
+	// the smaller of the 10 year limit and the configured max, and is the one reported.
+	if kubeconfig.Spec.TTL < 0 {
 		return nil, apierrors.NewBadRequest("spec.ttl can't be negative (infinite)")
-	case kubeconfig.Spec.TTL > exttokens.MaxTTL/1000:
+	}
+	if maxSeconds := maxTTL / 1000; maxTTL >= 1 && maxSeconds < exttokens.MaxTTL/1000 {
+		if kubeconfig.Spec.TTL > maxSeconds {
+			return nil, apierrors.NewBadRequest(fmt.Sprintf("spec.ttl %d exceeds max ttl %d", kubeconfig.Spec.TTL, maxSeconds))
+		}
+	} else if kubeconfig.Spec.TTL > exttokens.MaxTTL/1000 {
 		return nil, apierrors.NewBadRequest(fmt.Sprintf("spec.ttl %d exceeds the maximum of %d (10 years)", kubeconfig.Spec.TTL, exttokens.MaxTTL/1000))
 	}
 

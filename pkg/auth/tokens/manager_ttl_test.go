@@ -148,6 +148,14 @@ func TestCreateDerivedTokenTTL(t *testing.T) {
 			ttl:            -1,
 			want:           90 * dayMillis,
 		},
+		{
+			// Review: never expires is clamped to the max, which must not exceed the hard limit.
+			name:           "never expires, max above the hard limit",
+			maxMinutes:     "7000000", // about 13.3 years
+			defaultMinutes: "43200",
+			ttl:            -1,
+			want:           exttokenstore.MaxTTL,
+		},
 	}
 
 	for _, test := range tests {

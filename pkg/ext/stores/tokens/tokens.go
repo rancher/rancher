@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strconv"
@@ -1786,7 +1787,8 @@ func setExpired(token *ext.Token) error {
 //
 // Login tokens follow the login session lifetime, as v3 login tokens do. Every other token is
 // limited by auth-token-max-ttl-minutes. Kubeconfig tokens are further limited by
-// kubeconfig-max-token-ttl-minutes. A max setting of 0 is no limit at its level. A default of 0
+// kubeconfig-max-token-ttl-minutes. A max setting of 0 is no limit at its level, and a finite max
+// is capped to MaxTTL. A default of 0
 // falls back to the max, and a default above the max is capped to it. A finite default is also
 // capped to MaxTTL, so that a misconfigured default setting doesn't make token creation fail.
 func TTLLimits(kind string) (defaultTTL, maxTTL int64, err error) {
@@ -1833,7 +1835,9 @@ func parseMaxTTL(setting settings.Setting) (int64, error) {
 	if maxTTL < 1 {
 		return -1, nil
 	}
-	return maxTTL, nil
+	// A finite max is capped to MaxTTL, so that clamping a TTL to it never produces one above
+	// MaxTTL, e.g. for a request of never expires.
+	return min(maxTTL, MaxTTL), nil
 }
 
 // IngestTTL returns the input ttl (milliseconds) with a request for the default (0) resolved and
@@ -1848,7 +1852,23 @@ func IngestTTL(ttl int64, kind string) (int64, error) {
 
 // ParseTTLToMilliseconds retrieves a ttl setting (in minutes) and returns it as milliseconds
 func ParseTTLToMilliseconds(ttlSetting settings.Setting) (int64, error) {
-	ttl, err := ParseTTLToDuration(ttlSetting.Get())
+	value := ttlSetting.Get()
+
+	// Parsed as an integer first, as a duration can't hold more than about 292 years, which
+	// would make a large setting fail every token creation. Values beyond MaxTTL saturate.
+	minutes, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+	if err == nil || errors.Is(err, strconv.ErrRange) {
+		const limit = MaxTTL / int64(time.Minute/time.Millisecond)
+		switch {
+		case err != nil && minutes < 0, minutes < -limit:
+			return -MaxTTL, nil
+		case err != nil, minutes > limit:
+			return MaxTTL, nil
+		}
+		return minutes * int64(time.Minute/time.Millisecond), nil
+	}
+
+	ttl, err := ParseTTLToDuration(value)
 	if err != nil {
 		return 0, fmt.Errorf("failed to process setting '%s': %w", ttlSetting.Name, err)
 	}

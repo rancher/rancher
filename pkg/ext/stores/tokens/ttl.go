@@ -7,10 +7,11 @@ import (
 	"time"
 )
 
-// MaxTTL is the hard limit, in milliseconds, on the time-to-live of a token: 10 years
-// (3650 days). It applies on top of the max TTL settings, including when those allow
-// no limit. Negative TTLs (never expires) are not affected by it, where the settings
-// allow them.
+// MaxTTL is the limit, in milliseconds, on the time-to-live of a token: 10 years (3650
+// days). It is checked for ext tokens, v3 derived tokens and ext kubeconfigs, on top of
+// their max TTL settings, including when those allow no limit. Login tokens follow
+// auth-user-session-ttl-minutes and are not checked against it. Negative TTLs (never
+// expires) are not affected by it, where the settings allow them.
 const MaxTTL = int64(3650 * 24 * time.Hour / time.Millisecond)
 
 // ErrTTLExceedsMax is returned when a token time-to-live is above MaxTTL.

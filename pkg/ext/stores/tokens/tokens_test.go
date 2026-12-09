@@ -3980,7 +3980,7 @@ func TestTTLLimits(t *testing.T) {
 			maxMinutes:     "7000000",
 			defaultMinutes: "6000000",
 			wantDefault:    MaxTTL,
-			wantMax:        7000000 * int64(time.Minute/time.Millisecond),
+			wantMax:        MaxTTL, // a finite max is capped to the hard limit
 		},
 		{
 			name:                     "kubeconfig, no max, default above the hard limit is capped to it",
