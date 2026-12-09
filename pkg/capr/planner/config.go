@@ -653,7 +653,66 @@ func updateConfigWithAdvertiseAddresses(config map[string]interface{}, info *mac
 	}
 }
 
-func addLabels(config map[string]interface{}, cluster *capi.Cluster, entry *planEntry) error {
+// shouldEmbedLifecycleLabels reports whether the plan.cattle.io/* labels should go into node-label.
+// Changing node-label restarts rke2 (#58320), so embed only when rke2 restarts anyway (first boot,
+// version upgrade) or the labels are already there (latch); otherwise the controller adds them.
+func shouldEmbedLifecycleLabels(controlPlane *rkev1.RKEControlPlane, entry *planEntry) (bool, error) {
+	// First boot: no applied plan yet.
+	if entry.Plan == nil || entry.Plan.AppliedPlan == nil {
+		return true, nil
+	}
+	// Version upgrade: rke2 restarts anyway.
+	if !kubeletVersionUpToDate(controlPlane, entry.Machine) {
+		return true, nil
+	}
+	// Latch: keep labels already in the applied plan, so node-label never changes once they are set.
+	return appliedPlanHasLifecycleLabels(controlPlane, entry)
+}
+
+// appliedPlanHasLifecycleLabels reports whether the applied config.yaml already has one of the
+// internal lifecycle labels in node-label. Decode errors are returned so a corrupt file fails the
+// plan instead of dropping labels.
+func appliedPlanHasLifecycleLabels(controlPlane *rkev1.RKEControlPlane, entry *planEntry) (bool, error) {
+	configPath := fmt.Sprintf(ConfigYamlFileName, capr.GetRuntime(controlPlane.Spec.KubernetesVersion))
+	for _, f := range entry.Plan.AppliedPlan.Files {
+		if f.Path != configPath {
+			continue
+		}
+		raw, err := base64.StdEncoding.DecodeString(f.Content)
+		if err != nil {
+			return false, fmt.Errorf("decoding applied %s: %w", configPath, err)
+		}
+		cfg := map[string]any{}
+		if err := json.Unmarshal(raw, &cfg); err != nil {
+			return false, fmt.Errorf("unmarshalling applied %s: %w", configPath, err)
+		}
+		for _, l := range convert.ToStringSlice(cfg["node-label"]) {
+			if isInternalLifecycleNodeLabel(l) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// isInternalLifecycleNodeLabel reports whether a "key=value" node-label entry is one of the six
+// internal plan.cattle.io/* lifecycle labels. It matches the exact keys rather than the
+// plan.cattle.io/ prefix, so a user-supplied label under that prefix does not arm the latch (#58851).
+func isInternalLifecycleNodeLabel(nodeLabel string) bool {
+	key, _, _ := strings.Cut(nodeLabel, "=")
+	switch key {
+	case planv1alpha1.ClusterLifecycleGroupLabel,
+		planv1alpha1.ClusterLifecycleKindLabel,
+		planv1alpha1.ClusterLifecycleNameLabel,
+		planv1alpha1.MachineLifecycleGroupLabel,
+		planv1alpha1.MachineLifecycleKindLabel,
+		planv1alpha1.MachineLifecycleNameLabel:
+		return true
+	}
+	return false
+}
+
+func addLabels(config map[string]any, controlPlane *rkev1.RKEControlPlane, cluster *capi.Cluster, entry *planEntry) error {
 	var labels []string
 	if data := entry.Metadata.Annotations[capr.LabelsAnnotation]; data != "" {
 		labelMap := map[string]string{}
@@ -667,20 +726,28 @@ func addLabels(config map[string]interface{}, cluster *capi.Cluster, entry *plan
 
 	labels = append(labels, capr.MachineUIDLabel+"="+string(entry.Machine.UID))
 
-	lifecycleLabels, err := planv1alpha1.ObjToClusterLifecycleLabels(cluster)
+	// Embed in node-label only when it won't cost an extra rke2 restart; otherwise the machinerole
+	// controller syncs them onto the Node (#58320).
+	embed, err := shouldEmbedLifecycleLabels(controlPlane, entry)
 	if err != nil {
 		return err
 	}
-	for k, v := range lifecycleLabels {
-		labels = append(labels, fmt.Sprintf("%s=%s", k, v))
-	}
+	if embed {
+		lifecycleLabels, err := planv1alpha1.ObjToClusterLifecycleLabels(cluster)
+		if err != nil {
+			return err
+		}
+		for k, v := range lifecycleLabels {
+			labels = append(labels, fmt.Sprintf("%s=%s", k, v))
+		}
 
-	lifecycleLabels, err = planv1alpha1.ObjToMachineLifecycleLabels(entry.Machine)
-	if err != nil {
-		return err
-	}
-	for k, v := range lifecycleLabels {
-		labels = append(labels, fmt.Sprintf("%s=%s", k, v))
+		lifecycleLabels, err = planv1alpha1.ObjToMachineLifecycleLabels(entry.Machine)
+		if err != nil {
+			return err
+		}
+		for k, v := range lifecycleLabels {
+			labels = append(labels, fmt.Sprintf("%s=%s", k, v))
+		}
 	}
 
 	sort.Strings(labels)
@@ -886,7 +953,7 @@ func (p *Planner) addConfigFile(nodePlan plan.NodePlan, controlPlane *rkev1.RKEC
 	if err := addAddresses(p.secretCache, config, entry); err != nil {
 		return nodePlan, config, joinedServer, err
 	}
-	if err := addLabels(config, cluster, entry); err != nil {
+	if err := addLabels(config, controlPlane, cluster, entry); err != nil {
 		return nodePlan, config, joinedServer, err
 	}
 	if err := addTaints(config, entry, controlPlane); err != nil {

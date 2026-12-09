@@ -5,16 +5,21 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"strings"
 	"testing"
 
+	rkev1 "github.com/rancher/rancher/pkg/apis/rke.cattle.io/v1"
 	"github.com/rancher/rancher/pkg/apis/rke.cattle.io/v1/plan"
 	"github.com/rancher/rancher/pkg/capr"
 	"github.com/rancher/rancher/pkg/data/management"
 	"github.com/rancher/wrangler/v3/pkg/data/convert"
 	"github.com/stretchr/testify/assert"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	capi "sigs.k8s.io/cluster-api/api/core/v1beta2"
 )
 
 func TestPrimaryAddressFamily(t *testing.T) {
@@ -786,4 +791,246 @@ func buildExtractConfigGzipPayload(t *testing.T, payload []byte) string {
 	}
 
 	return base64.StdEncoding.EncodeToString(buf.Bytes())
+}
+
+// TestAddLabelsLifecycleGating guards rancher/rancher#58320: the plan.cattle.io/* lifecycle labels
+// go into node-label only on first boot or during a version upgrade, never on a steady-state
+// reconcile (where it would bump RESTART_STAMP and restart rke2). The rke.cattle.io/machine label is
+// always present.
+func TestAddLabelsLifecycleGating(t *testing.T) {
+	const k8sVersion = "v1.31.2+rke2r1"
+
+	newCluster := func() *capi.Cluster {
+		return &capi.Cluster{
+			TypeMeta:   metav1.TypeMeta{Kind: "Cluster", APIVersion: capi.GroupVersion.String()},
+			ObjectMeta: metav1.ObjectMeta{Name: "z1-dev", Namespace: "fleet-default"},
+		}
+	}
+	newEntry := func(appliedPlan *plan.NodePlan, kubeletVersion string) *planEntry {
+		return &planEntry{
+			Machine: &capi.Machine{
+				TypeMeta: metav1.TypeMeta{Kind: "Machine", APIVersion: capi.GroupVersion.String()},
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "z1-dev-workers-az1-rp1-7fb8l-488tx",
+					UID:  "22cb3acf-f88b-4797-bcde-68155977f6a3",
+				},
+				Status: capi.MachineStatus{
+					NodeInfo: &corev1.NodeSystemInfo{KubeletVersion: kubeletVersion},
+				},
+			},
+			Plan:     &plan.Node{AppliedPlan: appliedPlan},
+			Metadata: &plan.Metadata{Annotations: map[string]string{}},
+		}
+	}
+	cp := &rkev1.RKEControlPlane{
+		Spec:   rkev1.RKEControlPlaneSpec{KubernetesVersion: k8sVersion},
+		Status: rkev1.RKEControlPlaneStatus{AgentConnected: true},
+	}
+
+	const (
+		machineUIDLabel = "rke.cattle.io/machine=22cb3acf-f88b-4797-bcde-68155977f6a3"
+		lifecyclePrefix = "plan.cattle.io/"
+	)
+
+	hasLifecycleLabel := func(nodeLabels []string) bool {
+		for _, l := range nodeLabels {
+			if strings.HasPrefix(l, lifecyclePrefix) {
+				return true
+			}
+		}
+		return false
+	}
+
+	// appliedPlanWithLabels builds an applied NodePlan whose 50-rancher.yaml already has a
+	// plan.cattle.io/* entry in node-label, to exercise the latch.
+	appliedPlanWithLabels := func() *plan.NodePlan {
+		cfg, err := json.Marshal(map[string]any{
+			"node-label": []string{
+				"rke.cattle.io/machine=22cb3acf-f88b-4797-bcde-68155977f6a3",
+				"plan.cattle.io/cluster-name=z1-dev",
+			},
+		})
+		if err != nil {
+			t.Fatalf("marshal applied config: %v", err)
+		}
+		return &plan.NodePlan{Files: []plan.File{{
+			Path:    "/etc/rancher/rke2/config.yaml.d/50-rancher.yaml",
+			Content: base64.StdEncoding.EncodeToString(cfg),
+		}}}
+	}
+
+	for _, tt := range []struct {
+		name               string
+		entry              *planEntry
+		wantLifecycleBaked bool
+	}{
+		{
+			name:               "steady state existing node - no plan.cattle.io/* (no restart)",
+			entry:              newEntry(&plan.NodePlan{}, k8sVersion),
+			wantLifecycleBaked: false,
+		},
+		{
+			name:               "first boot - labels baked in at kubelet start",
+			entry:              newEntry(nil, k8sVersion),
+			wantLifecycleBaked: true,
+		},
+		{
+			name:               "kubernetes version upgrade in flight - restart happening anyway",
+			entry:              newEntry(&plan.NodePlan{}, "v1.30.5+rke2r1"),
+			wantLifecycleBaked: true,
+		},
+		{
+			// Latch: a node that already has the labels keeps them even on a steady-state reconcile,
+			// since removing them would itself cause a restart.
+			name:               "latch - applied plan already has labels, keep them (no flip)",
+			entry:              newEntry(appliedPlanWithLabels(), k8sVersion),
+			wantLifecycleBaked: true,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			config := map[string]interface{}{}
+			if err := addLabels(config, cp, newCluster(), tt.entry); err != nil {
+				t.Fatalf("addLabels returned error: %v", err)
+			}
+
+			nodeLabels := convert.ToStringSlice(config["node-label"])
+
+			// The MachineUID label must always be present.
+			if !slicesContains(nodeLabels, machineUIDLabel) {
+				t.Errorf("expected %q in node-label, got %v", machineUIDLabel, nodeLabels)
+			}
+
+			if got := hasLifecycleLabel(nodeLabels); got != tt.wantLifecycleBaked {
+				t.Errorf("plan.cattle.io/* baked into node-label = %v, want %v (node-label=%v)",
+					got, tt.wantLifecycleBaked, nodeLabels)
+			}
+
+			if tt.wantLifecycleBaked {
+				for _, want := range []string{
+					"plan.cattle.io/cluster-name=z1-dev",
+					"plan.cattle.io/machine-name=z1-dev-workers-az1-rp1-7fb8l-488tx",
+				} {
+					if !slicesContains(nodeLabels, want) {
+						t.Errorf("expected %q in node-label, got %v", want, nodeLabels)
+					}
+				}
+			}
+		})
+	}
+}
+
+func slicesContains(s []string, v string) bool {
+	for _, x := range s {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// TestAddLabelsLatchDecodeErrorFails: a corrupt applied config.yaml makes addLabels fail instead of
+// silently dropping the labels (which would restart rke2).
+func TestAddLabelsLatchDecodeErrorFails(t *testing.T) {
+	const k8sVersion = "v1.31.2+rke2r1"
+	cp := &rkev1.RKEControlPlane{
+		Spec:   rkev1.RKEControlPlaneSpec{KubernetesVersion: k8sVersion},
+		Status: rkev1.RKEControlPlaneStatus{AgentConnected: true},
+	}
+	cluster := &capi.Cluster{
+		TypeMeta:   metav1.TypeMeta{Kind: "Cluster", APIVersion: capi.GroupVersion.String()},
+		ObjectMeta: metav1.ObjectMeta{Name: "z1-dev", Namespace: "fleet-default"},
+	}
+	entry := &planEntry{
+		Machine: &capi.Machine{
+			TypeMeta:   metav1.TypeMeta{Kind: "Machine", APIVersion: capi.GroupVersion.String()},
+			ObjectMeta: metav1.ObjectMeta{Name: "m1", UID: "uid-1"},
+			Status:     capi.MachineStatus{NodeInfo: &corev1.NodeSystemInfo{KubeletVersion: k8sVersion}},
+		},
+		// Steady state (applied plan present, kubelet up to date) so the latch path decodes the file.
+		Plan: &plan.Node{AppliedPlan: &plan.NodePlan{Files: []plan.File{{
+			Path:    "/etc/rancher/rke2/config.yaml.d/50-rancher.yaml",
+			Content: "not-valid-base64!!!",
+		}}}},
+		Metadata: &plan.Metadata{Annotations: map[string]string{}},
+	}
+
+	if err := addLabels(map[string]any{}, cp, cluster, entry); err == nil {
+		t.Fatal("expected addLabels to fail on a corrupt applied config.yaml, got nil")
+	}
+}
+
+// TestAddLabelsLatchIgnoresNonLifecyclePlanLabel: only the internal lifecycle keys arm the latch. A
+// user-supplied plan.cattle.io/* node-label (e.g. plan.cattle.io/team) must not trip it, otherwise a
+// steady-state reconcile would bake the internal labels and restart rke2.
+func TestAddLabelsLatchIgnoresNonLifecyclePlanLabel(t *testing.T) {
+	const k8sVersion = "v1.31.2+rke2r1"
+	cp := &rkev1.RKEControlPlane{
+		Spec:   rkev1.RKEControlPlaneSpec{KubernetesVersion: k8sVersion},
+		Status: rkev1.RKEControlPlaneStatus{AgentConnected: true},
+	}
+	cluster := &capi.Cluster{
+		TypeMeta:   metav1.TypeMeta{Kind: "Cluster", APIVersion: capi.GroupVersion.String()},
+		ObjectMeta: metav1.ObjectMeta{Name: "z1-dev", Namespace: "fleet-default"},
+	}
+
+	// Applied config carries only a user-supplied plan.cattle.io/* label, none of the internal keys.
+	cfg, err := json.Marshal(map[string]any{
+		"node-label": []string{
+			"rke.cattle.io/machine=uid-1",
+			"plan.cattle.io/team=payments",
+		},
+	})
+	if err != nil {
+		t.Fatalf("marshal applied config: %v", err)
+	}
+	entry := &planEntry{
+		Machine: &capi.Machine{
+			TypeMeta:   metav1.TypeMeta{Kind: "Machine", APIVersion: capi.GroupVersion.String()},
+			ObjectMeta: metav1.ObjectMeta{Name: "m1", UID: "uid-1"},
+			Status:     capi.MachineStatus{NodeInfo: &corev1.NodeSystemInfo{KubeletVersion: k8sVersion}},
+		},
+		// Steady state: applied plan present and kubelet up to date, so only the latch could embed.
+		Plan: &plan.Node{AppliedPlan: &plan.NodePlan{Files: []plan.File{{
+			Path:    "/etc/rancher/rke2/config.yaml.d/50-rancher.yaml",
+			Content: base64.StdEncoding.EncodeToString(cfg),
+		}}}},
+		Metadata: &plan.Metadata{Annotations: map[string]string{}},
+	}
+
+	config := map[string]any{}
+	if err := addLabels(config, cp, cluster, entry); err != nil {
+		t.Fatalf("addLabels returned error: %v", err)
+	}
+
+	nodeLabels := convert.ToStringSlice(config["node-label"])
+	for _, internal := range []string{
+		"plan.cattle.io/cluster-name=z1-dev",
+		"plan.cattle.io/machine-name=m1",
+	} {
+		if slicesContains(nodeLabels, internal) {
+			t.Errorf("internal lifecycle label %q must not be baked when only a user plan.cattle.io/* label is present; node-label=%v", internal, nodeLabels)
+		}
+	}
+}
+
+func TestIsInternalLifecycleNodeLabel(t *testing.T) {
+	for _, tt := range []struct {
+		label string
+		want  bool
+	}{
+		{"plan.cattle.io/cluster-group=cluster.x-k8s.io", true},
+		{"plan.cattle.io/cluster-kind=Cluster", true},
+		{"plan.cattle.io/cluster-name=z1-dev", true},
+		{"plan.cattle.io/machine-group=cluster.x-k8s.io", true},
+		{"plan.cattle.io/machine-kind=Machine", true},
+		{"plan.cattle.io/machine-name=m1", true},
+		{"plan.cattle.io/cluster-name", true},   // key only, no value
+		{"plan.cattle.io/team=payments", false}, // user-supplied under the same prefix
+		{"rke.cattle.io/machine=uid-1", false},
+		{"", false},
+	} {
+		if got := isInternalLifecycleNodeLabel(tt.label); got != tt.want {
+			t.Errorf("isInternalLifecycleNodeLabel(%q) = %v, want %v", tt.label, got, tt.want)
+		}
+	}
 }
