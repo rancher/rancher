@@ -118,7 +118,7 @@ require (
 	github.com/rancher/aks-operator v1.12.16-rc.1
 	github.com/rancher/apiserver v0.6.7
 	github.com/rancher/channelserver v0.7.0
-	github.com/rancher/dynamiclistener v0.7.8-rc.1
+	github.com/rancher/dynamiclistener v0.7.8
 	github.com/rancher/eks-operator v1.12.16-rc.1
 	github.com/rancher/fleet/pkg/apis v0.13.19-beta.1
 	github.com/rancher/gke-operator v1.12.17-rc.1
