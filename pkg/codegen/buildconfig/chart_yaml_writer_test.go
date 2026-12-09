@@ -46,7 +46,7 @@ annotations:
   other: value
   helm.sh/images: |
     - name: rancher
-      image: rancher/rancher:%APP_VERSION%
+      image: rancher/rancher-server:%APP_VERSION%
     - name: rancher-assets
       image: rancher/rancher-assets:v1
     - name: shell
@@ -82,7 +82,7 @@ func TestChartYamlWriterPrime(t *testing.T) {
 	out := new(bytes.Buffer)
 	w := &main.ChartYamlWriter{Config: chartYamlConfig, Prime: true, Chart: bytes.NewBufferString(chartYamlInput), Output: out}
 	require.NoError(t, w.Run())
-	require.Contains(t, out.String(), "image: registry.rancher.com/rancher/rancher:%APP_VERSION%\n")
+	require.Contains(t, out.String(), "image: registry.rancher.com/rancher/rancher-server:%APP_VERSION%\n")
 	require.Contains(t, out.String(), "image: registry.rancher.com/rancher/shell:v2\n")
 	require.NotContains(t, out.String(), "image: rancher/")
 	require.Contains(t, out.String(), "image: registry.rancher.com/rancher/scc-operator:v8\n")
