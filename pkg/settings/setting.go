@@ -488,6 +488,13 @@ var (
 	// The default = 1MiB
 	APIBodyLimit = NewSetting("public-api-body-limit", "1Mi")
 
+	// Maximum sizes of content downloaded from catalog repositories.
+	CatalogIndexMaxSize       = NewSetting("catalog-index-max-size", "64Mi")
+	CatalogChartMaxSize       = NewSetting("catalog-chart-max-size", "10Mi")
+	CatalogIconMaxSize        = NewSetting("catalog-icon-max-size", "1Mi")
+	CatalogChartFileMaxSize   = NewSetting("catalog-chart-file-max-size", "5Mi")
+	CatalogChartReadmeMaxSize = NewSetting("catalog-chart-readme-max-size", "1Mi")
+
 	// DisableDefaultProxyEndpoint controls whether built-in ProxyEndpoint CRs are automatically
 	// created in the local cluster. Its value is a comma-separated list of ProxyEndpoint resource names to disable
 	// (for example, "rancher-aws-endpoints"). The special value "all" disables creation of all built-in ProxyEndpoints.
