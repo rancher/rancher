@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"strconv"
 	"strings"
@@ -1855,17 +1856,20 @@ func ParseTTLToMilliseconds(ttlSetting settings.Setting) (int64, error) {
 	value := ttlSetting.Get()
 
 	// Parsed as an integer first, as a duration can't hold more than about 292 years, which
-	// would make a large setting fail every token creation. Values beyond MaxTTL saturate.
+	// would make a large setting fail every token creation. Values beyond the range of int64
+	// milliseconds saturate. The 10 year limit is applied by the callers that need it, as
+	// login tokens follow their setting.
 	minutes, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
 	if err == nil || errors.Is(err, strconv.ErrRange) {
-		const limit = MaxTTL / int64(time.Minute/time.Millisecond)
+		const perMinute = int64(time.Minute / time.Millisecond)
+		const limit = math.MaxInt64 / perMinute
 		switch {
 		case err != nil && minutes < 0, minutes < -limit:
-			return -MaxTTL, nil
+			return -math.MaxInt64, nil
 		case err != nil, minutes > limit:
-			return MaxTTL, nil
+			return math.MaxInt64, nil
 		}
-		return minutes * int64(time.Minute/time.Millisecond), nil
+		return minutes * perMinute, nil
 	}
 
 	ttl, err := ParseTTLToDuration(value)

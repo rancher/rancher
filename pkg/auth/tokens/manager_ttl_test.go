@@ -279,6 +279,12 @@ func TestCreateTokenAndSetCookieTTL(t *testing.T) {
 			want:           0,
 		},
 		{
+			// Review: login tokens are not limited by MaxTTL, they follow the setting.
+			name:           "session ttl above the hard limit",
+			sessionMinutes: "6000000", // about 11.4 years
+			want:           6000000 * int64(time.Minute/time.Millisecond),
+		},
+		{
 			name:           "session ttl that doesn't parse",
 			sessionMinutes: "16h",
 			wantErr:        true,
