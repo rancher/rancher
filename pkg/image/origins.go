@@ -243,7 +243,7 @@ var OriginMap = map[string]string{
 	"mirrored-openpolicyagent-gatekeeper":                     "https://github.com/open-policy-agent/gatekeeper",
 	"mirrored-openpolicyagent-gatekeeper-crds":                "https://github.com/open-policy-agent/gatekeeper",
 	"mirrored-openzipkin-zipkin":                              "https://github.com/openzipkin/zipkin",
-	"mirrored-ovirt-csi-driver":                               "https://github.com/oVirt/ovirt-csi-driver",
+	"mirrored-ovirt-csi-driver":                               "https://github.com/openshift/ovirt-csi-driver",
 	"mirrored-paketobuildpacks-builder":                       "https://github.com/paketo-buildpacks/full-builder",
 	"mirrored-pause":                                          "https://hub.docker.com/r/kubernetes/pause",
 	"mirrored-prom-node-exporter":                             "https://github.com/prometheus/node_exporter",
