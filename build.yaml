@@ -1,5 +1,5 @@
 webhookVersion: 107.0.14+up0.8.14-rc.1
-remoteDialerProxyVersion: 106.0.5+up0.5.4
+remoteDialerProxyVersion: 106.0.5+up0.5.5-rc.1
 provisioningCAPIVersion: 107.0.0+up0.8.0
 cspAdapterMinVersion: 107.0.0+up7.0.0
 defaultShellVersion: rancher/shell:v0.5.6
