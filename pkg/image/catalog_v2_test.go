@@ -100,7 +100,7 @@ func TestImagesOfCatalogChartsLeavesOutTheChartsOfOtherDirectories(t *testing.T)
 		"rancher/fleet:v0.17.0 fleet:111.0.1",
 		"rancher/prime-extension:v1.0.0 prime-extension:111.0.0",
 		"rancher/shared:v1 fleet:111.0.1,prime-extension:111.0.0",
-		"rancher/rancher:v2.16.0 rancher",
+		"rancher/rancher-server:v2.16.0 rancher",
 	}
 
 	images, err := ImagesOfCatalogCharts(lines, prime+","+rancher)
