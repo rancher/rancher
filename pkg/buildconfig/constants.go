@@ -7,7 +7,7 @@ const (
 	CspAdapterMinVersion     = "107.0.0+up7.0.0"
 	DefaultSccOperatorImage  = "rancher/scc-operator:v0.5.4"
 	DefaultShellVersion      = "rancher/shell:v0.5.6"
-	FleetVersion             = "107.0.19+up0.13.19-beta.1"
+	FleetVersion             = "107.0.19+up0.13.19-rc.1"
 	ProvisioningCAPIVersion  = "107.0.0+up0.8.0"
 	RemoteDialerProxyVersion = "106.0.5+up0.5.4"
 	WebhookVersion           = "107.0.14+up0.8.14-rc.1"
