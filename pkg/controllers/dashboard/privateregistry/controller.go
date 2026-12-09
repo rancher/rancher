@@ -407,6 +407,14 @@ func (h *handler) manageClusterSpecificPSS(_ string, cluster *v3.Cluster) (*v3.C
 				logrus.Errorf("[private-registry] failed to get existing PSS %q in namespace %q for adoption: %v", pssName, backingNamespace, err)
 				return cluster, err
 			}
+			// Only adopt secrets that Rancher itself created for this system
+			// project. Adopting an arbitrary secret with a matching name would
+			// overwrite its data and mark it for potential deletion without the
+			// project-scoped label that the copy logic relies on.
+			if existing.Labels[secret.ProjectScopedSecretLabel] != sysProj.Name {
+				logrus.Warnf("[private-registry] not adopting existing secret %q in namespace %q for cluster %q: missing or mismatched %s label", pssName, backingNamespace, cluster.Name, secret.ProjectScopedSecretLabel)
+				continue
+			}
 			existing = existing.DeepCopy()
 			if existing.Labels == nil {
 				existing.Labels = map[string]string{}
