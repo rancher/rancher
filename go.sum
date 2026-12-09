@@ -631,8 +631,8 @@ github.com/rancher/dynamiclistener v0.8.5 h1:sKulO380m9Bs8mblN7YvpJAKSAKmmj+Jl7G
 github.com/rancher/dynamiclistener v0.8.5/go.mod h1:dzs44/QbH2kwRUK6qFweSSo5jXboAnbXOeZ28QqtAkM=
 github.com/rancher/eks-operator v1.14.9-rc.1 h1:qeGgCxtjqCzEVYhj+6qZiK0BkfaFAxmu5wP9xy1qbeA=
 github.com/rancher/eks-operator v1.14.9-rc.1/go.mod h1:9hLBIz+d7LV3cycqcbmtvAxGNIF5yce8CCBpVrDTftg=
-github.com/rancher/fleet/pkg/apis v0.15.10-beta.1 h1:1lLgZp+PWSrnN4SJrHylO7kn2OL6707kcRJsQ8gtmIg=
-github.com/rancher/fleet/pkg/apis v0.15.10-beta.1/go.mod h1:zWh3p1UKKKo1c633QmbSMui2oUYQv1o+03EMOe6NhPU=
+github.com/rancher/fleet/pkg/apis v0.15.10-rc.1 h1:8SeruNLBi5a86eSuq7WwigUQdPDnOZsPjw2Yum9bjjY=
+github.com/rancher/fleet/pkg/apis v0.15.10-rc.1/go.mod h1:+dzuKh1OLRiYgZYNvFkkzRt3td1PwLR46g6I9b/+NkA=
 github.com/rancher/gke-operator v1.14.10-rc.1 h1:fKnb7xrVXkTZI24DMM3JDzcqdrsAUvZE66uBqXNwmeE=
 github.com/rancher/gke-operator v1.14.10-rc.1/go.mod h1:jWUAJVj201QNFMOzNBVEykfHyuboWm8QJz4lLjGca/c=
 github.com/rancher/helm/v3 v3.20.0-rancher1 h1:wQ+yp+62EzZ4Sg0z1YiXHWeux0W6R9DivnsqExqK35o=
