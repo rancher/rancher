@@ -112,7 +112,7 @@ require (
 	github.com/rancher/apiserver v0.9.13
 	github.com/rancher/channelserver v0.11.0
 	github.com/rancher/cluster-api-provider-rke2 v0.25.0
-	github.com/rancher/dynamiclistener v0.9.5-rc.1
+	github.com/rancher/dynamiclistener v0.9.5
 	github.com/rancher/eks-operator v1.15.5-rc.1
 	github.com/rancher/fleet/pkg/apis v0.16.5-beta.1
 	github.com/rancher/gke-operator v1.15.6-rc.1
