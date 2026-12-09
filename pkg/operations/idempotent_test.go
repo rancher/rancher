@@ -138,7 +138,7 @@ func TestConvertToIdempotentInstruction(t *testing.T) {
 	base := planapi.OneTimeInstruction{
 		CommonInstruction: planapi.CommonInstruction{
 			Name:    "remove-etcd-db-dir",
-			Image:   "rancher/rancher:test",
+			Image:   "rancher/rancher-server:test",
 			Command: "rm",
 			Args:    []string{"-rf", "/var/lib/rancher/rke2/server/db/etcd"},
 			Env:     []string{"FOO=bar"},

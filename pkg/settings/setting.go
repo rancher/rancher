@@ -118,7 +118,7 @@ var (
 	PeerServices                        = NewSetting("peer-service", "").WithEnvDefault("CATTLE_PEER_SERVICE")
 	RkeMetadataConfig                   = NewSetting("rke-metadata-config", getMetadataConfig())
 	KEv2Operators                       = NewSetting("kev2-operators", "{}")
-	ServerImage                         = NewSetting("server-image", "rancher/rancher")
+	ServerImage                         = NewSetting("server-image", "rancher/rancher-server")
 	ServerURL                           = NewSetting("server-url", "")
 	ServerVersion                       = NewSetting("server-version", "dev")
 	ServerVersionType                   = NewSetting("server-version-type", getVersionType())
