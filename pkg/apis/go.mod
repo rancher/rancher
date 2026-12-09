@@ -36,7 +36,7 @@ require (
 	github.com/rancher/aks-operator v1.13.13-rc.1
 	github.com/rancher/ali-operator v1.13.10-rc.1
 	github.com/rancher/eks-operator v1.13.13-rc.1
-	github.com/rancher/fleet/pkg/apis v0.14.14-beta.1
+	github.com/rancher/fleet/pkg/apis v0.14.14-rc.1
 	github.com/rancher/gke-operator v1.13.14-rc.1
 	github.com/rancher/norman v0.7.5
 	github.com/rancher/rke v1.8.0
