@@ -674,8 +674,8 @@ github.com/rancher/apiserver v0.6.7 h1:V5m075Ccfi5GQVDewAnmi71afGmtzKfDSy12SMmAz
 github.com/rancher/apiserver v0.6.7/go.mod h1:z4kBh+mAScYRqNBpmbPctaCRGhR5r4/5uR3O/sBinvs=
 github.com/rancher/channelserver v0.7.0 h1:ZN5o8aD4mD31uhjEEW2e9yQXa3eOb+4Cp6DcWm7W/Lc=
 github.com/rancher/channelserver v0.7.0/go.mod h1:Mwd7hlMSu9X4FnZKj+0mA5ak8nTyJZtZsVX33G62Gzc=
-github.com/rancher/dynamiclistener v0.7.8-rc.1 h1:i+Gju1SdL5XQ2toy4xuTrcIEAROofTH6yzUYKDTTTgM=
-github.com/rancher/dynamiclistener v0.7.8-rc.1/go.mod h1:BfBb51BJkgJDVde5jQjnY4XkbYiNxPIK/xBO7qZmuLQ=
+github.com/rancher/dynamiclistener v0.7.8 h1:JyuftR1d925rFTIiwwX57eRKS+0zQyRWJ0HBKdzFe5Y=
+github.com/rancher/dynamiclistener v0.7.8/go.mod h1:BfBb51BJkgJDVde5jQjnY4XkbYiNxPIK/xBO7qZmuLQ=
 github.com/rancher/eks-operator v1.12.16-rc.1 h1:2P9d1cAOXKieK9L8pymObdjgzP/Hdy4C0ztK7WXqvBg=
 github.com/rancher/eks-operator v1.12.16-rc.1/go.mod h1:AxSbNDJHFU6ZBx+CJ4i5Jm8e8ukj0jpW+GS76nDoTfY=
 github.com/rancher/fleet/pkg/apis v0.13.19-beta.1 h1:c/aDaUyAITGWMbNuhD0WIEgqmZVlTtkXDR7ZasIsxxk=
