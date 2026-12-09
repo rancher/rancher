@@ -249,7 +249,7 @@ func Test_downloadExternalSupportingImages(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			a := assert.New(t)
 
-			got, err := downloadExternalSupportingImages(url.QueryEscape(tt.args.release), tt.args.source, tt.args.os)
+			got, err := downloadExternalSupportingImages(tt.args.release, tt.args.source, tt.args.os)
 			if err != nil {
 				t.Errorf("downloadExternalSupportingImages() error = %v, wantErr %v", err, tt.wantErr)
 			}
