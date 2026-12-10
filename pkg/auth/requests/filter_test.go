@@ -359,3 +359,60 @@ func (s filterTestSubjectAccessReviewClient) Create(ctx context.Context, review 
 
 // usernameEnabled stands in for the audit-log-username feature being enabled.
 func usernameEnabled() bool { return true }
+
+func TestAuthenticationRequiredFilter(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		userInfo   user.Info
+		wantStatus int
+		wantNext   bool
+	}{
+		{
+			name:       "no user in the request",
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
+			name:       "system cattle error user",
+			userInfo:   &user.DefaultInfo{Name: "system:cattle:error"},
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
+			name:       "authenticated user",
+			userInfo:   &user.DefaultInfo{Name: "u-abcde"},
+			wantStatus: http.StatusNoContent,
+			wantNext:   true,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			var nextCalled bool
+			handler := NewAuthenticationRequiredFilter("Bearer")(http.HandlerFunc(
+				func(rw http.ResponseWriter, _ *http.Request) {
+					nextCalled = true
+					rw.WriteHeader(http.StatusNoContent)
+				}))
+
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			if test.userInfo != nil {
+				req = req.WithContext(request.WithUser(req.Context(), test.userInfo))
+			}
+			rw := httptest.NewRecorder()
+
+			handler.ServeHTTP(rw, req)
+
+			assert.Equal(t, test.wantStatus, rw.Code)
+			assert.Equal(t, test.wantNext, nextCalled)
+			if test.wantNext {
+				assert.Empty(t, rw.Header().Values("WWW-Authenticate"))
+				return
+			}
+			assert.Equal(t, []string{"Bearer"}, rw.Header().Values("WWW-Authenticate"))
+			assert.Contains(t, rw.Body.String(), ErrMustAuthenticate.Error())
+		})
+	}
+}

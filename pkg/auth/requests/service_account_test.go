@@ -1,6 +1,7 @@
 package requests
 
 import (
+	"errors"
 	"net/http"
 	"reflect"
 	"testing"
@@ -82,6 +83,10 @@ func TestServiceAccountAuthAuthenticate(t *testing.T) {
 		isAuthenticated        bool
 		expectedError          bool
 		omitProxyConfig        bool
+		multipleProxyConfigs   bool
+		proxyConfigListError   bool
+		clientCreatorError     bool
+		tokenReviewCallError   bool
 	}{
 		{
 			name: "everything valid auth succeeds secure mode",
@@ -126,7 +131,7 @@ func TestServiceAccountAuthAuthenticate(t *testing.T) {
 			downstreamRequest:     generateDownstreamRequest("POST", "testclusterid"+tokenReviewSuffix),
 			clusterID:             "testclusterid",
 			isAuthenticated:       false,
-			expectedError:         false,
+			expectedError:         true,
 		},
 		{
 			name: "expired token auth fails",
@@ -140,7 +145,7 @@ func TestServiceAccountAuthAuthenticate(t *testing.T) {
 			downstreamRequest: generateDownstreamRequest("POST", "testclusterid"+tokenReviewSuffix),
 			clusterID:         "testclusterid",
 			isAuthenticated:   false,
-			expectedError:     false,
+			expectedError:     true,
 		},
 		{
 			name:              "invalid token auth fail",
@@ -165,7 +170,7 @@ func TestServiceAccountAuthAuthenticate(t *testing.T) {
 			downstreamRequest: generateDownstreamRequest("POST", "testclusterid"+tokenReviewSuffix),
 			clusterID:         "testcluster",
 			isAuthenticated:   false,
-			expectedError:     false,
+			expectedError:     true,
 		},
 		{
 			name: "missing clusterid auth fail",
@@ -193,7 +198,7 @@ func TestServiceAccountAuthAuthenticate(t *testing.T) {
 			downstreamRequest: generateDownstreamRequest("POST", "testclusterid"+tokenReviewSuffix),
 			clusterID:         "testcluster",
 			isAuthenticated:   false,
-			expectedError:     false,
+			expectedError:     true,
 		},
 		{
 			name: "everything valid but setting is missing auth fails",
@@ -206,8 +211,90 @@ func TestServiceAccountAuthAuthenticate(t *testing.T) {
 			downstreamRequest: generateDownstreamRequest("POST", "testclusterid"+tokenReviewSuffix),
 			clusterID:         "testcluster",
 			isAuthenticated:   false,
-			expectedError:     false,
+			expectedError:     true,
 			omitProxyConfig:   true,
+		},
+		{
+			name:              "no token and setting is off auth fails",
+			token:             "",
+			startUser:         "system:cattle:error",
+			expectedUser:      "system:cattle:error",
+			settingEnabled:    false,
+			downstreamRequest: generateDownstreamRequest("GET", "testclusterid/api"),
+			clusterID:         "testclusterid",
+			isAuthenticated:   false,
+			expectedError:     true,
+		},
+		{
+			name:              "rancher token and setting is missing auth fails",
+			token:             "token-abcde:0123456789abcdefghijklmnopqrstuvwxyz",
+			startUser:         "system:cattle:error",
+			expectedUser:      "system:cattle:error",
+			downstreamRequest: generateDownstreamRequest("GET", "testclusterid/api"),
+			clusterID:         "testclusterid",
+			isAuthenticated:   false,
+			expectedError:     true,
+			omitProxyConfig:   true,
+		},
+		{
+			name: "multiple proxy configs auth fails",
+			token: makeJWT(jwtv5.MapClaims{
+				"sub": "system:serviceaccount:vault:token-reviewer",
+				"exp": time.Now().Add(time.Hour).Unix(),
+			}),
+			startUser:            "system:cattle:error",
+			expectedUser:         "system:cattle:error",
+			settingEnabled:       true,
+			downstreamRequest:    generateDownstreamRequest("GET", "testclusterid/api"),
+			clusterID:            "testclusterid",
+			isAuthenticated:      false,
+			expectedError:        true,
+			multipleProxyConfigs: true,
+		},
+		{
+			name: "proxy config lookup error auth fails",
+			token: makeJWT(jwtv5.MapClaims{
+				"sub": "system:serviceaccount:vault:token-reviewer",
+				"exp": time.Now().Add(time.Hour).Unix(),
+			}),
+			startUser:            "system:cattle:error",
+			expectedUser:         "system:cattle:error",
+			settingEnabled:       true,
+			downstreamRequest:    generateDownstreamRequest("GET", "testclusterid/api"),
+			clusterID:            "testclusterid",
+			isAuthenticated:      false,
+			expectedError:        true,
+			proxyConfigListError: true,
+		},
+		{
+			name: "downstream client creation error auth fails",
+			token: makeJWT(jwtv5.MapClaims{
+				"sub": "system:serviceaccount:vault:token-reviewer",
+				"exp": time.Now().Add(time.Hour).Unix(),
+			}),
+			startUser:          "system:cattle:error",
+			expectedUser:       "system:cattle:error",
+			settingEnabled:     true,
+			downstreamRequest:  generateDownstreamRequest("GET", "testclusterid/api"),
+			clusterID:          "testclusterid",
+			isAuthenticated:    false,
+			expectedError:      true,
+			clientCreatorError: true,
+		},
+		{
+			name: "tokenreview request error auth fails",
+			token: makeJWT(jwtv5.MapClaims{
+				"sub": "system:serviceaccount:vault:token-reviewer",
+				"exp": time.Now().Add(time.Hour).Unix(),
+			}),
+			startUser:            "system:cattle:error",
+			expectedUser:         "system:cattle:error",
+			settingEnabled:       true,
+			downstreamRequest:    generateDownstreamRequest("GET", "testclusterid/api"),
+			clusterID:            "testclusterid",
+			isAuthenticated:      false,
+			expectedError:        true,
+			tokenReviewCallError: true,
 		},
 		{
 			name: "everything valid auth succeeds for non tokenreview feature enabled",
@@ -241,7 +328,7 @@ func TestServiceAccountAuthAuthenticate(t *testing.T) {
 			downstreamRequest:      generateDownstreamRequest("POST", "testclusterid"+tokenReviewSuffix),
 			clusterID:              "testclusterid",
 			isAuthenticated:        false,
-			expectedError:          false,
+			expectedError:          true,
 		},
 		{
 			name: "token review status error with authenticated true should not authenticate",
@@ -259,7 +346,7 @@ func TestServiceAccountAuthAuthenticate(t *testing.T) {
 			downstreamRequest:      generateDownstreamRequest("POST", "testclusterid"+tokenReviewSuffix),
 			clusterID:              "testclusterid",
 			isAuthenticated:        false,
-			expectedError:          false,
+			expectedError:          true,
 		},
 	}
 
@@ -268,14 +355,17 @@ func TestServiceAccountAuthAuthenticate(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		cpsCache := wranglerfake.NewMockCacheInterface[*v3api.ClusterProxyConfig](ctrl)
 		cpsCache.EXPECT().List(gomock.Any(), gomock.Any()).DoAndReturn(func(namespace string, _ labels.Selector) ([]*v3api.ClusterProxyConfig, error) {
+			if test.proxyConfigListError {
+				return nil, errors.New("cache failure")
+			}
 			if test.omitProxyConfig {
 				return nil, nil
 			}
-			return []*v3api.ClusterProxyConfig{
-				{
-					Enabled: test.settingEnabled,
-				},
-			}, nil
+			configs := []*v3api.ClusterProxyConfig{{Enabled: test.settingEnabled}}
+			if test.multipleProxyConfigs {
+				configs = append(configs, &v3api.ClusterProxyConfig{Enabled: test.settingEnabled})
+			}
+			return configs, nil
 		}).AnyTimes()
 		t.Run(test.name, func(t *testing.T) {
 			mgmtCtx, err := config.NewScaledContext(rest.Config{}, nil)
@@ -293,9 +383,15 @@ func TestServiceAccountAuthAuthenticate(t *testing.T) {
 					return &rest.Config{}, nil
 				},
 				authClientCreator: func(clusterID string) (kubernetes.Interface, error) {
+					if test.clientCreatorError {
+						return nil, errors.New("no downstream client")
+					}
 					authclient := fake.NewSimpleClientset()
 					// Use PrependReactor because there is a default Reactor for */* that will trump ours if we just use AddReactor
 					authclient.Fake.PrependReactor("create", "tokenreviews", func(action k8stesting.Action) (handled bool, ret runtime.Object, err error) {
+						if test.tokenReviewCallError {
+							return true, nil, errors.New("downstream unreachable")
+						}
 						tokenReview := &v1.TokenReview{
 							TypeMeta: metav1.TypeMeta{
 								Kind:       "TokenReview",
