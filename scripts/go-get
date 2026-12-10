@@ -3,7 +3,7 @@ set -e
 MODULE=$GOGET_MODULE
 VERSION=$GOGET_VERSION
 
-SUBDIRS="pkg/apis pkg/client"
+SUBDIRS="pkg/norman pkg/apis pkg/client"
 
 for SUBDIR in $SUBDIRS; do
     if grep -q $MODULE "${SUBDIR}/go.mod"; then

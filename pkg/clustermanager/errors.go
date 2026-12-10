@@ -3,7 +3,7 @@ package clustermanager
 import (
 	"errors"
 
-	"github.com/rancher/norman/httperror"
+	"github.com/rancher/rancher/pkg/norman/httperror"
 )
 
 // IsClusterUnavailableErr checks if a given error indicates that the requested cluster was not available

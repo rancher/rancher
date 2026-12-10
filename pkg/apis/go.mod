@@ -3,6 +3,7 @@ module github.com/rancher/rancher/pkg/apis
 go 1.27.4
 
 replace (
+	github.com/rancher/rancher/pkg/norman => ../norman
 	github.com/rancher/rancher/pkg/plan => ../plan
 	k8s.io/api => k8s.io/api v0.37.3
 	k8s.io/apiextensions-apiserver => k8s.io/apiextensions-apiserver v0.37.3
@@ -39,7 +40,7 @@ require (
 	github.com/rancher/eks-operator v1.16.0
 	github.com/rancher/fleet/pkg/apis v0.17.0-rc.1
 	github.com/rancher/gke-operator v1.16.0
-	github.com/rancher/norman v0.10.2
+	github.com/rancher/rancher/pkg/norman v0.0.0
 	github.com/rancher/rancher/pkg/plan v0.0.0-20260828234415-cde38be6980a
 	github.com/rancher/wrangler/v3 v3.8.1
 	github.com/sirupsen/logrus v1.10.2
