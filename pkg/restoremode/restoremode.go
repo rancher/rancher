@@ -58,6 +58,7 @@ var WritablePaths = map[string][][]string{
 		{"spec", "rkeConfig", "machineGlobalConfig"},
 		{"spec", "rkeConfig", "machineSelectorConfig"},
 		{"spec", "rkeConfig", "chartValues"},
+		{"spec", "rkeConfig", "chartConfigs"},
 		{"spec", "rkeConfig", "registries"},
 		{"spec", "rkeConfig", "upgradeStrategy"},
 		{"spec", "rkeConfig", "additionalManifest"},

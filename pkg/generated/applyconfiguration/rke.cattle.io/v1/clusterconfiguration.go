@@ -33,6 +33,10 @@ type ClusterConfigurationApplyConfiguration struct {
 	// by the distro, with values corresponding to the helm values
 	// configurable in the chart.
 	ChartValues *rkecattleiov1.GenericMap `json:"chartValues,omitempty"`
+	// ChartConfigs is a map whose keys correspond to charts to be installed
+	// by the distro, with values corresponding to the HelmChartConfig fields
+	// that are not chart values.
+	ChartConfigs map[string]ChartConfigApplyConfiguration `json:"chartConfigs,omitempty"`
 	// MachineGlobalConfig is a list of distro arguments which will be copied
 	// to /etc/rancher/<rke2/k3s>/config.yaml.d/50-rancher.yaml for all
 	// machines.
@@ -87,6 +91,20 @@ func (b *ClusterConfigurationApplyConfiguration) WithUpgradeStrategy(value *Clus
 // If called multiple times, the ChartValues field is set to the value of the last call.
 func (b *ClusterConfigurationApplyConfiguration) WithChartValues(value rkecattleiov1.GenericMap) *ClusterConfigurationApplyConfiguration {
 	b.ChartValues = &value
+	return b
+}
+
+// WithChartConfigs puts the entries into the ChartConfigs field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, the entries provided by each call will be put on the ChartConfigs field,
+// overwriting an existing map entries in ChartConfigs field with the same key.
+func (b *ClusterConfigurationApplyConfiguration) WithChartConfigs(entries map[string]ChartConfigApplyConfiguration) *ClusterConfigurationApplyConfiguration {
+	if b.ChartConfigs == nil && len(entries) > 0 {
+		b.ChartConfigs = make(map[string]ChartConfigApplyConfiguration, len(entries))
+	}
+	for k, v := range entries {
+		b.ChartConfigs[k] = v
+	}
 	return b
 }
 
