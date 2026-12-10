@@ -48,8 +48,10 @@ func (h *handler) OnChange(_ string, cluster *apimgmtv3.Cluster) (*apimgmtv3.Clu
 		}
 	}
 
-	// Downstream cluster must be reachable through client
-	if !apimgmtv3.ClusterConditionProbeSucceeded.IsTrue(cluster) || !cluster.Spec.Internal {
+	// A downstream cluster must be reachable through its client, which ProbeSucceeded reports. The internal (local)
+	// cluster is always reachable through the local client, and without MCM it has no ProbeSucceeded condition at all,
+	// since the controllers that probe clusters only run with MCM.
+	if !cluster.Spec.Internal && !apimgmtv3.ClusterConditionProbeSucceeded.IsTrue(cluster) {
 		return cluster, nil
 	}
 

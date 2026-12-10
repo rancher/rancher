@@ -616,7 +616,10 @@ func (h *handler) onCluster(_ string, obj *v3.Cluster) (*v3.Cluster, error) {
 	if obj == nil || obj.DeletionTimestamp != nil || obj.Name != "local" {
 		return obj, nil
 	}
-	if !features.MCM.Enabled() {
+	// Whether system-upgrade-controller is installed depends on the local cluster: its driver with MCM, and in the
+	// Harvester local cluster, on its provider being detected as harvester, which can happen after the charts were
+	// last reconciled.
+	if !features.MCM.Enabled() && !isInHarvesterLocal() {
 		return obj, nil
 	}
 	h.clusterRepo.EnqueueAfter(repoName, 2*time.Second)
