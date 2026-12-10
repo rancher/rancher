@@ -57,10 +57,15 @@ func (c FSCache) SyncWithControllersCache(p *v1.UIPlugin, forceUpdate bool) erro
 		logrus.Debugf("skipped caching plugin [Name: %s Version: %s] cache is disabled [noCache: %v]", plugin.Name, plugin.Version, plugin.NoCache)
 		return nil
 	}
-	if forceUpdate {
+	// Older controllers extracted directly into the cache, so a failed
+	// download recorded with the old status message may have left files there.
+	if forceUpdate || p.Status.Error == cacheFailureMessage {
 		err := c.Delete(plugin.Name, plugin.Version)
 		if err != nil {
 			return fmt.Errorf("failed to delete cache during forceUpdate. Error: %w", err)
+		}
+		if err := removePluginStaging(&plugin); err != nil {
+			return fmt.Errorf("failed to reset download during forceUpdate: %w", err)
 		}
 	} else {
 		if isCached, err := c.isCached(plugin.Name, plugin.Version); err != nil {
@@ -88,6 +93,11 @@ func (c FSCache) SyncWithControllersCache(p *v1.UIPlugin, forceUpdate bool) erro
 		if cacheErr := c.cacheEndpoint(&plugin); cacheErr != nil {
 			logrus.Warnf("failed to cache using the endpoint. Error: %s", cacheErr)
 			errs = errors.Join(errs, cacheErr)
+		} else {
+			if err := removePluginStaging(&plugin); err != nil {
+				logrus.Warnf("failed to remove completed download staging directory: %v", err)
+			}
+			return nil
 		}
 	}
 
@@ -117,7 +127,7 @@ func (c FSCache) SyncWithIndex(index *SafeIndex, fsCacheFiles []string) error {
 		}
 	}
 
-	return errs
+	return errors.Join(errs, syncPluginStaging(index.Entries))
 }
 
 // Untar takes a destination path and a reader; a tar reader loops over the tarfile
@@ -138,7 +148,9 @@ func Untar(dst string, r io.Reader) error {
 		switch {
 
 		case err == io.EOF:
-			return nil
+			// Read through the gzip footer to detect a truncated or corrupt archive.
+			_, err := io.Copy(io.Discard, gzr)
+			return err
 
 		case err != nil:
 			return err
@@ -195,10 +207,8 @@ func (c FSCache) Save(data []byte, path string) error {
 	if err != nil {
 		return fmt.Errorf("failed to open file [%s]. Error: %w", path, err)
 	}
-	defer out.Close()
-	out.Write(data)
-
-	return nil
+	_, writeErr := out.Write(data)
+	return errors.Join(writeErr, out.Close())
 }
 
 // Delete takes in a plugin's name and version, and deletes its entry in the filesystem cache
@@ -319,11 +329,15 @@ func fetchFilesTxt(filesTxtURL string) ([]string, error) {
 // fetchFile reads the file from the given URL and returns the data
 func fetchFile(URL string) ([]byte, error) {
 	logrus.Debugf("fetching file [%s]", URL)
-	resp, err := http.Get(URL)
+	client := pluginDownloadClient()
+	resp, err := client.Get(URL)
 	if err != nil {
-		return nil, fmt.Errorf("get request failed for URL [%s]. Error: %w", URL, err)
+		return nil, downloadRequestError(URL, err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, downloadStatusError(URL, resp.StatusCode)
+	}
 	maxFileSize, err := strconv.ParseInt(settings.MaxUIPluginFileByteSize.Get(), 10, 64)
 	if err != nil {
 		logrus.Errorf("failed to convert setting MaxUIPluginFileByteSize to int64, using fallback. err: %s", err.Error())
@@ -335,7 +349,7 @@ func fetchFile(URL string) ([]byte, error) {
 	reader := &io.LimitedReader{R: resp.Body, N: maxFileSize + 1}
 	data, err := io.ReadAll(reader)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read responde body from URL [%s]. Error: %w", URL, err)
+		return nil, fmt.Errorf("failed to read response body from URL [%s]: %w", downloadURL(URL), err)
 	}
 	if reader.N == 0 {
 		return nil, errMaxFileSizeError
@@ -370,30 +384,6 @@ func validateFilesTxtEntries(entries []string) error {
 	return nil
 }
 
-func (c FSCache) cacheCompressedEndpoint(plugin *v1.UIPluginEntry) error {
-	resp, err := http.Get(plugin.CompressedEndpoint)
-	if err != nil {
-		return fmt.Errorf("get request failed for URL [%s]. Error: %w", plugin.CompressedEndpoint, err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return fmt.Errorf("failed to fetch file from URL [%s]. Status code: %d", plugin.CompressedEndpoint, resp.StatusCode)
-	}
-	p, err := utils.SecureJoin(FSCacheRootDir, plugin.Name)
-	if err != nil {
-		return fmt.Errorf("failed to build cache directory path for plugin [%s]. Error: %w", plugin.Name, err)
-	}
-
-	if err := os.MkdirAll(p, os.ModePerm); err != nil {
-		return fmt.Errorf("failed to create cache directory with path [%s]. Error: %w", p, err)
-	}
-	err = Untar(p, resp.Body)
-	if err != nil {
-		return fmt.Errorf("failed to untar file: %w", err)
-	}
-	return err
-}
-
 func (c FSCache) cacheEndpoint(plugin *v1.UIPluginEntry) error {
 	version, err := getVersionFromPackageJSON(fmt.Sprintf("%s/%s", plugin.Endpoint, PackageJSONFilename))
 	if err != nil {
@@ -410,6 +400,15 @@ func (c FSCache) cacheEndpoint(plugin *v1.UIPluginEntry) error {
 	if err != nil {
 		return fmt.Errorf("failed to get files.txt file. Error: %w", err)
 	}
+	staging, err := createPluginStagingDir(plugin)
+	if err != nil {
+		return err
+	}
+	assets, err := os.MkdirTemp(staging, "assets-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(assets)
 	for _, file := range files {
 		if file == "" {
 			continue
@@ -418,7 +417,7 @@ func (c FSCache) cacheEndpoint(plugin *v1.UIPluginEntry) error {
 		if err != nil {
 			return fmt.Errorf("failed to fetch file [%s] .Error: %w", file, err)
 		}
-		path, err := utils.SecureJoin(FSCacheRootDir, filepath.Join(plugin.Name, plugin.Version, file))
+		path, err := utils.SecureJoin(assets, file)
 		if err != nil {
 			return fmt.Errorf("failed to build file [%s] path for caching. Error: %w", file, err)
 		}
@@ -427,5 +426,5 @@ func (c FSCache) cacheEndpoint(plugin *v1.UIPluginEntry) error {
 			return fmt.Errorf("failed to cache file [%s] at path [%s]. Error: %w", file, path, err)
 		}
 	}
-	return nil
+	return publishPluginVersion(plugin, assets)
 }
