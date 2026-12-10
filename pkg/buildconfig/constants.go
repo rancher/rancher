@@ -21,6 +21,6 @@ const (
 	Rke2ChartDefaultBranch    = "main"
 	SystemAgentVersion        = "v0.16.0"
 	TurtlesVersion            = "111.0.1+up0.28.1-rc.0"
-	WebhookVersion            = "111.0.2+up0.12.2-rc.1"
+	WebhookVersion            = "111.0.2+up0.12.2-rc.2"
 	WinsAgentVersion          = "v0.16.0"
 )
