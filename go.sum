@@ -631,10 +631,10 @@ github.com/rancher/dynamiclistener v0.10.2 h1:8cMiBHoKgw3e6pKYxyh8P4an6tNrGXMTlO
 github.com/rancher/dynamiclistener v0.10.2/go.mod h1:e1wR8CJDt+feaKmP3meEOHLK7t1kqkk+cuRV9g1LWKM=
 github.com/rancher/eks-operator v1.16.1-rc.2 h1:il57jU1fv8jDKtAjcVIcyLOqcEPc/aLGuEDW6dn02Js=
 github.com/rancher/eks-operator v1.16.1-rc.2/go.mod h1:mVL28Cvka370+o0PCo/mSaISwj6AZfqmWn44supgG5o=
-github.com/rancher/fleet/pkg/apis v0.17.1-alpha.2 h1:4K+kQM9EghopKCpctbGVNR+4kmzeJbPyY0w+PYziTec=
-github.com/rancher/fleet/pkg/apis v0.17.1-alpha.2/go.mod h1:Mt7+L4EAGtpUACf6Nzc+qLVxKmG39c0iyNnIRrRRFW4=
-github.com/rancher/fleet/pkg/helmvalues v0.17.1-alpha.2 h1:L2h6HF0g+NGSNRFmHyFH0HtaZUc/IK5oqu3dhi2bGWA=
-github.com/rancher/fleet/pkg/helmvalues v0.17.1-alpha.2/go.mod h1:RzpSPIJ3BHRj/viNPBJH1RLpxopu/5Y/iWTBqQcPXzo=
+github.com/rancher/fleet/pkg/apis v0.17.1-rc.1 h1:6249YOeyZTkdlbPbzFlALI3FBlfiyTSKMIY+yxQtVy4=
+github.com/rancher/fleet/pkg/apis v0.17.1-rc.1/go.mod h1:qhUW3Q8691lQmGbxAQ70dzOCmOgZd+pBCGgO2fuzKsY=
+github.com/rancher/fleet/pkg/helmvalues v0.17.1-rc.1 h1:DqM+y0Q2RoPJqzPjxcJ515hYy1rb7GyPAespKNgs+LE=
+github.com/rancher/fleet/pkg/helmvalues v0.17.1-rc.1/go.mod h1:CTT11o7h3e0bmn4m5qLDFt9VPt3+blrSBgn+1/aL7VU=
 github.com/rancher/gke-operator v1.16.1-rc.1 h1:uIWngxXd1nbnBpzW7zS+xJVsTQN42hOQuiaw5b2urGU=
 github.com/rancher/gke-operator v1.16.1-rc.1/go.mod h1:RRQq8jde1WJIl0MLUYotN6PzkBKPkGKO4MKio7zYUnk=
 github.com/rancher/jsonpath v0.0.0-20250620213443-ad24535cf0c1 h1:vRtxuvIF0UarXIAwGYNwSFoRYJadVnOrD8kx2qrZyN8=
