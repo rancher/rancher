@@ -49,7 +49,7 @@ func (h *handler) OnChange(_ string, cluster *apimgmtv3.Cluster) (*apimgmtv3.Clu
 	}
 
 	// Downstream cluster must be reachable through client
-	if !apimgmtv3.ClusterConditionProbeSucceeded.IsTrue(cluster) {
+	if !apimgmtv3.ClusterConditionProbeSucceeded.IsTrue(cluster) || !cluster.Spec.Internal {
 		return cluster, nil
 	}
 
