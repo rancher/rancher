@@ -242,6 +242,7 @@ scopes:
       - '^pkg/controllers/capr/unmanaged/'
       - '^pkg/controllers/capr/bootstraptoken/'       # also basic
       - '^pkg/controllers/capr/etcdmgmt/'             # also operations
+      - '^pkg/controllers/management/systemagent/'    # also basic
       - '^pkg/controllers/operations/'                # also operations
       - '^pkg/operations/'                            # also imported
       - '^pkg/capr/configserver/'                     # also basic
