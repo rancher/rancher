@@ -3,7 +3,7 @@
 package buildconfig
 
 const (
-	AksOperatorVersion        = "111.0.1+up1.16.1-rc.1"
+	AksOperatorVersion        = "111.0.1+up1.16.1-rc.2"
 	AliOperatorVersion        = "111.0.0+up1.16.1-rc.2"
 	ChartAuditLogImage        = "rancher/mirrored-bci-micro:16.0-23.2"
 	ChartDefaultBranch        = "dev-v2.16"
