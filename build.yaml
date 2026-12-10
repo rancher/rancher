@@ -17,7 +17,7 @@ winsAgentVersion: v0.16.0
 # Charts Versions
 aksOperatorVersion: 111.0.1+up1.16.1-rc.2
 aliOperatorVersion: 111.0.0+up1.16.1-rc.2
-eksOperatorVersion: 111.0.1+up1.16.1-rc.2
+eksOperatorVersion: 111.0.1+up1.16.1-rc.3
 gkeOperatorVersion: 111.0.1+up1.16.1-rc.1
 fleetVersion: 111.0.2+up0.17.1-rc.1
 remoteDialerProxyVersion: 111.0.2+up0.9.2-rc.1
