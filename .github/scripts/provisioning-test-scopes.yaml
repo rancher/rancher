@@ -126,6 +126,7 @@ scopes:
       - '^cmd/agent/'
       - '^pkg/agent/'
       - '^pkg/apis/'
+      - '^pkg/norman/'
       - '^pkg/capr/configserver/'                     # also imported
       - '^pkg/capr/installer/'
       - '^pkg/cluster/'
@@ -189,7 +190,7 @@ scopes:
           - 'github.com/stretchr/testify'
       - path: "^pkg/apis/go.mod$"
         substrings:
-            - 'github.com/rancher/norman'
+            - 'github.com/rancher/rancher/pkg/norman'
       - path: '^build.yaml'
         substrings:
           - 'defaultAssetsImage:'
