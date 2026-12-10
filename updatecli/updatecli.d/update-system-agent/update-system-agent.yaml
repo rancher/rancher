@@ -81,7 +81,7 @@ sources:
           matching_tags="$(
             printf '%s\n' "${tags}" |
             cut -f2 | sed -E 's#refs/tags/##; s/\^\{\}$//' |
-            sort -u | grep -E "^${base_minor}[.][0-9]+(-.*)?$"
+            sort -u | bash updatecli/scripts/filter-release-tags.sh "${base_minor}"
           )"
           latest_core="$(printf '%s\n' "${matching_tags}" | sed -E 's/-.*$//' | sort -V | tail -1)"
           latest_tag="$(printf '%s\n' "${matching_tags}" | grep -F -x "${latest_core}" || true)"
