@@ -45,6 +45,10 @@ const (
 	// mcmDisabledFeatures is the feature set Harvester runs its embedded Rancher with.
 	mcmDisabledFeatures = "multi-cluster-management=false,multi-cluster-management-agent=false,managed-system-upgrade-controller=false,crt-token-ttl-rotation=false"
 
+	// harvesterNodeLabel marks a node as Harvester's. The kubernetes provider detector reports a cluster with
+	// such a node as Harvester, which is what an embedded Rancher only installs system-upgrade-controller for.
+	harvesterNodeLabel = "harvesterhci.io/managed"
+
 	// downstreamRancherUnit is the systemd unit the downstream Rancher runs as on the init node.
 	downstreamRancherUnit = "v2prov-rancher"
 	// downstreamRancherBinary is where the repository's rancher binary is copied to on the init node.
@@ -84,6 +88,11 @@ var (
 //     wait on them when summarizing Ready, so local was created Ready, dropped to Unknown on the first
 //     connectivity check, and never became Ready again. The local cluster must not have those
 //     conditions at all, and the test fails as soon as it sees one.
+//   - the downstream Rancher must detect its local cluster as Harvester, and install system-upgrade-
+//     controller for it, which Harvester relies on to bootstrap its first node. The provider detector used to
+//     wait for ProbeSucceeded, which never comes without MCM, so the provider was never detected and
+//     system-upgrade-controller, which is only installed for a Harvester local cluster, never was. The
+//     node is labeled as a Harvester node before the downstream Rancher starts.
 //   - the upstream Rancher's management cluster for the import must reach Ready, and never leave it.
 //
 // Both conditions are watched from before the import until the end of the test, so a flip in between
@@ -123,6 +132,8 @@ func Test_Imported_Operation_SetD_ImportedMCMDisabledRancher(t *testing.T) {
 			downstream.copyBinary(t, hostBinary)
 			endPhase()
 
+			downstream.labelNodesAsHarvester(t)
+
 			endPhase = phase(t, "downstream-rancher/start")
 			downstream.start(t)
 			downstreamReady = watchClusterReady(ctx, "downstream local cluster", "local",
@@ -135,7 +146,11 @@ func Test_Imported_Operation_SetD_ImportedMCMDisabledRancher(t *testing.T) {
 			waitForCluster(t, downstreamReady, downstreamRancherStartTimeout, "Ready and Connected", func(c *v3.Cluster) bool {
 				return v3.ClusterConditionReady.IsTrue(c) && v3.ClusterConditionConnected.IsTrue(c)
 			})
-			downstream.waitForWebhook(t)
+			waitForCluster(t, downstreamReady, downstreamRancherStartTimeout, "detected as harvester", func(c *v3.Cluster) bool {
+				return c.Status.Provider == "harvester" && c.Labels["provider.cattle.io"] == "harvester"
+			})
+			downstream.waitForRollout(t, "rancher-webhook")
+			downstream.waitForRollout(t, "system-upgrade-controller")
 			downstream.assertFeaturesDisabled(t)
 			endPhase()
 
@@ -417,14 +432,24 @@ func (d *downstreamRancher) start(t *testing.T) {
 	}
 }
 
-// waitForWebhook waits for the downstream Rancher to have rolled out rancher-webhook, the last thing it
-// installs on start, so the cluster is imported into a fully installed Rancher, as a Harvester cluster is.
-func (d *downstreamRancher) waitForWebhook(t *testing.T) {
+// labelNodesAsHarvester labels every downstream node as a Harvester node.
+func (d *downstreamRancher) labelNodesAsHarvester(t *testing.T) {
+	t.Helper()
+
+	if out, err := d.fx.execKubectl(t, fmt.Sprintf("kubectl label nodes --all --overwrite %s=true", harvesterNodeLabel)); err != nil {
+		t.Fatalf("labeling downstream nodes as harvester nodes: %v\noutput: %s", err, out)
+	}
+}
+
+// waitForRollout waits for the downstream Rancher to have rolled out the cattle-system deployment name, one
+// of the system charts it installs on start, so the cluster is imported into a fully installed Rancher, as
+// a Harvester cluster is. Neither deployment exists until its chart is installed, so the wait covers that.
+func (d *downstreamRancher) waitForRollout(t *testing.T, name string) {
 	t.Helper()
 
 	var lastOut string
 	err := utilwait.PollUntilContextTimeout(d.fx.cs.Ctx, 5*time.Second, downstreamRancherStartTimeout, true, func(ctx context.Context) (bool, error) {
-		out, err := d.fx.execKubectlContext(ctx, "kubectl -n cattle-system rollout status deploy/rancher-webhook --timeout=30s")
+		out, err := d.fx.execKubectlContext(ctx, fmt.Sprintf("kubectl -n cattle-system rollout status deploy/%s --timeout=30s", name))
 		lastOut = out
 		if err != nil {
 			lastOut = fmt.Sprintf("%s: %v", out, err)
@@ -432,7 +457,8 @@ func (d *downstreamRancher) waitForWebhook(t *testing.T) {
 		return err == nil, nil
 	})
 	if err != nil {
-		t.Fatalf("downstream rancher did not roll out rancher-webhook: %v (last output: %s)", err, lastOut)
+		apps, _ := d.fx.execKubectl(t, "kubectl -n cattle-system get apps.catalog.cattle.io -o name")
+		t.Fatalf("downstream rancher did not roll out %s: %v (last output: %s; apps in cattle-system: %s)", name, err, lastOut, strings.TrimSpace(apps))
 	}
 }
 
