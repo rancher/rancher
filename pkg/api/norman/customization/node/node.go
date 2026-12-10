@@ -33,10 +33,7 @@ var allowedStates = map[string]bool{"active": true, "cordoned": true, "draining"
 
 // Formatter for Node
 func Formatter(apiContext *types.APIContext, resource *types.RawResource) {
-	etcd := convert.ToBool(resource.Values[client.NodeFieldEtcd])
-	cp := convert.ToBool(resource.Values[client.NodeFieldControlPlane])
-	worker := convert.ToBool(resource.Values[client.NodeFieldWorker])
-	if !etcd && !cp && !worker {
+	if hasNoRole(resource.Values) {
 		resource.Values[client.NodeFieldWorker] = true
 	}
 
@@ -66,29 +63,44 @@ func Formatter(apiContext *types.APIContext, resource *types.RawResource) {
 	if _, ok := allowedStates[state]; !ok {
 		return
 	}
-	if state == "draining" {
-		override := false
-		for _, cond := range convert.ToMapSlice(resource.Values["conditions"]) {
-			if cond["type"] == "Drained" && cond["status"] == "False" {
-				if ignoreErr(convert.ToString(cond["message"])) {
-					override = true
-					resource.Values["state"] = "cordoned"
-					break
-				}
-			}
-		}
-		if !override {
-			resource.AddAction(apiContext, "stopDrain")
+	if action := DrainAction(resource.Values); action != "" {
+		resource.AddAction(apiContext, action)
+		if action == "stopDrain" {
 			return
 		}
-	}
-	if state != "drained" {
-		resource.AddAction(apiContext, "drain")
+		if state == "draining" {
+			resource.Values["state"] = "cordoned"
+		}
 	}
 	if convert.ToBool(resource.Values["unschedulable"]) {
 		resource.AddAction(apiContext, "uncordon")
 	} else {
 		resource.AddAction(apiContext, "cordon")
+	}
+}
+
+func hasNoRole(node map[string]interface{}) bool {
+	return !convert.ToBool(node[client.NodeFieldWorker]) &&
+		!convert.ToBool(node[client.NodeFieldEtcd]) && !convert.ToBool(node[client.NodeFieldControlPlane])
+}
+
+// DrainAction returns the drain action available on a node in the Norman representation.
+func DrainAction(node map[string]interface{}) string {
+	if node[client.NodeFieldWorker] != true && !hasNoRole(node) {
+		return ""
+	}
+	switch convert.ToString(node["state"]) {
+	case "active", "cordoned":
+		return "drain"
+	case "draining":
+		for _, cond := range convert.ToMapSlice(node["conditions"]) {
+			if cond["type"] == "Drained" && cond["status"] == "False" && ignoreErr(convert.ToString(cond["message"])) {
+				return "drain"
+			}
+		}
+		return "stopDrain"
+	default:
+		return ""
 	}
 }
 
@@ -148,14 +160,13 @@ func drainNode(actionName string, apiContext *types.APIContext, stop bool) error
 	if err != nil {
 		return err
 	}
+	if DrainAction(node) != actionName {
+		return httperror.NewAPIError(httperror.InvalidAction, fmt.Sprintf("Node %s does not offer %s", apiContext.ID, actionName))
+	}
 	if !stop {
-		drainInput, err := validateDrainInput(apiContext)
+		drainInput, err := ParseDrainInput(apiContext)
 		if err != nil {
 			return err
-		}
-		if drainInput != nil && drainInput.IgnoreDaemonSets == nil {
-			trueVal := true
-			drainInput.IgnoreDaemonSets = &trueVal
 		}
 		values.PutValue(node, drainInput, "nodeDrainInput")
 	}
@@ -168,7 +179,8 @@ func drainNode(actionName string, apiContext *types.APIContext, stop bool) error
 	return nil
 }
 
-func validateDrainInput(apiContext *types.APIContext) (*v32.NodeDrainInput, error) {
+// ParseDrainInput validates and defaults the options for a drain action.
+func ParseDrainInput(apiContext *types.APIContext) (*v32.NodeDrainInput, error) {
 	input, err := handler.ParseAndValidateActionBody(apiContext, apiContext.Schemas.Schema(&managementschema.Version,
 		client.NodeDrainInputType))
 	if err != nil {
@@ -179,6 +191,10 @@ func validateDrainInput(apiContext *types.APIContext) (*v32.NodeDrainInput, erro
 	if err := mapstructure.Decode(input, drainInput); err != nil {
 		return nil, httperror.NewAPIError(httperror.InvalidBodyContent,
 			fmt.Sprintf("Failed to parse body: %v", err))
+	}
+	if drainInput.IgnoreDaemonSets == nil {
+		trueVal := true
+		drainInput.IgnoreDaemonSets = &trueVal
 	}
 	return drainInput, nil
 }
