@@ -15,7 +15,7 @@ machineProvisionImage: rancher/machine:v0.15.0-rancher146
 systemAgentVersion: v0.16.0
 winsAgentVersion: v0.16.0
 # Charts Versions
-aksOperatorVersion: 111.0.1+up1.16.1-rc.1
+aksOperatorVersion: 111.0.1+up1.16.1-rc.2
 aliOperatorVersion: 111.0.0+up1.16.0-rc.3
 eksOperatorVersion: 111.0.1+up1.16.1-rc.2
 gkeOperatorVersion: 111.0.1+up1.16.1-rc.1
