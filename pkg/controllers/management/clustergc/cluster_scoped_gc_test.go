@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rancher/norman/lifecycle"
 	apisv3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
+	"github.com/rancher/rancher/pkg/norman/lifecycle"
 	"github.com/rancher/rancher/pkg/types/config"
 	"github.com/rancher/wrangler/v3/pkg/generic"
 	"github.com/stretchr/testify/assert"
