@@ -136,6 +136,14 @@ spec:
           value: {{ .Values.auditLog.maxBackup | quote }}
         - name: AUDIT_LOG_MAXSIZE
           value: {{ .Values.auditLog.maxSize | quote }}
+  {{- if eq .Values.auditLog.destination "sidecar" }}
+    {{- with .Values.auditLog.securityContext }}
+      {{- with .runAsGroup }}
+        - name: AUDIT_LOG_GROUP
+          value: {{ int64 . | quote }}
+      {{- end }}
+    {{- end }}
+  {{- end }}
 {{- end }}
 {{- if .Values.proxy }}
         - name: HTTP_PROXY
@@ -258,11 +266,15 @@ spec:
       - image: "{{ printf "%s%s" (include "defaultOrOverrideRegistry" (list . (default "" .Values.auditLog.image.registry))) (include "auditLog.image" .) }}"
         imagePullPolicy: {{ .Values.auditLog.image.pullPolicy }}
         name: {{ template "rancher.name" . }}-audit-log
+        {{- with .Values.auditLog.securityContext }}
+        securityContext: {{- toYaml . | nindent 10 }}
+        {{- end }}
         command: ["tail"]
         args: ["-F", "/var/log/auditlog/rancher-api-audit.log"]
         volumeMounts:
         - mountPath: /var/log/auditlog
           name: audit-log
+          readOnly: true
         {{- if .Values.auditLog.resources }}
         resources: {{- toYaml .Values.auditLog.resources | nindent 10 }}
         {{- end }}
