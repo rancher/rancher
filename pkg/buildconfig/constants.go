@@ -10,7 +10,7 @@ const (
 	ClusterAPIControllerImage = "rancher/cluster-api-controller:v1.14.4_turtles.3"
 	DefaultAssetsImage        = "rancher/rancher-assets:v2.16-20261211T1602Z-dev"
 	DefaultKubeAPIAuthImage   = "rancher/kube-api-auth:v0.16.0"
-	DefaultSccOperatorImage   = "rancher/scc-operator:v0.5.4"
+	DefaultSccOperatorImage   = "rancher/scc-operator:v0.5.5-rc.1"
 	DefaultShellVersion       = "rancher/shell:v0.9.2-rc.1"
 	EksOperatorVersion        = "111.0.1+up1.16.1-rc.3"
 	FleetVersion              = "111.0.2+up0.17.1"
