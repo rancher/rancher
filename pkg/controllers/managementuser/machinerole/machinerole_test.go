@@ -34,6 +34,55 @@ func TestLifecycleLabelSyncSkipsAClusterCreatedAgainUnderTheSameName(t *testing.
 	assert.Same(t, node, out)
 }
 
+func TestLifecycleLabelSyncHarvester(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		internal bool
+	}{
+		{name: "imported"},
+		{name: "local", internal: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			cluster := &apimgmtv3.Cluster{
+				ObjectMeta: metav1.ObjectMeta{Name: tc.name, UID: "uid-1"},
+				Spec:       apimgmtv3.ClusterSpec{Internal: tc.internal},
+				Status: apimgmtv3.ClusterStatus{
+					Driver: apimgmtv3.ClusterDriverRke2,
+					Info:   &apimgmtv3.ClusterInfo{MachineProvider: "harvester"},
+				},
+			}
+			clusterCache := fake.NewMockNonNamespacedCacheInterface[*apimgmtv3.Cluster](ctrl)
+			clusterCache.EXPECT().Get(cluster.Name).Return(cluster, nil)
+			mgmtNodes := fake.NewMockCacheInterface[*apimgmtv3.Node](ctrl)
+			mgmtNodes.EXPECT().List(cluster.Name, gomock.Any()).Return([]*apimgmtv3.Node{
+				{ObjectMeta: metav1.ObjectMeta{Name: "machine-1"}},
+			}, nil).AnyTimes()
+			nodes := fake.NewMockNonNamespacedClientInterface[*corev1.Node, *corev1.NodeList](ctrl)
+			if tc.internal {
+				nodes.EXPECT().Update(gomock.Any()).DoAndReturn(func(n *corev1.Node) (*corev1.Node, error) {
+					return n, nil
+				})
+			}
+			h := &handler{
+				clusterName: cluster.Name, clusterUID: cluster.UID, clusterCache: clusterCache,
+				mgmtNodeCache: mgmtNodes, nodes: nodes,
+			}
+			node := &corev1.Node{ObjectMeta: metav1.ObjectMeta{
+				Name: "node-1", Annotations: map[string]string{},
+				Labels: map[string]string{"plan.cattle.io/cluster-name": "local"},
+			}}
+
+			out, err := h.lifecycleLabelSync(node.Name, node)
+			require.NoError(t, err)
+			assert.Equal(t, "local", out.Labels["plan.cattle.io/cluster-name"])
+			if tc.internal {
+				assert.Equal(t, "machine-1", out.Labels["plan.cattle.io/machine-name"])
+			}
+		})
+	}
+}
+
 // TestLifecycleLabelSyncV2provStampsCAPILabels is the controller half of the rancher/rancher#58320
 // guard (the planner half is in config_test.go). For a v2prov cluster, which has no CAPIClusterOwner
 // labels, the controller resolves the backing CAPI Cluster/Machine via the provisioning-cluster
