@@ -9,20 +9,45 @@ import (
 
 	"github.com/rancher/norman/condition"
 	apimgmtv3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
+	"github.com/rancher/rancher/pkg/features"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/util/retry"
 )
 
-var Conditions = []string{
-	string(apimgmtv3.ClusterConditionPending),
-	string(apimgmtv3.ClusterConditionProvisioned),
-	string(apimgmtv3.ClusterConditionWaiting),
-	string(apimgmtv3.ClusterConditionPreBootstrapped),
-	string(apimgmtv3.ClusterConditionAgentDeployed),
-	string(apimgmtv3.ClusterConditionConnected),
-	string(apimgmtv3.ClusterConditionProbeSucceeded),
-	string(apimgmtv3.ClusterConditionControllersRunning),
+func RequiredConditions() []string {
+	if features.MCM.Enabled() {
+		return []string{
+			string(apimgmtv3.ClusterConditionPending),
+			string(apimgmtv3.ClusterConditionProvisioned),
+			string(apimgmtv3.ClusterConditionWaiting),
+			string(apimgmtv3.ClusterConditionPreBootstrapped),
+			string(apimgmtv3.ClusterConditionAgentDeployed),
+			string(apimgmtv3.ClusterConditionConnected),
+			string(apimgmtv3.ClusterConditionProbeSucceeded),
+			string(apimgmtv3.ClusterConditionControllersRunning),
+		}
+	}
+
+	return []string{
+		string(apimgmtv3.ClusterConditionPending),
+		string(apimgmtv3.ClusterConditionProvisioned),
+		string(apimgmtv3.ClusterConditionWaiting),
+		string(apimgmtv3.ClusterConditionAgentDeployed),
+		string(apimgmtv3.ClusterConditionConnected),
+	}
+}
+
+func FilterConditions(conds []apimgmtv3.ClusterCondition) []apimgmtv3.ClusterCondition {
+	if features.MCM.Enabled() {
+		return conds
+	}
+
+	return slices.DeleteFunc(conds, func(c apimgmtv3.ClusterCondition) bool {
+		return string(c.Type) == string(apimgmtv3.ClusterConditionPreBootstrapped) ||
+			string(c.Type) == string(apimgmtv3.ClusterConditionProbeSucceeded) ||
+			string(c.Type) == string(apimgmtv3.ClusterConditionControllersRunning)
+	})
 }
 
 // StatusClient is the subset of a management cluster client needed to update a cluster's status. Both
@@ -67,6 +92,7 @@ func ConditionConcluded(cluster *apimgmtv3.Cluster, cond condition.Cond) bool {
 // "ClusterNotReady" reason.
 // If any conditions are "False", their messages are aggregated and the "Ready" condition is marked "Unknown" with the
 // "ClusterProgressing" reason.
+// SummarizeReadyCondition will also purge entries that are not enabled within the feature set.
 func SummarizeReadyCondition(cluster *apimgmtv3.Cluster) {
 	if cluster == nil {
 		return
@@ -75,14 +101,16 @@ func SummarizeReadyCondition(cluster *apimgmtv3.Cluster) {
 	if cluster.Status.ReadyReconciling {
 		return
 	}
-
-	clusterConditions := slices.Clone(cluster.Status.Conditions)
-	if len(clusterConditions) == 0 {
+	if len(cluster.Status.Conditions) == 0 {
 		return
 	}
 
-	order := make(map[string]int, len(Conditions))
-	for rank, name := range Conditions {
+	clusterConditions := FilterConditions(cluster.Status.Conditions)
+
+	required := RequiredConditions()
+
+	order := make(map[string]int, len(required))
+	for rank, name := range required {
 		order[name] = rank
 	}
 
