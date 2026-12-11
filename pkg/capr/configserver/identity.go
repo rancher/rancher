@@ -9,7 +9,6 @@ import (
 	capicontrollers "github.com/rancher/rancher/pkg/generated/controllers/cluster.x-k8s.io/v1beta2"
 	mgmtcontroller "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/labels"
 	capi "sigs.k8s.io/cluster-api/api/core/v1beta2"
 )
 
@@ -144,32 +143,4 @@ func resolveTokenCaller(
 		MgmtCluster:     mgmtCluster,
 		CAPICluster:     capiCluster,
 	}, nil
-}
-
-// findCAPIMachineByID looks up the CAPI Machine in the given namespace whose capr.MachineIDLabel
-// matches machineID and whose capi.ClusterNameLabel matches clusterName. Returns (nil, nil) when
-// no machine matches — callers retry / wait, they do not synthesize objects.
-func findCAPIMachineByID(
-	machineCache capicontrollers.MachineCache,
-	namespace, clusterName, machineID string,
-) (*capi.Machine, error) {
-	if machineID == "" {
-		return nil, nil
-	}
-	ms, err := machineCache.List(namespace, labels.SelectorFromSet(labels.Set{
-		capr.MachineIDLabel:   machineID,
-		capi.ClusterNameLabel: clusterName,
-	}))
-	if err != nil {
-		return nil, err
-	}
-	if len(ms) == 0 {
-		return nil, nil
-	}
-	if len(ms) > 1 {
-		return nil, fmt.Errorf(
-			"expected at most one CAPI Machine with %s=%s and %s=%s in %s, found %d",
-			capr.MachineIDLabel, machineID, capi.ClusterNameLabel, clusterName, namespace, len(ms))
-	}
-	return ms[0], nil
 }

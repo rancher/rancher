@@ -35,20 +35,6 @@ func NewManager(management *config.ManagementContext) *Manager {
 	}
 }
 
-func NewManagerFromScale(management *config.ScaledContext) *Manager {
-	return &Manager{
-		userManager:  management.UserManager,
-		systemTokens: management.SystemTokens,
-		crtbs:        management.Management.ClusterRoleTemplateBindings(""),
-		crts:         management.Management.ClusterRegistrationTokens(""),
-		prtbLister:   management.Management.ProjectRoleTemplateBindings("").Controller().Lister(),
-		tokens:       management.Management.Tokens(""),
-		tokenLister:  management.Management.Tokens("").Controller().Lister(),
-		users:        management.Management.Users(""),
-		secretLister: management.Core.Secrets("").Controller().Lister(),
-	}
-}
-
 type SystemAccountManager interface {
 	RemoveSystemAccount(userID string) error
 }

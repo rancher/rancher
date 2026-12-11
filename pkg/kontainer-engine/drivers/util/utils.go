@@ -114,23 +114,3 @@ func GenerateServiceAccountToken(clientset kubernetes.Interface, clusterName str
 	}
 	return string(secret.Data["token"]), nil
 }
-
-func DeleteLegacyServiceAccountAndRoleBinding(clientset kubernetes.Interface) error {
-	_, err := clientset.CoreV1().ServiceAccounts(defaultNamespace).Get(context.TODO(), netesDefault, metav1.GetOptions{})
-	if !errors.IsNotFound(err) {
-		err = clientset.CoreV1().ServiceAccounts(defaultNamespace).Delete(context.TODO(), netesDefault, metav1.DeleteOptions{})
-		if err != nil {
-			return err
-		}
-	}
-
-	_, err = clientset.RbacV1().ClusterRoleBindings().Get(context.TODO(), oldClusterRoleBindingName, metav1.GetOptions{})
-	if !errors.IsNotFound(err) {
-		err = clientset.RbacV1().ClusterRoleBindings().Delete(context.TODO(), oldClusterRoleBindingName, metav1.DeleteOptions{})
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
-}

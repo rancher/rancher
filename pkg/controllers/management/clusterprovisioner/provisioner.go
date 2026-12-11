@@ -476,7 +476,6 @@ func (p *Provisioner) reconcileCluster(cluster *apimgmtv3.Cluster, create bool) 
 			return nil, err
 		}
 		cluster.Status.ServiceAccountTokenSecret = secret.Name
-		cluster.Status.ServiceAccountToken = ""
 		apimgmtv3.ClusterConditionServiceAccountMigrated.True(cluster)
 
 		// Update the cluster status in k8s
@@ -572,7 +571,6 @@ func (p *Provisioner) reconcileCluster(cluster *apimgmtv3.Cluster, create bool) 
 		cluster.Status.AppliedSpec = censoredSpec
 		cluster.Status.APIEndpoint = apiEndpoint
 		cluster.Status.ServiceAccountTokenSecret = secret.Name
-		cluster.Status.ServiceAccountToken = ""
 		cluster.Status.CACert = caCert
 
 		updatedCluster, err := p.Clusters.UpdateStatus(cluster)

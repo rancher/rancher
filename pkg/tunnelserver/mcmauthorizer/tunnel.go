@@ -8,26 +8,22 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"reflect"
 	"strings"
 
 	v32 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
-	"github.com/rancher/rancher/pkg/controllers/management/secretmigrator"
-	corev1 "github.com/rancher/rancher/pkg/generated/norman/core/v1"
-	"github.com/rancher/rancher/pkg/kontainerdriver"
-	"github.com/rancher/rancher/pkg/namespace"
-	"github.com/rancher/rancher/pkg/utils"
-
-	"github.com/rancher/norman/types/convert"
 	client "github.com/rancher/rancher/pkg/client/generated/management/v3"
 	"github.com/rancher/rancher/pkg/controllers/dashboard/clusterregistrationtoken"
+	"github.com/rancher/rancher/pkg/controllers/management/secretmigrator"
+	corev1 "github.com/rancher/rancher/pkg/generated/norman/core/v1"
 	v3 "github.com/rancher/rancher/pkg/generated/norman/management.cattle.io/v3"
+	"github.com/rancher/rancher/pkg/kontainerdriver"
+	"github.com/rancher/rancher/pkg/namespace"
 	"github.com/rancher/rancher/pkg/tunnelserver"
 	"github.com/rancher/rancher/pkg/types/config"
+	"github.com/rancher/rancher/pkg/utils"
 	"github.com/sirupsen/logrus"
 	k8scorev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/client-go/tools/cache"
 )
@@ -59,9 +55,8 @@ type cluster struct {
 }
 
 type input struct {
-	Node        *client.Node `json:"node"`
-	Cluster     *cluster     `json:"cluster"`
-	NodeVersion int          `json:"nodeVersion"`
+	Cluster     *cluster `json:"cluster"`
+	NodeVersion int      `json:"nodeVersion"`
 }
 
 func NewAuthorizer(context *config.ScaledContext) *Authorizer {
@@ -142,23 +137,6 @@ func (t *Authorizer) Authorize(req *http.Request) (*Client, bool, error) {
 		return nil, false, err
 	}
 
-	if input.Node != nil {
-		register := strings.HasSuffix(req.URL.Path, "/register")
-
-		node, ok, err := t.authorizeNode(register, cluster, input.Node, req)
-		if err != nil {
-			return nil, false, err
-		}
-
-		return &Client{
-			Cluster:     cluster,
-			Node:        node,
-			Token:       token,
-			Server:      req.Host,
-			NodeVersion: input.NodeVersion,
-		}, ok, err
-	}
-
 	if input.Cluster != nil {
 		cluster, ok, err := t.authorizeCluster(cluster, input.Cluster, req)
 		return &Client{
@@ -200,92 +178,6 @@ func (t *Authorizer) getMachine(cluster *v3.Cluster, inNode *client.Node) (*v3.N
 	}
 
 	return machine, err
-}
-
-func (t *Authorizer) authorizeNode(register bool, cluster *v3.Cluster, inNode *client.Node, req *http.Request) (*v3.Node, bool, error) {
-	machine, err := t.getMachine(cluster, inNode)
-	if apierrors.IsNotFound(err) {
-		if !register {
-			return nil, false, err
-		}
-		machine, err = t.createNode(inNode, cluster, req)
-		if err != nil {
-			return nil, false, err
-		}
-	} else if err != nil && machine == nil {
-		return nil, false, err
-	}
-
-	if register {
-		machine, err = t.updateNode(machine, inNode, cluster)
-		if err != nil {
-			return nil, false, err
-		}
-	}
-
-	logrus.Tracef("updateDockerInfo: cluster [%s] node [%s] dockerInfo [%v]", cluster.Name, machine.Name, inNode.DockerInfo)
-	machine, err = t.updateDockerInfo(machine, inNode)
-	return machine, true, err
-}
-
-func (t *Authorizer) createNode(inNode *client.Node, cluster *v3.Cluster, req *http.Request) (*v3.Node, error) {
-	customConfig := t.toCustomConfig(inNode)
-	if customConfig == nil {
-		return nil, errors.New("invalid input, missing custom config")
-	}
-
-	if customConfig.Address == "" {
-		return nil, errors.New("invalid input, address empty")
-	}
-
-	name := machineName(inNode)
-
-	machine := &v3.Node{
-		ObjectMeta: v1.ObjectMeta{
-			Name:      name,
-			Namespace: cluster.Name,
-		},
-		Spec: v32.NodeSpec{
-			Etcd:              inNode.Etcd,
-			ControlPlane:      inNode.ControlPlane,
-			Worker:            inNode.Worker,
-			RequestedHostname: inNode.RequestedHostname,
-			CustomConfig:      customConfig,
-			Imported:          true,
-		},
-	}
-
-	return t.machines.Create(machine)
-}
-
-func (t *Authorizer) updateDockerInfo(machine *v3.Node, inNode *client.Node) (*v3.Node, error) {
-	if inNode.DockerInfo == nil {
-		return machine, nil
-	}
-
-	dockerInfo := &v32.DockerInfo{}
-	err := convert.ToObj(inNode.DockerInfo, dockerInfo)
-	if err != nil {
-		return nil, err
-	}
-
-	newMachine := machine.DeepCopy()
-	newMachine.Status.DockerInfo = dockerInfo
-	if !reflect.DeepEqual(machine, newMachine) {
-		return t.machines.Update(newMachine)
-	}
-	return machine, nil
-}
-
-func (t *Authorizer) updateNode(machine *v3.Node, inNode *client.Node, cluster *v3.Cluster) (*v3.Node, error) {
-	newMachine := machine.DeepCopy()
-	newMachine.Spec.Etcd = inNode.Etcd
-	newMachine.Spec.ControlPlane = inNode.ControlPlane
-	newMachine.Spec.Worker = inNode.Worker
-	if !reflect.DeepEqual(machine, newMachine) {
-		return t.machines.Update(newMachine)
-	}
-	return machine, nil
 }
 
 func (t *Authorizer) authorizeCluster(cluster *v3.Cluster, inCluster *cluster, req *http.Request) (*v3.Cluster, bool, error) {
@@ -332,7 +224,6 @@ func (t *Authorizer) authorizeCluster(cluster *v3.Cluster, inCluster *cluster, r
 			}
 			cluster.Status.APIEndpoint = apiEndpoint
 			cluster.Status.ServiceAccountTokenSecret = secret.Name
-			cluster.Status.ServiceAccountToken = ""
 			cluster.Status.CACert = caCert
 			changed = true
 		}
@@ -365,12 +256,8 @@ func (t *Authorizer) readInput(cluster *v3.Cluster, req *http.Request) (*input, 
 		return nil, err
 	}
 
-	if input.Node == nil && input.Cluster == nil {
-		return nil, errors.New("missing node or cluster registration info")
-	}
-
-	if input.Node != nil && input.Node.RequestedHostname == "" {
-		return nil, errors.New("invalid input, hostname empty")
+	if input.Cluster == nil {
+		return nil, errors.New("missing cluster registration info")
 	}
 
 	if input.Cluster != nil && input.Cluster.Address == "" {
@@ -444,18 +331,6 @@ func (t *Authorizer) secretTokenIndex(secret *k8scorev1.Secret) ([]string, error
 func (t *Authorizer) nodeIndex(obj interface{}) ([]string, error) {
 	node := obj.(*v3.Node)
 	return []string{fmt.Sprintf("%s/%s", node.Namespace, node.Status.NodeName)}, nil
-}
-
-func (t *Authorizer) toCustomConfig(machine *client.Node) *v32.CustomConfig {
-	if machine == nil || machine.CustomConfig == nil {
-		return nil
-	}
-
-	result := &v32.CustomConfig{}
-	if err := convert.ToObj(machine.CustomConfig, result); err != nil {
-		return nil
-	}
-	return result
 }
 
 // formatAddress ensures that an address containing a bare IPv6 host (without brackets)

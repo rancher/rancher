@@ -181,27 +181,23 @@ func TestMigrateClusterServiceAccountToken(t *testing.T) {
 	h := newTestHandler(t)
 	defer resetMockClusters()
 	defer resetMockSecrets()
-	token := "somefaketoken"
 
 	testCluster := &apimgmtv3.Cluster{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "testcluster",
 		},
-		Status: apimgmtv3.ClusterStatus{
-			ServiceAccountToken: token,
-		},
+		Status: apimgmtv3.ClusterStatus{},
 	}
 	_, err := h.clusters.Create(testCluster)
 	assert.Nil(t, err)
 	cluster, err := h.migrateServiceAccountSecrets(testCluster)
 	assert.Nil(t, err)
-	assert.Equal(t, cluster.Status.ServiceAccountToken, "")
 
 	secretName := cluster.Status.ServiceAccountTokenSecret
 	assert.NotEqual(t, secretName, "")
 	secret, err := h.migrator.secretLister.Get(secretsNS, secretName)
 	assert.Nil(t, err)
-	assert.Equal(t, secret.Data[SecretKey], []byte(token))
+	assert.NotEmpty(t, secret.Data["token"])
 	assert.True(t, apimgmtv3.ClusterConditionServiceAccountSecretsMigrated.IsTrue(cluster))
 
 	// test that cluster object does not get updated if migrated again
