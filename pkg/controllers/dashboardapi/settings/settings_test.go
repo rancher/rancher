@@ -482,6 +482,46 @@ type get func(name string, opts metav1.GetOptions) (*v3.Setting, error)
 type set func(setting *v3.Setting) (*v3.Setting, error)
 type list func(opts metav1.ListOptions) (*v3.SettingList, error)
 
+func TestSetRetriesOnConflict(t *testing.T) {
+	t.Setenv(settings.GetEnvKey("first-login"), "")
+
+	client := fake.NewMockNonNamespacedControllerInterface[*v3.Setting, *v3.SettingList](gomock.NewController(t))
+	provider := settingsProvider{
+		settings: client,
+	}
+	store := map[string]v3.Setting{
+		"first-login": {
+			ObjectMeta: metav1.ObjectMeta{
+				Name:            "first-login",
+				ResourceVersion: "1",
+			},
+			Value:   "true",
+			Default: "true",
+		},
+	}
+	get, set, _ := storeOperations(store)
+
+	client.EXPECT().Get("first-login", metav1.GetOptions{}).DoAndReturn(get).Times(2)
+	updateAttempts := 0
+	client.EXPECT().Update(gomock.Any()).DoAndReturn(func(setting *v3.Setting) (*v3.Setting, error) {
+		updateAttempts++
+		if updateAttempts == 1 {
+			// Another Rancher replica updated the setting after it was read.
+			return nil, apierrors.NewConflict(
+				schema.GroupResource{Group: "management.cattle.io", Resource: "settings"},
+				setting.Name,
+				errors.New("the object has been modified; please apply your changes to the latest version and try again"),
+			)
+		}
+		assert.Equal(t, "false", setting.Value)
+		return set(setting)
+	}).Times(2)
+
+	require.NoError(t, provider.Set("first-login", "false"))
+	assert.Equal(t, 2, updateAttempts)
+	assert.Equal(t, "false", store["first-login"].Value)
+}
+
 func TestSetAllStaleEnvSettingRejectedByWebhook(t *testing.T) {
 	client := fake.NewMockNonNamespacedControllerInterface[*v3.Setting, *v3.SettingList](gomock.NewController(t))
 	provider := settingsProvider{

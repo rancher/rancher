@@ -10,6 +10,7 @@ import (
 	"github.com/sirupsen/logrus"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/util/retry"
 
 	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	managementcontrollers "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
@@ -58,14 +59,21 @@ func (s *settingsProvider) Set(name, value string) error {
 	if envValue != "" {
 		return fmt.Errorf("setting %s can not be set because it is from environment variable", name)
 	}
-	obj, err := s.settings.Get(name, metav1.GetOptions{})
-	if err != nil {
-		return err
-	}
 
-	obj.Value = value
-	_, err = s.settings.Update(obj)
-	return err
+	// Settings are shared by all Rancher replicas, so an Update can lose an
+	// optimistic-concurrency race against another replica. Re-read the latest
+	// version and try again instead of failing the request that triggered the
+	// change.
+	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
+		obj, err := s.settings.Get(name, metav1.GetOptions{})
+		if err != nil {
+			return err
+		}
+
+		obj.Value = value
+		_, err = s.settings.Update(obj)
+		return err
+	})
 }
 
 func (s *settingsProvider) SetIfUnset(name, value string) error {
