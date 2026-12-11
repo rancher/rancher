@@ -37,11 +37,7 @@ func writeChartCopy(t *testing.T) string {
 	return dir
 }
 
-const valuesFixture = `auditLog:
-  image:
-    repository: old
-    tag: old
-postDelete:
+const valuesFixture = `postDelete:
   image:
     repository: old
     tag: old
@@ -64,7 +60,6 @@ annotations:
 var targetConfig = map[string]string{
 	"defaultAssetsImage":      "rancher/rancher-assets:v1",
 	"defaultShellVersion":     "rancher/shell:v2",
-	"chartAuditLogImage":      "rancher/mirrored-bci-micro:3",
 	"defaultKubeAPIAuthImage": "rancher/kube-api-auth:v4",
 	"systemAgentVersion":      "v5",
 	"winsAgentVersion":        "v6",
