@@ -595,9 +595,9 @@ tests:
         memory: 9000Mi
   asserts:
     - exists:
-        path: spec.template.spec.containers[1]
+        path: spec.template.spec.initContainers[1]
     - notExists:
-        path: spec.template.spec.containers[1].resources
+        path: spec.template.spec.initContainers[1].resources
     - exists:
         path: spec.template.spec.containers[0].resources
     - equal:
@@ -623,9 +623,9 @@ tests:
           memory: 500Mi
   asserts:
     - exists:
-        path: spec.template.spec.containers[1].resources
+        path: spec.template.spec.initContainers[1].resources
     - equal:
-        path: spec.template.spec.containers[1].resources
+        path: spec.template.spec.initContainers[1].resources
         value:
           requests:
             cpu: 100m
@@ -667,9 +667,9 @@ tests:
             cpu: 9000m
             memory: 9000Mi
     - exists:
-        path: spec.template.spec.containers[1].resources
+        path: spec.template.spec.initContainers[1].resources
     - equal:
-        path: spec.template.spec.containers[1].resources
+        path: spec.template.spec.initContainers[1].resources
         value:
           requests:
             cpu: 100m
