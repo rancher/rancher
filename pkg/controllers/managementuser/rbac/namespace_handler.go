@@ -17,6 +17,7 @@ import (
 	namespaceutil "github.com/rancher/rancher/pkg/namespace"
 	"github.com/rancher/rancher/pkg/project"
 	"github.com/rancher/rancher/pkg/rbac"
+	"github.com/rancher/rancher/pkg/settings"
 	"github.com/rancher/wrangler/v3/pkg/relatedresource"
 	"github.com/sirupsen/logrus"
 	v1 "k8s.io/api/core/v1"
@@ -171,8 +172,15 @@ func (n *nsLifecycle) syncNS(obj *v1.Namespace) error {
 		// is empty. If the annotation already exists, and there is no system project, then we need to delete the
 		// annotation.
 		if systemProjectName != "" {
-			obj.Annotations[projectIDAnnotation] = fmt.Sprintf("%v:%v", n.m.clusterName, systemProjectName)
+			newID := fmt.Sprintf("%v:%v", n.m.clusterName, systemProjectName)
+			if old := obj.Annotations[projectIDAnnotation]; old != newID {
+				logrus.Infof("namespace %s: setting %s from %q to %q for cluster %s (install %s) (fleet system project assignment)", obj.Name, projectIDAnnotation, old, newID, n.m.clusterName, settings.InstallUUID.Get())
+			}
+			obj.Annotations[projectIDAnnotation] = newID
 		} else {
+			if old, ok := obj.Annotations[projectIDAnnotation]; ok {
+				logrus.Infof("namespace %s: removing %s (was %q) for cluster %s (install %s), no system project found (fleet system project assignment)", obj.Name, projectIDAnnotation, old, n.m.clusterName, settings.InstallUUID.Get())
+			}
 			delete(obj.Annotations, projectIDAnnotation)
 		}
 	}
@@ -216,7 +224,9 @@ func (n *nsLifecycle) assignToInitialProject(ns *v1.Namespace) error {
 				if ns.Annotations == nil {
 					ns.Annotations = map[string]string{}
 				}
-				ns.Annotations[projectIDAnnotation] = fmt.Sprintf("%v:%v", n.m.clusterName, projects[0].Name)
+				newID := fmt.Sprintf("%v:%v", n.m.clusterName, projects[0].Name)
+				logrus.Infof("namespace %s: setting %s to %q for cluster %s (install %s) (initial project assignment on create)", ns.Name, projectIDAnnotation, newID, n.m.clusterName, settings.InstallUUID.Get())
+				ns.Annotations[projectIDAnnotation] = newID
 			}
 		}
 	}
