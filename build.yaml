@@ -5,5 +5,5 @@ turtlesVersion: 110.0.5+up0.27.5-rc.0
 cspAdapterMinVersion: 110.0.1+up10.0.1
 defaultShellVersion: rancher/shell:v0.8.5-rc.1
 fleetVersion: 110.0.5+up0.16.5-rc.1
-defaultSccOperatorImage: rancher/scc-operator:v0.5.4
+defaultSccOperatorImage: rancher/scc-operator:v0.5.5-rc.1
 chartAuditLogImage: rancher/mirrored-bci-micro:16.0-15.11
