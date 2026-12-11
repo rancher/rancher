@@ -25,15 +25,17 @@ func newRoleTemplateHandler(uc *config.UserContext) *roleTemplateHandler {
 	return &roleTemplateHandler{
 		crController: uc.RBACw.ClusterRole(),
 		clusterName:  uc.ClusterName,
-		installUUID:  settings.InstallUUID.Get(),
+		installUUID:  settings.InstallUUID.Get,
 	}
 }
 
 type roleTemplateHandler struct {
 	crController crbacv1.ClusterRoleController
 	clusterName  string
-	// installUUID identifies this Rancher install, to tell apart ClusterRoles stamped by another install.
-	installUUID string
+	// installUUID returns the UUID of this Rancher install, to tell apart ClusterRoles stamped by another install.
+	// It is a func and not a value because the setting is created by the leader and may not exist yet when
+	// the handler is built.
+	installUUID func() string
 }
 
 // OnChange ensures that the following Cluster Roles exist:
@@ -89,14 +91,14 @@ func (rth *roleTemplateHandler) ensureOnlyDesiredClusterRolesExist(rt *v3.RoleTe
 
 	for _, currentCR := range currentCRs.Items {
 		if _, ok := desiredCRNames[currentCR.Name]; !ok {
-			if ownerUUID, ok := currentCR.Labels[rbac.ClusterRoleOwnerInstallUUIDLabel]; ok && ownerUUID != rth.installUUID {
+			if ownerUUID, ok := currentCR.Labels[rbac.ClusterRoleOwnerInstallUUIDLabel]; ok && ownerUUID != rth.installUUID() {
 				logrus.Warnf("[cluster-roletemplate-change-handler] installUUID=%s cluster=%s: clusterRole %q is owned by another Rancher install (installUUID=%s), not deleting",
-					rth.installUUID, rth.clusterName, currentCR.Name, ownerUUID)
+					rth.installUUID(), rth.clusterName, currentCR.Name, ownerUUID)
 				continue
 			}
 			// This ClusterRole is not part of the desired Cluster Role list, delete it
 			logrus.Tracef("[cluster-roletemplate-change-handler] installUUID=%s cluster=%s: clusterRole %q no longer desired for roleTemplate %q, deleting",
-				rth.installUUID, rth.clusterName, currentCR.Name, rt.Name)
+				rth.installUUID(), rth.clusterName, currentCR.Name, rt.Name)
 			if err := rbac.DeleteResource(currentCR.Name, rth.crController); err != nil {
 				return fmt.Errorf("failed to delete cluster role %s: %w", currentCR.Name, err)
 			}
@@ -106,8 +108,8 @@ func (rth *roleTemplateHandler) ensureOnlyDesiredClusterRolesExist(rt *v3.RoleTe
 	// Make sure the desired Cluster Roles exist and have the right contents
 	for _, cr := range desiredCRs {
 		logrus.Tracef("[cluster-roletemplate-change-handler] installUUID=%s cluster=%s: ensuring clusterRole %q exists for roleTemplate %q",
-			rth.installUUID, rth.clusterName, cr.Name, rt.Name)
-		if err := rbac.CreateOrUpdateClusterRole(cr, rth.crController, rth.installUUID); err != nil {
+			rth.installUUID(), rth.clusterName, cr.Name, rt.Name)
+		if err := rbac.CreateOrUpdateClusterRole(cr, rth.crController, rth.installUUID()); err != nil {
 			return fmt.Errorf("failed to create or update cluster role %s: %w", cr.Name, err)
 		}
 	}

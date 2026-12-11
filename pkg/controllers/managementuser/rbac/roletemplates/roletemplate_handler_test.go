@@ -1067,7 +1067,7 @@ func TestRTHandlerEnsureOnlyDesiredClusterRolesExist(t *testing.T) {
 
 			rth := &roleTemplateHandler{
 				crController: crController,
-				installUUID:  testInstallUUID,
+				installUUID:  func() string { return testInstallUUID },
 			}
 
 			err := rth.ensureOnlyDesiredClusterRolesExist(tt.rt, tt.desiredCRs)

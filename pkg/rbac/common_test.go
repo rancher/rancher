@@ -666,7 +666,7 @@ func TestCreateOrUpdateClusterRole(t *testing.T) {
 		return cr
 	}
 
-	t.Run("only adds the aggregation label to a ClusterRole owned by a different install", func(t *testing.T) {
+	t.Run("only adds the aggregation label to a ClusterRole owned by a different install with the same rules", func(t *testing.T) {
 		t.Parallel()
 		ctrl := gomock.NewController(t)
 		client := fake.NewMockNonNamespacedControllerInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList](ctrl)
@@ -674,10 +674,25 @@ func TestCreateOrUpdateClusterRole(t *testing.T) {
 			ClusterRoleOwnerLabel:            "other-rt",
 			ClusterRoleOwnerInstallUUIDLabel: "foreign-install-uuid",
 		})
+		foreign.Rules = desired().Rules
 		client.EXPECT().Get("test-rt", metav1.GetOptions{}).Return(foreign.DeepCopy(), nil)
 		want := foreign.DeepCopy()
 		want.Labels[AggregationLabel] = "test-rt"
 		client.EXPECT().Update(want).Return(want, nil)
+
+		d := desired()
+		d.Labels[AggregationLabel] = "test-rt"
+		assert.NoError(t, CreateOrUpdateClusterRole(d, client, installUUID))
+	})
+
+	t.Run("does not aggregate a ClusterRole owned by a different install with different rules", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		client := fake.NewMockNonNamespacedControllerInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList](ctrl)
+		client.EXPECT().Get("test-rt", metav1.GetOptions{}).Return(existing(map[string]string{
+			ClusterRoleOwnerLabel:            "test-rt",
+			ClusterRoleOwnerInstallUUIDLabel: "foreign-install-uuid",
+		}), nil)
 
 		d := desired()
 		d.Labels[AggregationLabel] = "test-rt"

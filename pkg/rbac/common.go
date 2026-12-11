@@ -450,8 +450,9 @@ func CreateOrUpdateResourceWith[T generic.RuntimeMetaObject, TList runtime.Objec
 // wholesale would fail for ClusterRoles previously managed by the legacy controllers.
 //   - A ClusterRole stamped with installUUID keeps the label when updated.
 //   - A ClusterRole stamped with a different UUID belongs to another Rancher install (nested Rancher): its
-//     rules and labels are left untouched, except for the AggregationLabel, so that the aggregating
-//     ClusterRole of this install still picks it up.
+//     rules and labels are left untouched. Only if its permissions are identical to the desired ones is the
+//     AggregationLabel set, so that the aggregating ClusterRole of this install picks it up. Aggregating a
+//     role with different permissions could grant more than this install's RoleTemplate defines.
 func CreateOrUpdateClusterRole(desiredCR *rbacv1.ClusterRole, client generic.NonNamespacedClientInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList], installUUID string) error {
 	return CreateOrUpdateResourceWith(desiredCR, client, func(existing, desired *rbacv1.ClusterRole) (*rbacv1.ClusterRole, bool) {
 		ownerUUID, stamped := existing.Labels[ClusterRoleOwnerInstallUUIDLabel]
@@ -460,6 +461,12 @@ func CreateOrUpdateClusterRole(desiredCR *rbacv1.ClusterRole, client generic.Non
 		}
 
 		if ownerUUID != installUUID {
+			if !equality.Semantic.DeepEqual(existing.Rules, desired.Rules) ||
+				!equality.Semantic.DeepEqual(existing.AggregationRule, desired.AggregationRule) {
+				logrus.Warnf("ClusterRole %s is owned by a different Rancher install (installUUID=%s) and has different permissions, skipping",
+					desired.Name, ownerUUID)
+				return nil, false
+			}
 			wantAggregation, wanted := desired.Labels[AggregationLabel]
 			if existing.Labels[AggregationLabel] == wantAggregation {
 				return nil, false
