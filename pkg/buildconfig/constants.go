@@ -17,10 +17,10 @@ const (
 	GkeOperatorVersion        = "111.0.1+up1.16.1-rc.2"
 	MachineProvisionImage     = "rancher/machine:v0.15.0-rancher146"
 	PartnerChartDefaultBranch = "main"
-	RemoteDialerProxyVersion  = "111.0.2+up0.9.2-rc.1"
+	RemoteDialerProxyVersion  = "112.0.0+up0.10.0-rc.6"
 	Rke2ChartDefaultBranch    = "main"
 	SystemAgentVersion        = "v0.16.0"
 	TurtlesVersion            = "111.0.1+up0.28.1"
-	WebhookVersion            = "111.0.2+up0.12.2-rc.2"
+	WebhookVersion            = "112.0.0+up0.13.0-rc.12"
 	WinsAgentVersion          = "v0.16.0"
 )
