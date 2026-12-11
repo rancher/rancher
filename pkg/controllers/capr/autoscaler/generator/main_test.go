@@ -77,8 +77,18 @@ func TestRenderFixture(t *testing.T) {
 		32: {ImageTag: "1.32.3-1.5", ChartVersion: "9.50.1"},
 		31: {ImageTag: "1.31.4-2.0", ChartVersion: "9.48.0"},
 	}
-	if actual := render(mappings); !bytes.Equal(actual, fixture(t, "rendered.go")) {
+	actual, err := render(mappings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(actual, fixture(t, "rendered.go")) {
 		t.Fatalf("rendered output does not match fixture:\n%s", actual)
+	}
+}
+
+func TestRenderWithoutMappings(t *testing.T) {
+	if _, err := render(nil); err == nil {
+		t.Fatal("expected an error for empty mappings")
 	}
 }
 
