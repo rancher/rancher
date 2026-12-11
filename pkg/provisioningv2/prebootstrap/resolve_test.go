@@ -168,6 +168,27 @@ func TestGeneratePreBootstrapClusterAgentManifestSwitchesToTheSystemTokenOnceDep
 	}
 }
 
+func TestGeneratePreBootstrapClusterAgentManifestSkipsTheLocalCluster(t *testing.T) {
+	// The local cluster of an embedded Rancher without MCM (Harvester) is never marked PreBootstrapped and has no
+	// system registration token, but it has no cluster agent to pre-bootstrap, so it must not wait for either.
+	// The retriever's caches are mocks with no expectations, so looking anything up would fail the test.
+	ctrl := gomock.NewController(t)
+	retriever := &Retriever{
+		mgmtClusterCache:              fake.NewMockNonNamespacedCacheInterface[*apimgmtv3.Cluster](ctrl),
+		clusterRegistrationTokenCache: fake.NewMockCacheInterface[*apimgmtv3.ClusterRegistrationToken](ctrl),
+		secretCache:                   fake.NewMockCacheInterface[*corev1.Secret](ctrl),
+	}
+	controlPlane := &rkev1.RKEControlPlane{
+		ObjectMeta: metav1.ObjectMeta{Name: "local", Namespace: "fleet-local"},
+		Spec:       rkev1.RKEControlPlaneSpec{KubernetesVersion: "v1.37.3+rke2r1", ManagementClusterName: "local"},
+	}
+
+	files, err := retriever.GeneratePreBootstrapClusterAgentManifest(controlPlane)
+
+	require.NoError(t, err)
+	assert.Empty(t, files)
+}
+
 func TestGeneratePreBootstrapClusterAgentManifestWaitsForTheSystemToken(t *testing.T) {
 	cluster := newPreBootstrapTestCluster()
 	apimgmtv3.ClusterConditionAgentDeployed.True(cluster)
