@@ -42,6 +42,22 @@ This repo is a meta-repo used for packaging and contains the majority of Rancher
 
 Rancher also includes other open source libraries and projects, [see go.mod](https://github.com/rancher/rancher/blob/release/v2.8/go.mod) for the full list.
 
+## Agent skills marketplace
+
+This repository ships an agent-agnostic skills marketplace at [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json), with Claude Code and Codex manifests under `.claude-plugin/` and `.codex-plugin/`. The bundled skills teach agents to install and operate Rancher Manager, use the [Rancher CLI](https://ranchermanager.docs.rancher.com/reference-guides/cli-with-rancher/rancher-cli) safely (`rancher schema`, dry-run/apply), and contribute changes using the in-repo build and test workflows.
+
+```bash
+# Codex
+codex plugin marketplace add rancher/rancher
+codex plugin add rancher@rancher
+
+# Claude Code
+claude plugin marketplace add rancher/rancher
+claude plugin install rancher@rancher
+```
+
+If you already use the Rancher CLI, `rancher skill install` still installs the CLI's own skill content; this marketplace complements it for work in the `rancher/rancher` tree.
+
 ## Build configuration
 
 Refer to the [build docs](docs/build.md) on how to customize the building and packaging of Rancher.

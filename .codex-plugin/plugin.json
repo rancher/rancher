@@ -1,0 +1,36 @@
+{
+  "name": "rancher",
+  "version": "0.1.0",
+  "description": "Agent skills for Rancher Manager: install and operate clusters, use the Rancher CLI safely, and contribute to the rancher/rancher codebase.",
+  "author": {
+    "name": "Rancher Labs",
+    "url": "https://github.com/rancher"
+  },
+  "homepage": "https://www.rancher.com",
+  "repository": "https://github.com/rancher/rancher",
+  "license": "Apache-2.0",
+  "keywords": [
+    "rancher",
+    "kubernetes",
+    "helm",
+    "cluster-management",
+    "devops",
+    "agent-skills"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Rancher",
+    "shortDescription": "Install, operate, and contribute to Rancher",
+    "longDescription": "Rancher is an open source container management platform for running Kubernetes everywhere. This plugin teaches coding agents how to install Rancher (Docker quick start or Helm), follow the Rancher CLI dry-run/apply safety model and schema discovery, and contribute changes in the rancher/rancher meta-repo using the documented make targets, build.yaml workflow, validation, and tests. Prefer official Rancher docs and in-repo scripts over invented flags.",
+    "developerName": "Rancher Labs",
+    "category": "DevOps",
+    "capabilities": ["Read", "Write"],
+    "websiteURL": "https://www.rancher.com",
+    "logo": "./.claude-plugin/logo.png",
+    "defaultPrompt": [
+      "Install Rancher with the Docker quick start and open the UI on https://localhost.",
+      "Use the Rancher CLI: log in, run rancher schema, and dry-run creating a project before apply.",
+      "Prepare a rancher/rancher change: update build.yaml if needed, run go generate, make validate guidance, and draft a PR from the template."
+    ]
+  }
+}

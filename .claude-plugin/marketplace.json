@@ -1,0 +1,24 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "rancher",
+  "description": "Agent skills for installing, operating, and contributing to Rancher",
+  "owner": {
+    "name": "Rancher Labs",
+    "email": "charts@rancher.com"
+  },
+  "plugins": [
+    {
+      "name": "rancher",
+      "description": "Skills for Rancher Manager install and ops, the Rancher CLI agent workflow, and contributing to the rancher/rancher codebase.",
+      "source": "./",
+      "category": "development",
+      "keywords": [
+        "rancher",
+        "kubernetes",
+        "helm",
+        "cluster-management",
+        "agent-skills"
+      ]
+    }
+  ]
+}
