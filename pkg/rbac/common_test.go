@@ -1,6 +1,7 @@
 package rbac
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -665,7 +666,40 @@ func TestCreateOrUpdateClusterRole(t *testing.T) {
 		return cr
 	}
 
-	t.Run("skips update of a ClusterRole owned by a different install", func(t *testing.T) {
+	t.Run("only adds the aggregation label to a ClusterRole owned by a different install", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		client := fake.NewMockNonNamespacedControllerInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList](ctrl)
+		foreign := existing(map[string]string{
+			ClusterRoleOwnerLabel:            "other-rt",
+			ClusterRoleOwnerInstallUUIDLabel: "foreign-install-uuid",
+		})
+		client.EXPECT().Get("test-rt", metav1.GetOptions{}).Return(foreign.DeepCopy(), nil)
+		want := foreign.DeepCopy()
+		want.Labels[AggregationLabel] = "test-rt"
+		client.EXPECT().Update(want).Return(want, nil)
+
+		d := desired()
+		d.Labels[AggregationLabel] = "test-rt"
+		assert.NoError(t, CreateOrUpdateClusterRole(d, client, installUUID))
+	})
+
+	t.Run("does not update a ClusterRole owned by a different install that already aggregates", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		client := fake.NewMockNonNamespacedControllerInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList](ctrl)
+		client.EXPECT().Get("test-rt", metav1.GetOptions{}).Return(existing(map[string]string{
+			ClusterRoleOwnerLabel:            "test-rt",
+			AggregationLabel:                 "test-rt",
+			ClusterRoleOwnerInstallUUIDLabel: "foreign-install-uuid",
+		}), nil)
+
+		d := desired()
+		d.Labels[AggregationLabel] = "test-rt"
+		assert.NoError(t, CreateOrUpdateClusterRole(d, client, installUUID))
+	})
+
+	t.Run("does not update a ClusterRole owned by a different install when no aggregation label is desired", func(t *testing.T) {
 		t.Parallel()
 		ctrl := gomock.NewController(t)
 		client := fake.NewMockNonNamespacedControllerInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList](ctrl)
@@ -675,6 +709,54 @@ func TestCreateOrUpdateClusterRole(t *testing.T) {
 		}), nil)
 
 		assert.NoError(t, CreateOrUpdateClusterRole(desired(), client, installUUID))
+	})
+
+	t.Run("keeps the UUID when the desired ClusterRole has no labels", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		client := fake.NewMockNonNamespacedControllerInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList](ctrl)
+		client.EXPECT().Get("test-rt", metav1.GetOptions{}).Return(existing(map[string]string{
+			ClusterRoleOwnerInstallUUIDLabel: installUUID,
+		}), nil)
+		d := desired()
+		d.Labels = nil
+		want := desired()
+		want.Labels = map[string]string{ClusterRoleOwnerInstallUUIDLabel: installUUID}
+		client.EXPECT().Update(want).Return(want, nil)
+
+		assert.NoError(t, CreateOrUpdateClusterRole(d, client, installUUID))
+	})
+
+	t.Run("wraps a Get error", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		client := fake.NewMockNonNamespacedControllerInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList](ctrl)
+		getErr := errors.New("get failed")
+		client.EXPECT().Get("test-rt", metav1.GetOptions{}).Return(nil, getErr)
+
+		assert.ErrorIs(t, CreateOrUpdateClusterRole(desired(), client, installUUID), getErr)
+	})
+
+	t.Run("wraps a Create error", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		client := fake.NewMockNonNamespacedControllerInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList](ctrl)
+		createErr := errors.New("create failed")
+		client.EXPECT().Get("test-rt", metav1.GetOptions{}).Return(nil, apierrors.NewNotFound(schema.GroupResource{Group: "rbac.authorization.k8s.io", Resource: "clusterroles"}, "test-rt"))
+		client.EXPECT().Create(desired()).Return(nil, createErr)
+
+		assert.ErrorIs(t, CreateOrUpdateClusterRole(desired(), client, installUUID), createErr)
+	})
+
+	t.Run("wraps an Update error", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		client := fake.NewMockNonNamespacedControllerInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList](ctrl)
+		updateErr := errors.New("update failed")
+		client.EXPECT().Get("test-rt", metav1.GetOptions{}).Return(existing(map[string]string{ClusterRoleOwnerLabel: "test-rt"}), nil)
+		client.EXPECT().Update(desired()).Return(nil, updateErr)
+
+		assert.ErrorIs(t, CreateOrUpdateClusterRole(desired(), client, installUUID), updateErr)
 	})
 
 	t.Run("keeps the UUID when updating a ClusterRole owned by this install", func(t *testing.T) {

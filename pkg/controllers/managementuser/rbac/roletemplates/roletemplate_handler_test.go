@@ -6,7 +6,6 @@ import (
 
 	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/rbac"
-	"github.com/rancher/rancher/pkg/settings"
 	"github.com/rancher/wrangler/v3/pkg/generic/fake"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
@@ -788,6 +787,8 @@ func TestRTHandlerAddLabelToExternalRole(t *testing.T) {
 	}
 }
 
+const testInstallUUID = "test-install-uuid"
+
 func TestRTHandlerEnsureOnlyDesiredClusterRolesExist(t *testing.T) {
 	t.Parallel()
 
@@ -903,15 +904,53 @@ func TestRTHandlerEnsureOnlyDesiredClusterRolesExist(t *testing.T) {
 					ObjectMeta: metav1.ObjectMeta{
 						Name:        "test-rt",
 						Annotations: map[string]string{"authz.cluster.cattle.io/clusterrole-owner": "test-rt"},
-						Labels:      map[string]string{rbac.ClusterRoleOwnerInstallUUIDLabel: settings.InstallUUID.Get()},
+						Labels:      map[string]string{rbac.ClusterRoleOwnerInstallUUIDLabel: testInstallUUID},
 					},
 					Rules: []rbacv1.PolicyRule{sampleRule},
 				}
 				m.EXPECT().Get("test-rt", metav1.GetOptions{}).Return(legacyCR, nil)
 
 				want := desiredCR1.DeepCopy()
-				want.Labels[rbac.ClusterRoleOwnerInstallUUIDLabel] = settings.InstallUUID.Get()
+				want.Labels[rbac.ClusterRoleOwnerInstallUUIDLabel] = testInstallUUID
 				m.EXPECT().Update(want).Return(want, nil)
+			},
+		},
+		{
+			name:       "does not delete unwanted cluster roles owned by another install",
+			rt:         testRT.DeepCopy(),
+			desiredCRs: []*rbacv1.ClusterRole{desiredCR1.DeepCopy()},
+			setupClusterRoleController: func(m *fake.MockNonNamespacedControllerInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList]) {
+				foreignCR := unwantedCR.DeepCopy()
+				foreignCR.Labels[rbac.ClusterRoleOwnerInstallUUIDLabel] = "foreign-install-uuid"
+				m.EXPECT().List(metav1.ListOptions{LabelSelector: labelSelector}).Return(&rbacv1.ClusterRoleList{
+					Items: []rbacv1.ClusterRole{*foreignCR},
+				}, nil)
+				m.EXPECT().Get("test-rt", metav1.GetOptions{}).Return(desiredCR1.DeepCopy(), nil)
+			},
+		},
+		{
+			name:       "deletes unwanted cluster roles stamped by this install",
+			rt:         testRT.DeepCopy(),
+			desiredCRs: []*rbacv1.ClusterRole{desiredCR1.DeepCopy()},
+			setupClusterRoleController: func(m *fake.MockNonNamespacedControllerInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList]) {
+				ownCR := unwantedCR.DeepCopy()
+				ownCR.Labels[rbac.ClusterRoleOwnerInstallUUIDLabel] = testInstallUUID
+				m.EXPECT().List(metav1.ListOptions{LabelSelector: labelSelector}).Return(&rbacv1.ClusterRoleList{
+					Items: []rbacv1.ClusterRole{*ownCR},
+				}, nil)
+				m.EXPECT().Delete("old-cluster-role", &metav1.DeleteOptions{}).Return(nil)
+				m.EXPECT().Get("test-rt", metav1.GetOptions{}).Return(desiredCR1.DeepCopy(), nil)
+			},
+		},
+		{
+			name:       "does not rewrite a cluster role owned by another install",
+			rt:         testRT.DeepCopy(),
+			desiredCRs: []*rbacv1.ClusterRole{desiredCR1.DeepCopy()},
+			setupClusterRoleController: func(m *fake.MockNonNamespacedControllerInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList]) {
+				m.EXPECT().List(metav1.ListOptions{LabelSelector: labelSelector}).Return(&rbacv1.ClusterRoleList{}, nil)
+				foreignCR := outdatedCR.DeepCopy()
+				foreignCR.Labels[rbac.ClusterRoleOwnerInstallUUIDLabel] = "foreign-install-uuid"
+				m.EXPECT().Get("test-rt", metav1.GetOptions{}).Return(foreignCR, nil)
 			},
 		},
 		{
@@ -1028,6 +1067,7 @@ func TestRTHandlerEnsureOnlyDesiredClusterRolesExist(t *testing.T) {
 
 			rth := &roleTemplateHandler{
 				crController: crController,
+				installUUID:  testInstallUUID,
 			}
 
 			err := rth.ensureOnlyDesiredClusterRolesExist(tt.rt, tt.desiredCRs)
