@@ -5,7 +5,7 @@ package buildconfig
 const (
 	ChartAuditLogImage       = "rancher/mirrored-bci-micro:15.6.24.2"
 	CspAdapterMinVersion     = "109.0.0+up9.0.0"
-	DefaultSccOperatorImage  = "rancher/scc-operator:v0.5.4"
+	DefaultSccOperatorImage  = "rancher/scc-operator:v0.5.5-rc.1"
 	DefaultShellVersion      = "rancher/shell:v0.7.5-rc.1"
 	FleetVersion             = "109.0.10+up0.15.10-rc.1"
 	RemoteDialerProxyVersion = "109.0.9+up0.7.9-rc.1"
