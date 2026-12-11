@@ -87,7 +87,7 @@ ingress:
   # When left blank the ingress will use the cluster default ingress class.
   # The ingress template only renders annotations for `ingress-nginx` by default.
   # Use `ingress.extraAnnotations` to define annotations for other ingress classes.
-  # As of March 2026 `ingress-nginx` has been retired and should be migrated away from. 
+  # As of March 2026 `ingress-nginx` has been retired and should be migrated away from.
   ingressClassName: ""
   # Certain ingress controllers will require the pathType or path to be set to a different value.
   pathType: ImplementationSpecific
@@ -255,7 +255,7 @@ postDelete:
     # Optional: Image-specific registry override
     # registry: ""
     repository: "rancher/shell"
-    tag: "v0.9.1"
+    tag: "v0.9.2-rc.1"
     # Optional: Image-specific pullPolicy Override
     # options: Always, Never, IfNotPresent
     # pullPolicy: "Always"
@@ -277,7 +277,7 @@ preUpgrade:
     # Optional: Image-specific registry override
     # registry: ""
     repository: "rancher/shell"
-    tag: "v0.9.1"
+    tag: "v0.9.2-rc.1"
     # Optional: Image-specific pull policy override
     # pullPolicy: "Always"
 
@@ -389,5 +389,5 @@ rancherNamespaces:
   # Additional labels to be added to new namespaces.
   labels: {}
 
-  # Additional annotaitons to be added to new namespaces. Will be appied along with the "cattle.io/managed-namespace" annotation.  
+  # Additional annotaitons to be added to new namespaces. Will be appied along with the "cattle.io/managed-namespace" annotation.
   annotations: {}
