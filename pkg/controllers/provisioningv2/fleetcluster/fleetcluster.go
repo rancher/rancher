@@ -1,6 +1,7 @@
 package fleetcluster
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -55,7 +56,7 @@ type handler struct {
 	clustersCache             v3.ClusterCache
 	hostGetter                ClusterHostGetter
 	secretsController         corecontrollers.SecretController
-	namespacesClient          corecontrollers.NamespaceClient
+	namespacesClient          corecontrollers.NamespaceController
 	nodesController           corecontrollers.NodeController
 	fleetClusters             fleetcontrollers.ClusterController
 	getPrivateRepoURL         func(*provv1.Cluster, *apimgmtv3.Cluster) string
@@ -183,8 +184,14 @@ func (h *handler) assignWorkspace(key string, cluster *apimgmtv3.Cluster) (*apim
 }
 
 func (h *handler) ensureNamespace(name string) error {
+	if _, err := h.namespacesClient.Cache().Get(name); err == nil {
+		return nil
+	} else if !apierrors.IsNotFound(err) {
+		return err
+	}
+
 	_, err := h.namespacesClient.Create(&corev1.Namespace{
-		Name: name,
+		ObjectMeta: metav1.ObjectMeta{Name: name},
 	})
 	if apierrors.IsAlreadyExists(err) {
 		return nil
@@ -331,6 +338,14 @@ func (h *handler) addAPIServer(clientSecret string) {
 		return
 	}
 
+	if string(secret.Data["apiServerURL"]) == host && bytes.Equal(secret.Data["apiServerCA"], ca) {
+		return
+	}
+
+	secret = secret.DeepCopy()
+	if secret.Data == nil {
+		secret.Data = map[string][]byte{}
+	}
 	secret.Data["apiServerURL"] = []byte(host)
 	secret.Data["apiServerCA"] = ca
 
