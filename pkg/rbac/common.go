@@ -463,9 +463,17 @@ func CreateOrUpdateClusterRole(desiredCR *rbacv1.ClusterRole, client generic.Non
 		if ownerUUID != installUUID {
 			if !equality.Semantic.DeepEqual(existing.Rules, desired.Rules) ||
 				!equality.Semantic.DeepEqual(existing.AggregationRule, desired.AggregationRule) {
-				logrus.Warnf("ClusterRole %s is owned by a different Rancher install (installUUID=%s) and has different permissions, skipping",
-					desired.Name, ownerUUID)
-				return nil, false
+				if _, aggregated := existing.Labels[AggregationLabel]; !aggregated {
+					logrus.Warnf("ClusterRole %s is owned by a different Rancher install (installUUID=%s) and has different permissions, skipping",
+						desired.Name, ownerUUID)
+					return nil, false
+				}
+				// The rules matched when the label was added, but no longer do: stop aggregating them.
+				logrus.Warnf("ClusterRole %s is owned by a different Rancher install (installUUID=%s) and its permissions no longer match, removing its %s label",
+					desired.Name, ownerUUID, AggregationLabel)
+				updated := existing.DeepCopy()
+				delete(updated.Labels, AggregationLabel)
+				return updated, true
 			}
 			wantAggregation, wanted := desired.Labels[AggregationLabel]
 			if existing.Labels[AggregationLabel] == wantAggregation {
