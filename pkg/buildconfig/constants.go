@@ -15,7 +15,7 @@ const (
 	EksOperatorVersion        = "111.0.1+up1.16.1-rc.3"
 	FleetVersion              = "111.0.2+up0.17.1"
 	GkeOperatorVersion        = "111.0.1+up1.16.1-rc.2"
-	MachineProvisionImage     = "rancher/machine:v0.15.0-rancher146"
+	MachineProvisionImage     = "rancher/machine:v0.15.0-rancher146.1-rc.3"
 	PartnerChartDefaultBranch = "main"
 	RemoteDialerProxyVersion  = "111.0.2+up0.9.2-rc.1"
 	Rke2ChartDefaultBranch    = "main"
