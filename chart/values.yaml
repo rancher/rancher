@@ -267,8 +267,24 @@ postDelete:
     - rancher-operator-system
   # Number of seconds to wait for an app to be uninstalled
   timeout: 120
-  # by default, the job will fail if it fail to uninstall any of the apps
+  # by default, the job will fail if it fails to uninstall any of the apps
   ignoreTimeoutError: false
+  # By default, this pre-delete job verifies the cluster can
+  # pull the shell image, and blocks uninstall if it can't.
+  # If uninstall is blocked there are two approaches:
+  # 1. Preferred: load the shell image into the remote registry, or update the referenced Secrets with valid credentials, then retry the uninstall.
+  # 2. If that's not possible, ensure the shell image is present on your nodes, then set this
+  #    to true using the currently installed chart version (--no-hooks is needed because
+  #    the pre-upgrade job also pulls the shell image):
+  #      helm upgrade <release> <chart> --version <installed version> --reuse-values --no-hooks \
+  #        --set postDelete.skipPreDeleteHook=true
+  # 3. Last resort: `helm uninstall --no-hooks` skips the post-delete cleanup entirely. This script
+  #    is stored in a config map in the default namespace and can be run manually if needed.
+  skipPreDeleteHook: false
+  # Number of seconds the pre-delete job may spend pulling the shell image before the
+  # uninstall fails. Image pull errors never fail the job on their own, so this bounds
+  # how long a blocked uninstall hangs. Raise it if your registry is slow.
+  preDeleteTimeout: 60
 
 # Rancher pre-upgrade hook
 # Important: update build.yaml when this default image needs to be changed, then run `go generate`.
