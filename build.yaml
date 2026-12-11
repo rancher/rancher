@@ -1,7 +1,7 @@
 # Container tags
 chartAuditLogImage: rancher/mirrored-bci-micro:16.0-23.2
 defaultShellVersion: rancher/shell:v0.9.2-rc.1
-defaultSccOperatorImage: rancher/scc-operator:v0.5.4
+defaultSccOperatorImage: rancher/scc-operator:v0.5.5-rc.1
 # Notes: ClusterRepo asset and branch versions
 defaultAssetsImage: rancher/rancher-assets:v2.16-20261211T1602Z-dev
 defaultKubeAPIAuthImage: rancher/kube-api-auth:v0.16.0
