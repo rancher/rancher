@@ -1,0 +1,36 @@
+{{- if and .Values.postDelete.enabled (not .Values.postDelete.skipPreDeleteHook) }}
+# This pre-delete job ensures that the shell image can be pulled from the configured SDR.
+# In cases where the remote registry does not have the shell image, or the configured SDR
+# credentials are invalid, helm uninstall could orphan resources on chart uninstall.
+# This check prevents that
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ template "rancher.fullname" . }}-pre-delete-shell-image-check
+  namespace: {{ .Release.Namespace }}
+  labels: {{ include "rancher.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": pre-delete
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  activeDeadlineSeconds: {{ .Values.postDelete.preDeleteTimeout }}
+  backoffLimit: 0
+  template:
+    metadata:
+      labels: {{ include "rancher.labels" . | nindent 8 }}
+    spec:
+      restartPolicy: Never
+{{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+{{ toYaml . | indent 8 }}
+{{- end }}
+      containers:
+        - name: pre-delete
+          image: "{{ printf "%s%s" (include "defaultOrOverrideRegistry" (list . .Values.postDelete.image.registry)) .Values.postDelete.image.repository }}:{{ .Values.postDelete.image.tag }}"
+          imagePullPolicy: Always
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "Shell image pull succeeded. Ready to execute Rancher cleanup script."
+{{- end }}
