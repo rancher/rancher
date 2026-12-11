@@ -117,7 +117,7 @@ require (
 	github.com/rancher/jsonpath v0.0.0-20250620213443-ad24535cf0c1
 	github.com/rancher/kubernetes-provider-detector v0.1.6-0.20240606163014-fcae75779379
 	github.com/rancher/lasso v0.2.8
-	github.com/rancher/machine v0.15.0-rancher142.8
+	github.com/rancher/machine v0.15.0-rancher142.9-rc.0
 	github.com/rancher/muchang v0.1.0
 	github.com/rancher/norman v0.8.10
 	github.com/rancher/rancher/pkg/client v0.0.0
@@ -136,9 +136,9 @@ require (
 	github.com/urfave/cli v1.22.16
 	github.com/vmware/govmomi v0.42.0
 	go.uber.org/mock v0.6.0
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/mod v0.42.0
-	golang.org/x/net v0.62.0
+	golang.org/x/net v0.64.0
 	golang.org/x/oauth2 v0.36.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/text v0.44.0
