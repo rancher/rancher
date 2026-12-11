@@ -12,8 +12,6 @@ import (
 	"time"
 
 	"github.com/rancher/lasso/pkg/controller"
-	"github.com/rancher/norman/httperror"
-	"github.com/rancher/norman/types"
 	apimgmtv3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/capr"
 	"github.com/rancher/rancher/pkg/clusterrouter"
@@ -21,6 +19,8 @@ import (
 	clusterController "github.com/rancher/rancher/pkg/controllers/managementuser"
 	corecontrollers "github.com/rancher/rancher/pkg/generated/norman/core/v1"
 	mgmtcontrollers "github.com/rancher/rancher/pkg/generated/norman/management.cattle.io/v3"
+	"github.com/rancher/rancher/pkg/norman/httperror"
+	"github.com/rancher/rancher/pkg/norman/types"
 	"github.com/rancher/rancher/pkg/rbac"
 	"github.com/rancher/rancher/pkg/settings"
 	"github.com/rancher/rancher/pkg/types/config"

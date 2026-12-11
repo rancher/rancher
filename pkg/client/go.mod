@@ -3,7 +3,7 @@ module github.com/rancher/rancher/pkg/client
 go 1.27.4
 
 require (
-	github.com/rancher/norman v0.10.2
+	github.com/rancher/rancher/pkg/norman v0.0.0
 	k8s.io/apimachinery v0.37.3
 )
 
@@ -22,3 +22,5 @@ require (
 	sigs.k8s.io/json v0.0.0-20250730193827-2d320260d730 // indirect
 	sigs.k8s.io/randfill v1.0.0 // indirect
 )
+
+replace github.com/rancher/rancher/pkg/norman => ../norman
