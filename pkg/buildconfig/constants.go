@@ -6,7 +6,7 @@ const (
 	ChartAuditLogImage            = "rancher/mirrored-bci-micro:15.6.24.2"
 	ClusterAutoscalerChartVersion = "9.50.1"
 	CspAdapterMinVersion          = "108.0.0+up8.0.0"
-	DefaultSccOperatorImage       = "rancher/scc-operator:v0.5.4"
+	DefaultSccOperatorImage       = "rancher/scc-operator:v0.5.5-rc.1"
 	DefaultShellVersion           = "rancher/shell:v0.6.8-rc.1"
 	FleetVersion                  = "108.0.14+up0.14.14-rc.1"
 	ProvisioningCAPIVersion       = "108.0.0+up0.9.0"
