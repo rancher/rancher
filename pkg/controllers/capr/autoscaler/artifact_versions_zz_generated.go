@@ -33,4 +33,4 @@ var k8sVersionToAutoscalerChartVersions = map[int]*k8sToAutoscalerVersion{
 
 // This is a default value, so we never fall back to what is in the chart. This
 // ensures that we run a vetted image that exists in the Prime registry.
-var defaultChartVersionConfigs = k8sVersionToAutoscalerChartVersions[34]
+var defaultChartVersionConfigs = k8sVersionToAutoscalerChartVersions[37]
