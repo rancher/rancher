@@ -11,7 +11,6 @@ import (
 var chartYamlConfig = map[string]string{
 	"defaultAssetsImage":  "rancher/rancher-assets:v1",
 	"defaultShellVersion": "rancher/shell:v2",
-	"chartAuditLogImage":  "rancher/mirrored-bci-micro:3",
 
 	"defaultKubeAPIAuthImage": "rancher/kube-api-auth:v4",
 	"systemAgentVersion":      "v5",
@@ -51,8 +50,6 @@ annotations:
       image: rancher/rancher-assets:v1
     - name: shell
       image: rancher/shell:v2
-    - name: mirrored-bci-micro
-      image: rancher/mirrored-bci-micro:3
     - name: kube-api-auth
       image: rancher/kube-api-auth:v4
     - name: rancher-agent

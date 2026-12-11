@@ -75,12 +75,29 @@ spec:
       dnsPolicy: ClusterFirstWithHostNet
 {{- end }}
       initContainers:
-        - name: rancher-charts-copy
-          image: "{{ template "rancherCharts.image" . }}:{{ .Values.assetsImage.tag }}"
-          imagePullPolicy: {{ include "rancherCharts.imagePullPolicy" . }}
-          volumeMounts:
-            - name: rancher-charts
-              mountPath: /charts
+      - name: rancher-charts-copy
+        image: "{{ template "rancherCharts.image" . }}:{{ .Values.assetsImage.tag }}"
+        imagePullPolicy: {{ include "rancherCharts.imagePullPolicy" . }}
+        volumeMounts:
+          - name: rancher-charts
+            mountPath: /charts
+{{- if eq .Values.auditLog.destination "sidecar" }}
+  {{- if .Values.auditLog.enabled }}
+      # Make audit logs available for Rancher log collector tools.
+      - image: "{{ template "rancher.image" . }}:{{ template "rancher.imageTag" . }}"
+        imagePullPolicy: {{ include "rancher.imagePullPolicy" . }}
+        name: {{ template "rancher.name" . }}-audit-log
+        restartPolicy: Always
+        command: ["tail"]
+        args: ["-F", "/var/log/auditlog/rancher-api-audit.log"]
+        volumeMounts:
+        - mountPath: /var/log/auditlog
+          name: audit-log
+        {{- if .Values.auditLog.resources }}
+        resources: {{- toYaml .Values.auditLog.resources | nindent 10 }}
+        {{- end }}
+  {{- end }}
+{{- end }}
       containers:
       - image: "{{ template "rancher.image" . }}:{{ template "rancher.imageTag" . }}"
         imagePullPolicy: {{ include "rancher.imagePullPolicy" . }}
@@ -251,22 +268,6 @@ spec:
 {{- if .Values.auditLog.enabled }}
         - mountPath: /var/log/auditlog
           name: audit-log
-{{- end }}
-{{- if eq .Values.auditLog.destination "sidecar" }}
-  {{- if .Values.auditLog.enabled }}
-      # Make audit logs available for Rancher log collector tools.
-      - image: "{{ printf "%s%s" (include "defaultOrOverrideRegistry" (list . (default "" .Values.auditLog.image.registry))) (include "auditLog.image" .) }}"
-        imagePullPolicy: {{ .Values.auditLog.image.pullPolicy }}
-        name: {{ template "rancher.name" . }}-audit-log
-        command: ["tail"]
-        args: ["-F", "/var/log/auditlog/rancher-api-audit.log"]
-        volumeMounts:
-        - mountPath: /var/log/auditlog
-          name: audit-log
-        {{- if .Values.auditLog.resources }}
-        resources: {{- toYaml .Values.auditLog.resources | nindent 10 }}
-        {{- end }}
-  {{- end }}
 {{- end }}
       volumes:
       - name: rancher-charts

@@ -94,42 +94,6 @@ tests:
   - equal:
       path: spec.template.spec.containers[0].imagePullPolicy
       value: Always
-- it: should set sidecar image as auditLog.image when auditLog.destination is sidecar and auditLog.enabled == true
-  set:
-    systemDefaultRegistry: ""
-    auditLog:
-      enabled: true
-      destination: sidecar
-      image:
-        tag: 16.0-23.2
-  asserts:
-  - equal:
-      path: spec.template.spec.containers[1].image
-      value: rancher/mirrored-bci-micro:16.0-23.2
-- it: should override auditLog.image.repository value when auditLog.destination is sidecar and auditLog.enabled == true and both auditLog.image.repository and auditLog.image.tag are set
-  set:
-    systemDefaultRegistry: ""
-    auditLog:
-      destination: sidecar
-      enabled: true
-      image:
-        repository: my.private.repo:5000/rancher/busybox
-        tag: 1.0.1
-  asserts:
-  - equal:
-      path: spec.template.spec.containers[1].image
-      value: my.private.repo:5000/rancher/busybox:1.0.1
-- it: should override sidecar audit log imagePullPolicy when auditLog.destination is sidecar and auditLog.enabled == true and auditLog.imagePullPolicy is set
-  set:
-    auditLog:
-      destination: sidecar
-      enabled: true
-      image:
-        pullPolicy: Never
-  asserts:
-  - equal:
-      path: spec.template.spec.containers[1].imagePullPolicy
-      value: Never
 - it: should not have command arg "--no-cacerts" when using private CA
   set:
     privateCA: "true"
@@ -631,9 +595,9 @@ tests:
         memory: 9000Mi
   asserts:
     - exists:
-        path: spec.template.spec.containers[1]
+        path: spec.template.spec.initContainers[1]
     - notExists:
-        path: spec.template.spec.containers[1].resources
+        path: spec.template.spec.initContainers[1].resources
     - exists:
         path: spec.template.spec.containers[0].resources
     - equal:
@@ -659,9 +623,9 @@ tests:
           memory: 500Mi
   asserts:
     - exists:
-        path: spec.template.spec.containers[1].resources
+        path: spec.template.spec.initContainers[1].resources
     - equal:
-        path: spec.template.spec.containers[1].resources
+        path: spec.template.spec.initContainers[1].resources
         value:
           requests:
             cpu: 100m
@@ -703,9 +667,9 @@ tests:
             cpu: 9000m
             memory: 9000Mi
     - exists:
-        path: spec.template.spec.containers[1].resources
+        path: spec.template.spec.initContainers[1].resources
     - equal:
-        path: spec.template.spec.containers[1].resources
+        path: spec.template.spec.initContainers[1].resources
         value:
           requests:
             cpu: 100m
