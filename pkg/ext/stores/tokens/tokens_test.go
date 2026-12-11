@@ -3992,13 +3992,20 @@ func TestTTLLimits(t *testing.T) {
 			wantMax:                  never,
 		},
 		{
-			// Review: time.ParseDuration fails above about 292 years (153 million minutes).
+			// time.ParseDuration fails above about 292 years (153 million minutes).
 			name:           "derived, default above the range of time.Duration is capped",
 			kind:           "",
 			maxMinutes:     "0",
 			defaultMinutes: "200000000",
 			wantDefault:    MaxTTL,
 			wantMax:        never,
+		},
+		{
+			name:           "session, above the hard limit is not capped",
+			kind:           KindSession,
+			sessionMinutes: "6000000", // about 11.4 years
+			wantDefault:    6000000 * int64(time.Minute/time.Millisecond),
+			wantMax:        6000000 * int64(time.Minute/time.Millisecond),
 		},
 		{
 			name:           "derived, no max, never expiring default is kept",
@@ -4288,20 +4295,23 @@ func TestSystemStoreUpdateTTLAboveMax(t *testing.T) {
 		maxMinutes string // "0" (no max) when empty
 		oldTTL     int64
 		ttl        int64
+		wantStored int64
 		wantErr    bool
 	}{
 		{
-			// Review: only enabled changes, but ingest clamps both TTLs to the max.
+			// only enabled changes, but ingest clamps both TTLs to the max.
 			name:       "unchanged never-expiring ttl, max above the hard limit",
 			maxMinutes: "7000000", // about 13.3 years
 			oldTTL:     -1,
 			ttl:        -1,
+			wantStored: MaxTTL,
 		},
 		{
 			name:       "unchanged ttl above the hard limit, max above the hard limit",
 			maxMinutes: "7000000",
 			oldTTL:     10_000_000_000_000,
 			ttl:        10_000_000_000_000,
+			wantStored: MaxTTL,
 		},
 		{
 			name:    "changed ttl above the hard limit is rejected",
@@ -4310,15 +4320,17 @@ func TestSystemStoreUpdateTTLAboveMax(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name:   "changed ttl at the hard limit is kept",
-			oldTTL: 30 * day,
-			ttl:    MaxTTL,
+			name:       "changed ttl at the hard limit is kept",
+			oldTTL:     30 * day,
+			ttl:        MaxTTL,
+			wantStored: MaxTTL,
 		},
 		{
 			// A token stored before the limit existed can still be updated, e.g. disabled.
-			name:   "unchanged ttl above the hard limit is kept",
-			oldTTL: 10_000_000_000_000,
-			ttl:    10_000_000_000_000,
+			name:       "unchanged ttl above the hard limit is kept",
+			oldTTL:     10_000_000_000_000,
+			ttl:        10_000_000_000_000,
+			wantStored: 10_000_000_000_000,
 		},
 	}
 
@@ -4345,9 +4357,7 @@ func TestSystemStoreUpdateTTLAboveMax(t *testing.T) {
 			if !test.wantErr {
 				secrets.EXPECT().Update(gomock.Any()).
 					DoAndReturn(func(secret *corev1.Secret) (*corev1.Secret, error) {
-						if test.maxMinutes == "" { // the max does not clamp the stored ttl
-							assert.Equal(t, strconv.FormatInt(test.ttl, 10), secret.StringData[FieldTTL])
-						}
+						assert.Equal(t, strconv.FormatInt(test.wantStored, 10), secret.StringData[FieldTTL])
 						return &properSecret, nil
 					})
 			}
@@ -4415,7 +4425,7 @@ func TestSystemStoreCreateDryRun(t *testing.T) {
 			want:       -1,
 		},
 		{
-			// Review: never expires is clamped to the max, which is above the hard limit.
+			// never expires is clamped to the max, which is above the hard limit.
 			name:       "max above the hard limit, never expires",
 			maxMinutes: "7000000", // about 13.3 years
 			ttl:        -1,

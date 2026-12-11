@@ -149,7 +149,7 @@ func TestCreateDerivedTokenTTL(t *testing.T) {
 			want:           90 * dayMillis,
 		},
 		{
-			// Review: never expires is clamped to the max, which must not exceed the hard limit.
+			// never expires is clamped to the max, which must not exceed the hard limit.
 			name:           "never expires, max above the hard limit",
 			maxMinutes:     "7000000", // about 13.3 years
 			defaultMinutes: "43200",
@@ -279,7 +279,7 @@ func TestCreateTokenAndSetCookieTTL(t *testing.T) {
 			want:           0,
 		},
 		{
-			// Review: login tokens are not limited by MaxTTL, they follow the setting.
+			// login tokens are not limited by MaxTTL, they follow the setting.
 			name:           "session ttl above the hard limit",
 			sessionMinutes: "6000000", // about 11.4 years
 			want:           6000000 * int64(time.Minute/time.Millisecond),

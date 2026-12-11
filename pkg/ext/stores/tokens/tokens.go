@@ -1786,18 +1786,21 @@ func setExpired(token *ext.Token) error {
 // TTLLimits returns the default and the max TTL, in milliseconds, for a token of the given kind. A
 // negative value means no limit, i.e. a token that never expires.
 //
-// Login tokens follow the login session lifetime, as v3 login tokens do. Every other token is
-// limited by auth-token-max-ttl-minutes. Kubeconfig tokens are further limited by
-// kubeconfig-max-token-ttl-minutes. A max setting of 0 is no limit at its level, and a finite max
-// is capped to MaxTTL. A default of 0
-// falls back to the max, and a default above the max is capped to it. A finite default is also
-// capped to MaxTTL, so that a misconfigured default setting doesn't make token creation fail.
+// Login tokens follow the login session lifetime, as v3 login tokens do, and are not capped to
+// MaxTTL. Every other token is limited by auth-token-max-ttl-minutes. Kubeconfig tokens are
+// further limited by kubeconfig-max-token-ttl-minutes. A max setting of 0 is no limit at its
+// level, and a finite max is capped to MaxTTL. A default of 0 falls back to the max, and a
+// default above the max is capped to it. A finite default is also capped to MaxTTL, so that a
+// misconfigured default setting doesn't make token creation fail.
 func TTLLimits(kind string) (defaultTTL, maxTTL int64, err error) {
 	var defaultSetting settings.Setting
 	switch kind {
 	case KindSession:
 		defaultSetting = settings.AuthUserSessionTTLMinutes
-		maxTTL, err = parseMaxTTL(settings.AuthUserSessionTTLMinutes)
+		maxTTL, err = ParseTTLToMilliseconds(settings.AuthUserSessionTTLMinutes)
+		if err == nil && maxTTL < 1 {
+			maxTTL = -1
+		}
 	case KindKubeconfig:
 		defaultSetting = settings.KubeconfigDefaultTokenTTLMinutes
 		var kubeconfigMax int64
@@ -1820,7 +1823,7 @@ func TTLLimits(kind string) (defaultTTL, maxTTL int64, err error) {
 	}
 
 	defaultTTL = ClampToMaxTTL(DefaultTTL(defaultTTL, maxTTL), maxTTL)
-	if defaultTTL > MaxTTL {
+	if kind != KindSession && defaultTTL > MaxTTL {
 		defaultTTL = MaxTTL
 	}
 

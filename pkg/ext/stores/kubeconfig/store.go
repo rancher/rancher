@@ -335,10 +335,7 @@ func (s *Store) Create(
 		}
 		ttlMilliseconds = defaultTTL
 		kubeconfig.Spec.TTL = defaultTTLSeconds
-	case maxTTL >= 1 && ttlMilliseconds > maxTTL:
-		return nil, apierrors.NewBadRequest(fmt.Sprintf("spec.ttl %d exceeds max ttl %d", kubeconfig.Spec.TTL, maxTTL/1000))
-	case maxTTL < 1: // max is infinity, valid ttl
-	default: // Valid TTL.
+	default: // Valid TTL, checked against the max above.
 	}
 
 	host := s.getServerURL()
