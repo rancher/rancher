@@ -95,6 +95,21 @@ func TestResyncClustersEnqueuesWithoutStarting(t *testing.T) {
 	assert.False(t, starter.startCalled, "controllers are only started by sync")
 }
 
+func TestResyncClustersEnqueuesARemovalWaitingForItsControllersToStop(t *testing.T) {
+	// A replica that becomes the owner partway through a removal has to report the controllers stopped.
+	controller, clusters := newMockUserControllersController(t, &simpleControllerStarter{})
+	lister := controller.clusterLister.(*fake.MockNonNamespacedCacheInterface[*v3.Cluster])
+
+	waiting := withAgentUninstall(newRemovingCluster("uid-1"), true)
+	reported := withAgentUninstall(newRemovingCluster("uid-2"), true)
+	reported.Name = "c-m-reported"
+	v3.ClusterConditionControllersStopped.True(reported)
+	lister.EXPECT().List(labels.Everything()).Return([]*v3.Cluster{waiting, reported}, nil)
+	clusters.EXPECT().Enqueue(waiting.Name)
+
+	require.NoError(t, controller.resyncClusters())
+}
+
 func TestResyncClustersReturnsAFailureToList(t *testing.T) {
 	controller, _ := newMockUserControllersController(t, &simpleControllerStarter{})
 	lister := controller.clusterLister.(*fake.MockNonNamespacedCacheInterface[*v3.Cluster])
