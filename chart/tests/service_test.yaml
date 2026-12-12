@@ -79,3 +79,26 @@ tests:
     - equal:
         path: spec.ports[0].targetPort
         value: 444
+- it: should leave the IP family policy unset on both services by default
+  asserts:
+  - isNull:
+      path: spec.ipFamilyPolicy
+- it: should apply the IP family policy to both services
+  set:
+    service.ipFamilyPolicy: PreferDualStack
+  asserts:
+  - equal:
+      path: spec.ipFamilyPolicy
+      value: PreferDualStack
+- it: should preserve the external service type when requiring dual stack
+  set:
+    service.type: LoadBalancer
+    service.ipFamilyPolicy: RequireDualStack
+  documentIndex: 0
+  asserts:
+  - equal:
+      path: spec.type
+      value: LoadBalancer
+  - equal:
+      path: spec.ipFamilyPolicy
+      value: RequireDualStack

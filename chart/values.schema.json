@@ -36,6 +36,10 @@
           "type": ["string", "null"],
           "enum": ["ClusterIP", "LoadBalancer", "NodePort", "", null]
         },
+        "ipFamilyPolicy": {
+          "type": ["string", "null"],
+          "enum": ["SingleStack", "PreferDualStack", "RequireDualStack", "", null]
+        },
         "disableHTTP": {
           "type": "boolean"
         }
