@@ -743,18 +743,6 @@ func (h *handler) reconcileMachinePreTerminateAnnotation(bootstrap *rkev1.RKEBoo
 		machine.Namespace, machine.Name,
 	)
 
-	// This runs once the bootstrap is deleting: the pre-terminate hook is already released and the infrastructure is gone.
-	// CAPI deletes the downstream Node right after this bootstrap's finalizer is removed. Its Node deletion timeout counts
-	// from the Machine's deletion, so after a long hold CAPI gets about one attempt. Keep the finalizer until CAPI can reach
-	// the cluster, so that attempt doesn't fail and leave the Node behind.
-	if !bootstrap.DeletionTimestamp.IsZero() && !conditions.IsTrue(capiCluster, capi.ClusterRemoteConnectionProbeCondition) {
-		logrus.Debugf("[rkebootstrap] %s/%s: waiting: CAPI cannot reach cluster %s/%s yet, keeping the bootstrap finalizer for machine %s/%s so CAPI can delete node %s",
-			bootstrap.Namespace, bootstrap.Name, capiCluster.Namespace, capiCluster.Name,
-			machine.Namespace, machine.Name, machine.Status.NodeRef.Name)
-		h.rkeBootstrap.EnqueueAfter(bootstrap.Namespace, bootstrap.Name, 5*time.Second)
-		return bootstrap, generic.ErrSkip
-	}
-
 	// Member removal is asynchronous; keep the hook until the downstream controller confirms completion.
 	removed, err := etcdmgmt.SafelyRemoved(restConfig, capr.GetRuntimeCommand(cp.Spec.KubernetesVersion), machine.Status.NodeRef.Name)
 	if err != nil {

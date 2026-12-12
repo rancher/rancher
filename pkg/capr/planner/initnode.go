@@ -49,12 +49,14 @@ func (p *Planner) protectedInitReplacement(controlPlane *rkev1.RKEControlPlane, 
 }
 
 // etcdJoinServerMissing reports whether a non-deleting etcd machine has a plan joined to a server
-// whose join URL no machine in the plan has. This happens when the deleting init node is removed
-// before its replacement is promoted, for example by etcd-force-remove. Without this check, ordinary
-// election could mark a machine that never joined as init, and it would start an empty etcd.
+// whose join URL no non-deleting machine in the plan has. This happens when the deleting init node is
+// removed before its replacement is promoted, for example by etcd-force-remove. Without this check,
+// ordinary election could mark a machine that never joined as init, and it would start an empty etcd.
 //
-// Deleting machines still own their join URL. It returns false when a fixed init node is set or a
-// non-deleting etcd machine already has the init mark.
+// Only non-deleting machines count as URL owners, of any role. A deleting init-marked etcd machine with
+// a join URL is handled by fullReconcile's protected hand-off before this check runs. A deleting machine
+// without the init mark does not count, so a joiner to its URL waits for a restore or a proven voter.
+// It returns false when a fixed init node is set or a non-deleting etcd machine already has the init mark.
 func etcdJoinServerMissing(controlPlane *rkev1.RKEControlPlane, clusterPlan *plan.Plan) bool {
 	if controlPlane.Labels[capr.InitNodeMachineIDLabel] != "" {
 		return false
@@ -65,19 +67,24 @@ func etcdJoinServerMissing(controlPlane *rkev1.RKEControlPlane, clusterPlan *pla
 			return false
 		}
 		if joinedTo := entry.Metadata.Annotations[capr.JoinedToAnnotation]; anyPlanDataExists(entry) && joinedTo != "" &&
-			!collectAndValidateAnnotationValue(clusterPlan, hasJoinURL, capr.JoinURLAnnotation, joinedTo) {
+			!collectAndValidateAnnotationValue(clusterPlan, roleAnd(isNotDeleting, hasJoinURL), capr.JoinURLAnnotation, joinedTo) {
 			missing = true
 		}
 	}
 	return missing
 }
 
-// findInitNodeForOperation lets snapshot, certificate and encryption-key operations wait during a protected
-// hand-off. It reports no init node without an error so callers can skip the operation and allow ordinary
-// reconciliation to continue. The existing pause check still applies.
+// findInitNodeForOperation lets snapshot, certificate and encryption-key operations wait while there is no usable
+// init node: during a protected hand-off, or when a joiner's join URL has no owner (etcdJoinServerMissing), for example
+// after the init node was deleted. It reports no init node without an error so callers can skip the operation and
+// allow ordinary reconciliation to choose a proven voter or wait for restore. Otherwise it returns the plain lookup
+// and its errors. The existing pause check still applies.
 func (p *Planner) findInitNodeForOperation(rkeControlPlane *rkev1.RKEControlPlane, plan *plan.Plan) (bool, string, *planEntry, error) {
 	if target := protectedInitTarget(rkeControlPlane, plan); target != nil {
 		logrus.Infof("[planner] rkecluster %s/%s: deferring operation while init node %s is handing off to its replacement", rkeControlPlane.Namespace, rkeControlPlane.Name, target.Machine.Name)
+		return false, "", nil, nil
+	}
+	if etcdJoinServerMissing(rkeControlPlane, plan) {
 		return false, "", nil, nil
 	}
 	return p.findInitNode(rkeControlPlane, plan)

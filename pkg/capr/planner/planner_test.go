@@ -132,6 +132,7 @@ func TestProcessWaitsForRestoreWhenEtcdJoinServerMissing(t *testing.T) {
 		existingInit   bool
 		fixedInit      bool
 		restoreRestart bool
+		pending        string
 		wantInit       string
 		wantWrites     []string
 	}{
@@ -146,13 +147,23 @@ func TestProcessWaitsForRestoreWhenEtcdJoinServerMissing(t *testing.T) {
 		{name: "protected deleting owner uses normal handoff", bURL: "https://b:9345", deletingOwner: true, oldMarked: true,
 			voters: []*apisv3.Node{voterNode("b-uid", true)}, voterLookups: 1,
 			wantInit: "b", wantWrites: []string{"b-machine-plan", "old-machine-plan"}},
-		{name: "deleting owner without init mark still owns URL", bURL: "https://b:9345", deletingOwner: true,
-			wantInit: "b", wantWrites: []string{"b-machine-plan"}},
+		{name: "deleting owner without init mark waits for restore", bURL: "https://b:9345", deletingOwner: true, voterLookups: 1},
+		{name: "deleting owner without init mark promotes only proven voter", bURL: "https://b:9345", addC: true, deletingOwner: true,
+			voters: []*apisv3.Node{voterNode("c-uid", true)}, voterLookups: 2,
+			wantInit: "c", wantWrites: []string{"c-machine-plan"}},
 		{name: "existing init keeps its mark despite stale joined-to", bURL: "https://b:9345", existingInit: true, wantInit: "b"},
 		{name: "fixed init keeps designated selection", bURL: "https://b:9345", addC: true, fixedInit: true,
 			wantInit: "c", wantWrites: []string{"c-machine-plan"}},
 		{name: "restore restart uses ordinary election", bURL: "https://b:9345", addC: true, restoreRestart: true,
 			wantInit: "b", wantWrites: []string{"b-machine-plan"}},
+		{name: "pending snapshot promotes proven voter", pending: "snapshot", bURL: "https://b:9345", addC: true,
+			voters: []*apisv3.Node{voterNode("c-uid", true)}, voterLookups: 2,
+			wantInit: "c", wantWrites: []string{"c-machine-plan"}},
+		{name: "pending snapshot waits for restore", pending: "snapshot", bURL: "https://b:9345", voterLookups: 1},
+		{name: "pending certificate rotation promotes proven voter", pending: "certificate rotation", bURL: "https://b:9345", addC: true,
+			voters: []*apisv3.Node{voterNode("c-uid", true)}, voterLookups: 2,
+			wantInit: "c", wantWrites: []string{"c-machine-plan"}},
+		{name: "pending certificate rotation waits for restore", pending: "certificate rotation", bURL: "https://b:9345", voterLookups: 1},
 	}
 
 	for _, tt := range tests {
@@ -241,6 +252,22 @@ func TestProcessWaitsForRestoreWhenEtcdJoinServerMissing(t *testing.T) {
 			status := rkev1.RKEControlPlaneStatus{}
 			capr.Bootstrapped.True(&status)
 			capr.Stable.True(&status)
+			if tt.pending != "" {
+				// The previous pass waited for the hand-off, so Ready is Unknown and the pending request is in spec and status.
+				status.Initialization.ControlPlaneInitialized = ptr.To(true)
+				capr.Ready.SetStatus(&status, "Unknown")
+				switch tt.pending {
+				case "snapshot":
+					snapshot := &rkev1.ETCDSnapshotCreate{Generation: 1}
+					controlPlane.Spec.ETCDSnapshotCreate = snapshot
+					status.ETCDSnapshotCreate = snapshot.DeepCopy()
+					status.ETCDSnapshotCreatePhase = rkev1.ETCDSnapshotPhaseStarted
+				case "certificate rotation":
+					controlPlane.Spec.RotateCertificates = &rkev1.RotateCertificates{Generation: 1}
+				}
+				// The snapshot and certificate paths read controlPlane.Status, so keep it in sync with the Process argument.
+				controlPlane.Status = *status.DeepCopy()
+			}
 			if tt.restoreRestart {
 				loaded, _, err := mp.planner.store.Load(cluster, controlPlane)
 				require.NoError(t, err)
@@ -262,6 +289,14 @@ func TestProcessWaitsForRestoreWhenEtcdJoinServerMissing(t *testing.T) {
 				default:
 					require.ErrorIs(t, err, generic.ErrSkip)
 				}
+			}
+			switch tt.pending {
+			case "snapshot":
+				require.Equal(t, rkev1.ETCDSnapshotPhaseStarted, status.ETCDSnapshotCreatePhase, "pending snapshot request must stay in Started")
+				require.NotNil(t, controlPlane.Spec.ETCDSnapshotCreate, "pending snapshot request must be kept")
+			case "certificate rotation":
+				require.NotNil(t, controlPlane.Spec.RotateCertificates, "pending certificate rotation request must be kept")
+				require.Zero(t, status.CertificateRotationGeneration, "pending certificate rotation must not record its generation as complete")
 			}
 			require.Equal(t, tt.wantWrites, append([]string(nil), (*updates)...))
 			for _, machine := range machines {

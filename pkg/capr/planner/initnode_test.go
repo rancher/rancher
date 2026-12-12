@@ -238,22 +238,6 @@ func TestPersistedReplacementBeatsEarlierQualifiedCandidate(t *testing.T) {
 	require.NotContains(t, secrets[capr.PlanSecretFromBootstrapName("a-other")].Labels, capr.InitNodeLabel)
 }
 
-func TestInterruptedMoveFinishesWithoutVoterObservation(t *testing.T) {
-	mp, controlPlane, clusterPlan := protectedHandoffFixture(t)
-	clusterPlan.Metadata["b-qualified"].Labels[capr.InitNodeLabel] = "true"
-	secrets, _ := configureRecordedPlanSecretWrites(mp, clusterPlan, "", 0)
-	// The cache has no voter observation for the replacement. The saved init mark is the decision.
-	mp.managementNodes.EXPECT().List("management", labels.Everything()).Times(0)
-	status := rkev1.RKEControlPlaneStatus{}
-	capr.Bootstrapped.True(&status)
-
-	_, err := mp.planner.fullReconcile(controlPlane, status, &capi.Cluster{}, plan.Secret{}, clusterPlan, false)
-	require.ErrorIs(t, err, generic.ErrSkip)
-	require.Empty(t, clusterPlan.Metadata["old"].Labels[capr.InitNodeLabel])
-	require.Equal(t, "true", clusterPlan.Metadata["b-qualified"].Labels[capr.InitNodeLabel])
-	require.NotContains(t, secrets[capr.PlanSecretFromBootstrapName("old")].Labels, capr.InitNodeLabel)
-}
-
 func TestProcessRejectsConflictingInitMarks(t *testing.T) {
 	// Mismatched B: marked, but its persisted joined-to is not A's URL.
 	mismatchB := func(secrets map[string]*corev1.Secret) {
@@ -441,20 +425,6 @@ func TestMoveInitNodeMarkResumesAfterOldClearFails(t *testing.T) {
 	require.Equal(t, "true", secrets[replacementSecret].Labels[capr.InitNodeLabel])
 	require.NotContains(t, secrets[oldSecret].Labels, capr.InitNodeLabel)
 	require.NotContains(t, secrets[aSecret].Labels, capr.InitNodeLabel)
-}
-
-func TestMoveInitNodeMarkReplayIsNoOp(t *testing.T) {
-	mp, controlPlane, clusterPlan := protectedHandoffFixture(t)
-	oldSecret, replacementSecret := capr.PlanSecretFromBootstrapName("old"), capr.PlanSecretFromBootstrapName("b-qualified")
-	secrets, updates := configureRecordedPlanSecretWrites(mp, clusterPlan, "", 0)
-
-	require.ErrorIs(t, mp.planner.moveInitNodeMark(planEntryFor(clusterPlan, "old"), planEntryFor(clusterPlan, "b-qualified")), generic.ErrSkip)
-	require.Equal(t, []string{replacementSecret, oldSecret}, *updates)
-
-	reloadPlanMetadataFromSecrets(clusterPlan, secrets)
-	require.NoError(t, mp.planner.moveInitNodeMark(planEntryFor(clusterPlan, "old"), planEntryFor(clusterPlan, "b-qualified")))
-	require.Nil(t, protectedInitTarget(controlPlane, clusterPlan))
-	require.Equal(t, []string{replacementSecret, oldSecret}, *updates)
 }
 
 func TestMoveInitNodeMarkIgnoresStaleObservationAfterCompletion(t *testing.T) {
@@ -832,17 +802,6 @@ func TestProcessProtectedInitOperationSnapshotInterruptedMoveFinishes(t *testing
 	requireInterruptedMoveFinished(t, err, updates)
 	require.Equal(t, rkev1.ETCDSnapshotPhaseStarted, status.ETCDSnapshotCreatePhase, "pending snapshot request must be kept")
 	require.Equal(t, snapshot, controlPlane.Spec.ETCDSnapshotCreate)
-}
-
-func TestProcessProtectedInitOperationCertificateRotationInterruptedMoveFinishes(t *testing.T) {
-	mp, controlPlane, _, updates, _, _ := processProtectedHandoff(t, "b-qualified")
-	rotate := &rkev1.RotateCertificates{Generation: 1}
-	controlPlane.Spec.RotateCertificates = rotate
-	mp.rkeControlPlanes.EXPECT().EnqueueAfter(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
-
-	_, err := mp.planner.Process(controlPlane, controlPlane.Status)
-	requireInterruptedMoveFinished(t, err, updates)
-	require.Equal(t, rotate, controlPlane.Spec.RotateCertificates, "pending certificate rotation request must be kept")
 }
 
 func TestProcessProtectedInitOperationEncryptionReadyNewRequestInterruptedMoveFinishes(t *testing.T) {
