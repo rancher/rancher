@@ -18,6 +18,7 @@ import (
 )
 
 const (
+	clusterByUID         = "autoscaler.clusterByUID"
 	renewalCheckInterval = 24 * time.Hour
 	renewalThreshold     = 7 * 24 * time.Hour
 )
@@ -90,21 +91,44 @@ func (h *autoscalerHandler) findAutoscalerTokens() ([]v3.Token, error) {
 	return tokenList.Items, nil
 }
 
-// renewToken creates a new token to replace an expired one.
-// It deletes the old token, generates a new token with the same user ID and cluster name,
-// updates the associated kubeconfig secret with the new token, and ensures the
-// cluster-autoscaler helm chart is redeployed with the updated kubeconfig.
-// Returns an error if any step in the renewal process fails.
-func (h *autoscalerHandler) renewToken(token *v3.Token) error {
-	// Delete the old token
-	err := h.tokenClient.Delete(token.Name, &metav1.DeleteOptions{})
-	if err != nil && !apierrors.IsNotFound(err) {
-		return fmt.Errorf("failed to delete old token %s: %w", token.Name, err)
-	}
+func clusterByUIDIndex(cluster *capi.Cluster) ([]string, error) {
+	return []string{string(cluster.UID)}, nil
+}
 
-	newToken, err := generateToken(token.UserID, token.Labels[capi.ClusterNameLabel], token.OwnerReferences)
+// Resolve the owner before revoking the token. CAPI Clusters need not carry
+// the cluster-name label and their names are only unique within a namespace.
+func (h *autoscalerHandler) renewalCluster(token *v3.Token) (*capi.Cluster, error) {
+	owner := metav1.GetControllerOf(token)
+	if owner == nil || owner.UID == "" {
+		return nil, fmt.Errorf("autoscaler token %s has no controller UID", token.Name)
+	}
+	clusters, err := h.capiClusterCache.GetByIndex(clusterByUID, string(owner.UID))
+	if err != nil {
+		return nil, fmt.Errorf("failed to look up cluster for token %s: %w", token.Name, err)
+	}
+	if len(clusters) != 1 || clusters[0].Name != owner.Name {
+		return nil, fmt.Errorf("could not identify cluster %s (UID %s) for token %s", owner.Name, owner.UID, token.Name)
+	}
+	if owner.Name != token.Labels[capi.ClusterNameLabel] {
+		return nil, fmt.Errorf("cluster name label on token %s does not match owner %s", token.Name, owner.Name)
+	}
+	return clusters[0], nil
+}
+
+func (h *autoscalerHandler) renewToken(token *v3.Token) error {
+	capiCluster, err := h.renewalCluster(token)
 	if err != nil {
 		return err
+	}
+	newToken, err := generateToken(token.UserID, capiCluster.Name, token.OwnerReferences)
+	if err != nil {
+		return err
+	}
+
+	// The replacement token reuses the old token's name.
+	err = h.tokenClient.Delete(token.Name, &metav1.DeleteOptions{})
+	if err != nil && !apierrors.IsNotFound(err) {
+		return fmt.Errorf("failed to delete old token %s: %w", token.Name, err)
 	}
 
 	newToken, err = h.tokenClient.Create(newToken)
@@ -112,36 +136,18 @@ func (h *autoscalerHandler) renewToken(token *v3.Token) error {
 		return fmt.Errorf("failed to create renewed token: %w", err)
 	}
 
-	// Update the kubeconfig secret with the new token
-	clusterName := token.Labels[capi.ClusterNameLabel]
-
-	// Find the capi cluster to update the secret
-	// Since clusters are cluster-scoped, we use "" as namespace and filter by label selector
-	clusters, err := h.capiClusterCache.List("", labels.SelectorFromSet(labels.Set{
-		capi.ClusterNameLabel: clusterName,
-	}))
-
-	if err != nil {
-		logrus.Errorf("[autoscaler] Failed to list clusters for token %s: %v", newToken.Name, err)
-		return fmt.Errorf("failed to list clusters for token %s: %v", newToken.Name, err)
-	} else if len(clusters) == 0 {
-		logrus.Errorf("[autoscaler] No cluster found for token %s with name %s", newToken.Name, clusterName)
-		return fmt.Errorf("no cluster found for token %s with name %s", newToken.Name, clusterName)
-	} else if len(clusters) > 1 {
-		logrus.Errorf("[autoscaler] Multiple clusters found for token %s with name %s: %d clusters found", newToken.Name, clusterName, len(clusters))
-		return fmt.Errorf("multiple clusters found for token %s with name %s: %d clusters found", newToken.Name, clusterName, len(clusters))
-	}
-
-	// Use the single matching capiCluster to update the secret
-	capiCluster := clusters[0]
 	kubeconfig, err := h.updateKubeConfigSecretWithToken(capiCluster, fmt.Sprintf("%s:%s", token.UserID, newToken.Token))
 	if err != nil {
 		logrus.Errorf("[autoscaler] Failed to update kubeconfig secret for cluster %s/%s: %v", capiCluster.Namespace, capiCluster.Name, err)
 		return fmt.Errorf("failed to update kubeconfig secret for cluster %s/%s: %v", capiCluster.Namespace, capiCluster.Name, err)
 	}
 
-	// then re-rollout the cluster-autoscaler helm chart with the new kubeconfig resource version
-	err = h.ensureFleetHelmOp(capiCluster, kubeconfig.ResourceVersion, 1)
+	// Rolling out the new kubeconfig must not resume a paused autoscaler.
+	replicas := 1
+	if autoscalingPaused(capiCluster) {
+		replicas = 0
+	}
+	err = h.ensureFleetHelmOp(capiCluster, kubeconfig.ResourceVersion, replicas)
 	if err != nil {
 		return err
 	}
