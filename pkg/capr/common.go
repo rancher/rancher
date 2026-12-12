@@ -53,6 +53,7 @@ const (
 	DrainDoneAnnotation                        = "rke.cattle.io/drain-done"
 	DrainErrorAnnotation                       = "rke.cattle.io/drain-error"
 	EtcdRoleLabel                              = "rke.cattle.io/etcd-role"
+	EtcdIsVoterCondition                       = corev1.NodeConditionType("EtcdIsVoter")
 	ForceRemoveEtcdAnnotation                  = "rke.cattle.io/etcd-force-remove"
 	HostnameLengthLimitAnnotation              = "rke.cattle.io/hostname-length-limit"
 	InitNodeLabel                              = "rke.cattle.io/init-node"
