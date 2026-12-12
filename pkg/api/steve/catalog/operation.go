@@ -1,14 +1,17 @@
 package catalog
 
 import (
+	"errors"
 	"net/http"
 
+	"github.com/rancher/apiserver/pkg/apierror"
 	"github.com/rancher/apiserver/pkg/types"
 	catalogtypes "github.com/rancher/rancher/pkg/api/steve/catalog/types"
 	catalog "github.com/rancher/rancher/pkg/apis/catalog.cattle.io/v1"
 	"github.com/rancher/rancher/pkg/catalogv2/helmop"
 	"github.com/rancher/rancher/pkg/settings"
 	"github.com/rancher/wrangler/v3/pkg/schemas/validation"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
 	schema2 "k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apiserver/pkg/endpoints/request"
@@ -79,6 +82,8 @@ func (o *operation) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 	case "logs":
 		err = o.ops.Log(apiRequest.Response, apiRequest.Request,
 			apiRequest.Namespace, apiRequest.Name)
+	default:
+		err = chartActionError(err)
 	}
 
 	if err != nil {
@@ -97,6 +102,22 @@ func (o *operation) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 			OperationNamespace: op.Namespace,
 		},
 	})
+}
+
+// The API error writer treats unconverted Kubernetes errors as HTTP 500.
+func chartActionError(err error) error {
+	var statusErr apierrors.APIStatus
+	if !errors.As(err, &statusErr) {
+		return err
+	}
+	status := statusErr.Status()
+	if status.Code < http.StatusBadRequest || status.Code > 599 {
+		return err
+	}
+	return apierror.NewAPIError(validation.ErrorCode{
+		Status: int(status.Code),
+		Code:   string(status.Reason),
+	}, status.Message)
 }
 
 // OnAdd is registered as a callback of a Kubernetes Informer.
