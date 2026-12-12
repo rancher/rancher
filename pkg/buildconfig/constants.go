@@ -19,8 +19,8 @@ const (
 	PartnerChartDefaultBranch = "main"
 	RemoteDialerProxyVersion  = "111.0.2+up0.9.2-rc.1"
 	Rke2ChartDefaultBranch    = "main"
-	SystemAgentVersion        = "v0.16.0"
+	SystemAgentVersion        = "v0.16.1-rc.3"
 	TurtlesVersion            = "111.0.1+up0.28.1"
 	WebhookVersion            = "111.0.2+up0.12.2-rc.2"
-	WinsAgentVersion          = "v0.16.0"
+	WinsAgentVersion          = "v0.16.1-rc.0"
 )
