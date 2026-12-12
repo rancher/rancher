@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Optional Rancher Machine tag; used only by the machine update.'
+        description: 'Optional release tag; select the machine, system-agent, or wins target.'
         required: false
         type: string
       target:
-        description: 'Select which updatecli workflow to run or `all` to run all updates.'
+        description: 'Select which updatecli workflow to run or `all` to run active updates.'
         required: true
         default: 'all'
         type: choice
@@ -21,7 +21,8 @@ on:
           - 'k8s'
           - 'harvester-docker-machine'
           - 'machine'
-          - 'wins-system-agent'
+          - 'system-agent'
+          - 'wins'
 
 permissions:
   contents: write
@@ -34,6 +35,12 @@ jobs:
     timeout-minutes: 120
     if: github.ref == 'refs/heads/release/v2.14'
     steps:
+      - name: Validate inputs
+        if: inputs.tag != '' && inputs.target == 'all'
+        run: |
+          echo "::error::A release tag is not compatible with multiple targets"
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
 
@@ -84,7 +91,7 @@ jobs:
         env:
           UPDATECLI_GITHUB_ACTOR: ${{ github.actor }}
           UPDATECLI_GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-          MACHINE_RELEASE_TAG: ${{ inputs.tag }}
+          TAG: ${{ inputs.tag }}
         run: |
           # Never use '--debug' or 'manifest show' options, because they will
           # leak the GH token.

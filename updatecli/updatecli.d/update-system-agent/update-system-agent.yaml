@@ -1,0 +1,204 @@
+name: '{{ .system_agent.manifest }}'
+pipelineid: '{{ .system_agent.pipelineid }}'
+
+scms:
+  default:
+    kind: github
+    spec:
+      owner: '{{ .scm.owner }}'
+      repository: '{{ .scm.repo }}'
+      branch: '{{ .scm.branch }}'
+      user: '{{ .scm.user }}'
+      email: '{{ .scm.email }}'
+      username: '{{ .scm.username }}'
+      token: '{{ requiredEnv .scm.token }}'
+      commitusingapi: {{ .scm.commitusingapi }}
+      commitmessage:
+        squash: {{ .scm.commitmessage.squash }}
+        type: '{{ .system_agent.commitmessage.type }}'
+        scope: '{{ .system_agent.commitmessage.scope }}'
+        title: 'Bump system-agent to {{ source "system-agent-release" }}'
+        body: 'Bumps system-agent from `{{ source "system-agent-current-version" }}` to `{{ source "system-agent-release" }}`.'
+
+actions:
+  rancher-pr:
+    kind: github/pullrequest
+    scmid: 'default'
+    spec:
+      labels:
+        - 'dependencies'
+      reviewers:
+        - 'rancher/rancher-team-2-hostbusters-dev'
+      mergemethod: '{{ .scm.mergemethod }}'
+      title: '[{{ .scm.branch }}] Bump system-agent to {{ source "system-agent-release" }}'
+      description: 'Bump system-agent to {{ source "system-agent-release" }}.'
+
+sources:
+  system-agent-current-base-version:
+    name: 'Get base system-agent version (without pre-release suffix) from package/Dockerfile'
+    kind: file
+    scmid: 'default'
+    spec:
+      file: 'package/Dockerfile'
+      matchpattern: 'ENV[\s\t]+CATTLE_SYSTEM_AGENT_VERSION[=\s]\S+'
+    transformers:
+      - find: 'v\d+\.\d+\.\d+'
+
+  system-agent-current-version:
+    name: 'Get current system-agent version (with pre-release suffix) from package/Dockerfile'
+    kind: file
+    scmid: 'default'
+    spec:
+      file: 'package/Dockerfile'
+      matchpattern: 'ENV[\s\t]+CATTLE_SYSTEM_AGENT_VERSION[=\s]\S+'
+    transformers:
+      - find: 'v\d+\.\d+\.\d+\S*'
+
+  system-agent-release:
+    name: 'Get requested or latest upstream system-agent version'
+    kind: shell
+    dependson:
+      - 'system-agent-current-base-version'
+    spec:
+      environments:
+        - name: 'TAG'
+      command: |
+        if [ -n "${TAG}" ]; then
+          if ! git check-ref-format --allow-onelevel "refs/tags/${TAG}"; then
+            echo "Invalid system-agent tag: ${TAG}" >&2
+            exit 1
+          fi
+          git ls-remote --exit-code --tags https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}.git "refs/tags/${TAG}" > /dev/null ||
+            { echo "system-agent tag does not exist: ${TAG}" >&2; exit 1; }
+          printf '%s\n' "${TAG}"
+        else
+          base_version='{{ source "system-agent-current-base-version" }}'
+          base_minor="${base_version%.*}"
+          tags="$(git ls-remote --tags https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}.git)" || {
+            echo "Failed to fetch system-agent tags" >&2
+            exit 1
+          }
+          matching_tags="$(
+            printf '%s\n' "${tags}" |
+            cut -f2 | sed -E 's#refs/tags/##; s/\^\{\}$//' |
+            sort -u | bash updatecli/scripts/filter-release-tags.sh "${base_minor}"
+          )"
+          latest_core="$(printf '%s\n' "${matching_tags}" | sed -E 's/-.*$//' | sort -V | tail -1)"
+          latest_tag="$(printf '%s\n' "${matching_tags}" | grep -F -x "${latest_core}" || true)"
+          if [ -z "${latest_tag}" ]; then
+            latest_tag="$(printf '%s\n' "${matching_tags}" | grep -E "^${latest_core}-" | sort -V | tail -1)"
+          fi
+          if [ -z "${latest_tag}" ]; then
+            echo "No matching system-agent tags found for ${base_minor}.x" >&2
+            exit 1
+          fi
+          printf '%s\n' "${latest_tag}"
+        fi
+
+  system-agent-checksum-amd64:
+    name: 'Get sha256 for rancher-system-agent-amd64 from {{ source "system-agent-release" }}'
+    kind: shell
+    dependson:
+      - 'system-agent-release'
+    spec:
+      shell: bash
+      command: 'set -o pipefail; curl -fsSL "https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}/releases/download/{{ source "system-agent-release" }}/sha256sum.txt" | grep -E "^[[:xdigit:]]{64} +rancher-system-agent-amd64$" | cut -d " " -f1'
+
+  system-agent-checksum-arm64:
+    name: 'Get sha256 for rancher-system-agent-arm64 from {{ source "system-agent-release" }}'
+    kind: shell
+    dependson:
+      - 'system-agent-release'
+    spec:
+      shell: bash
+      command: 'set -o pipefail; curl -fsSL "https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}/releases/download/{{ source "system-agent-release" }}/sha256sum.txt" | grep -E "^[[:xdigit:]]{64} +rancher-system-agent-arm64$" | cut -d " " -f1'
+
+  system-agent-checksum-install:
+    name: 'Get sha256 for install.sh from {{ source "system-agent-release" }}'
+    kind: shell
+    dependson:
+      - 'system-agent-release'
+    spec:
+      shell: bash
+      command: 'set -o pipefail; curl -fsSL "https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}/releases/download/{{ source "system-agent-release" }}/sha256sum.txt" | grep -E "^[[:xdigit:]]{64} +install[.]sh$" | cut -d " " -f1'
+
+  system-agent-checksum-uninstall:
+    name: 'Get sha256 for system-agent-uninstall.sh from {{ source "system-agent-release" }}'
+    kind: shell
+    dependson:
+      - 'system-agent-release'
+    spec:
+      shell: bash
+      command: 'set -o pipefail; curl -fsSL "https://github.com/{{ .repos.system_agent.owner }}/{{ .repos.system_agent.repo }}/releases/download/{{ source "system-agent-release" }}/sha256sum.txt" | grep -E "^[[:xdigit:]]{64} +system-agent-uninstall[.]sh$" | cut -d " " -f1'
+
+conditions:
+  check-dockerfile-system-agent-version:
+    name: 'Check if ENV CATTLE_SYSTEM_AGENT_VERSION is set in Dockerfile'
+    kind: file
+    scmid: 'default'
+    disablesourceinput: true
+    spec:
+      files:
+        - 'package/Dockerfile'
+      matchpattern: '(?:ENV|ARG)[\s\t]+CATTLE_SYSTEM_AGENT_VERSION[=\s]\S+'
+
+targets:
+  update-dockerfile-system-agent-checksum-amd64:
+    name: 'Update ENV CATTLE_SYSTEM_AGENT_CHECKSUM_amd64 in Dockerfile'
+    kind: file
+    scmid: 'default'
+    sourceid: 'system-agent-checksum-amd64'
+    spec:
+      file: 'package/Dockerfile'
+      matchpattern: '(ENV|ARG)[\s\t]+CATTLE_SYSTEM_AGENT_CHECKSUM_amd64[=\s]\S+'
+      replacepattern: '$1 CATTLE_SYSTEM_AGENT_CHECKSUM_amd64={{ source "system-agent-checksum-amd64" }}'
+
+  update-dockerfile-system-agent-checksum-arm64:
+    name: 'Update ENV CATTLE_SYSTEM_AGENT_CHECKSUM_arm64 in Dockerfile'
+    kind: file
+    scmid: 'default'
+    sourceid: 'system-agent-checksum-arm64'
+    spec:
+      file: 'package/Dockerfile'
+      matchpattern: '(ENV|ARG)[\s\t]+CATTLE_SYSTEM_AGENT_CHECKSUM_arm64[=\s]\S+'
+      replacepattern: '$1 CATTLE_SYSTEM_AGENT_CHECKSUM_arm64={{ source "system-agent-checksum-arm64" }}'
+
+  update-dockerfile-system-agent-checksum-install:
+    name: 'Update ENV CATTLE_SYSTEM_AGENT_CHECKSUM_install in Dockerfile'
+    kind: file
+    scmid: 'default'
+    sourceid: 'system-agent-checksum-install'
+    spec:
+      file: 'package/Dockerfile'
+      matchpattern: '(ENV|ARG)[\s\t]+CATTLE_SYSTEM_AGENT_CHECKSUM_install[=\s]\S+'
+      replacepattern: '$1 CATTLE_SYSTEM_AGENT_CHECKSUM_install={{ source "system-agent-checksum-install" }}'
+
+  update-dockerfile-system-agent-checksum-uninstall:
+    name: 'Update ENV CATTLE_SYSTEM_AGENT_CHECKSUM_uninstall in Dockerfile'
+    kind: file
+    scmid: 'default'
+    sourceid: 'system-agent-checksum-uninstall'
+    spec:
+      file: 'package/Dockerfile'
+      matchpattern: '(ENV|ARG)[\s\t]+CATTLE_SYSTEM_AGENT_CHECKSUM_uninstall[=\s]\S+'
+      replacepattern: '$1 CATTLE_SYSTEM_AGENT_CHECKSUM_uninstall={{ source "system-agent-checksum-uninstall" }}'
+
+  update-dockerfile-system-agent-release:
+    name: 'Update ENV CATTLE_SYSTEM_AGENT_VERSION to {{ source "system-agent-release" }} in Dockerfile'
+    kind: file
+    scmid: 'default'
+    sourceid: 'system-agent-release'
+    spec:
+      file: 'package/Dockerfile'
+      matchpattern: '(ENV|ARG)[\s\t]+CATTLE_SYSTEM_AGENT_VERSION[=\s]\S+'
+      replacepattern: '$1 CATTLE_SYSTEM_AGENT_VERSION={{ source "system-agent-release" }}'
+
+  update-pkg-settings-system-agent-release:
+    name: 'Update system-agent to {{ source "system-agent-release" }} in pkg/settings/setting.go'
+    kind: file
+    scmid: 'default'
+    sourceid: 'system-agent-release'
+    spec:
+      file: 'pkg/settings/setting.go'
+      matchpattern: 'https://github.com/rancher/system-agent/releases/download/v\S+/install.sh'
+      replacepattern: 'https://github.com/rancher/system-agent/releases/download/{{ source "system-agent-release" }}/install.sh'
