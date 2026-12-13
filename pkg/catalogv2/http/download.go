@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -162,6 +163,23 @@ func DownloadIndex(secret *corev1.Secret, repoURL string, caBundle []byte, insec
 
 	if index.APIVersion == "" {
 		return nil, repo.ErrNoAPIVersion
+	}
+
+	// Unlike Helm's LoadIndexFile, unmarshalling directly leaves empty
+	// entries in the index. SortEntries requires each version to have metadata.
+	for name, versions := range index.Entries {
+		valid := slices.DeleteFunc(versions, func(v *repo.ChartVersion) bool {
+			return v == nil || v.Metadata == nil
+		})
+		if len(valid) == len(versions) {
+			continue
+		}
+		logrus.Warnf("Skipping %d empty chart version(s) for %q", len(versions)-len(valid), name)
+		if len(valid) == 0 {
+			delete(index.Entries, name)
+		} else {
+			index.Entries[name] = valid
+		}
 	}
 
 	return index, nil
