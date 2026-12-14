@@ -2,22 +2,17 @@ package machineconfigcleanup
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	v3apis "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/cluster"
 	"github.com/rancher/rancher/pkg/controllers/capr/dynamicschema"
-	crt "github.com/rancher/rancher/pkg/controllers/dashboard/clusterregistrationtoken"
 	"github.com/rancher/rancher/pkg/features"
 	"github.com/rancher/rancher/pkg/fleet"
-	v3 "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
 	image2 "github.com/rancher/rancher/pkg/image"
 	"github.com/rancher/rancher/pkg/settings"
-	"github.com/rancher/rancher/pkg/systemtemplate"
 	"github.com/rancher/rancher/pkg/wrangler"
 	"github.com/rancher/wrangler/v3/pkg/apply"
-	corecontrollers "github.com/rancher/wrangler/v3/pkg/generated/controllers/core/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -26,9 +21,7 @@ import (
 )
 
 type handler struct {
-	clusterRegistrationTokens v3.ClusterRegistrationTokenCache
-	secretCache               corecontrollers.SecretCache
-	apply                     apply.Apply
+	apply apply.Apply
 }
 
 func Register(ctx context.Context, clients *wrangler.CAPIContext) {
@@ -39,8 +32,6 @@ func Register(ctx context.Context, clients *wrangler.CAPIContext) {
 			clients.RBAC.ClusterRoleBinding(),
 			clients.Core.ServiceAccount(),
 			clients.Core.ConfigMap()),
-		clusterRegistrationTokens: clients.Mgmt.ClusterRegistrationToken().Cache(),
-		secretCache:               clients.Core.Secret().Cache(),
 	}
 
 	clients.Mgmt.ClusterRegistrationToken().OnChange(ctx, "cluster-registration-token", h.onChange)
@@ -55,26 +46,15 @@ func Register(ctx context.Context, clients *wrangler.CAPIContext) {
 // new machine configurations added post-startup are included. It also collects the
 // list of namespaces where these machine configurations are created, the `fleetWorkspaceName`
 // field of the provisioning cluster object could point to any namespace within the local cluster.
-//
-// The logic is triggered on every update to a ClusterRegistrationToken, as the job
-// requires the most recent token to run `kubectl` successfully.
 func (h *handler) onChange(_ string, obj *v3apis.ClusterRegistrationToken) (_ *v3apis.ClusterRegistrationToken, err error) {
 	if obj == nil || obj.Namespace != "local" || obj.DeletionTimestamp != nil || obj.Status.TokenSecretName == "" {
 		return obj, nil
 	}
 
-	token, err := crt.GetTokenFromSecret(h.secretCache, obj)
-	if errors.Is(err, crt.ErrTokenNotReady) {
-		return obj, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-
 	if err := h.apply.
 		WithSetID("rke2-machine-config-cleanup").
 		WithDynamicLookup().
-		WithNoDelete().ApplyObjects(cleanupObjects(token)...); err != nil {
+		ApplyObjects(cleanupObjects()...); err != nil {
 		return nil, err
 	}
 
@@ -88,14 +68,12 @@ func (h *handler) onChange(_ string, obj *v3apis.ClusterRegistrationToken) (_ *v
 // features.MCM will be disabled (and Harvester local does not have machine configs due to custom clusters), which is
 // why the "fleet-local" cluster is used for this cronjob as it should always exist (as opposed to "fleet-default",
 // which is absent for Harvester).
-func cleanupObjects(token string) []runtime.Object {
+func cleanupObjects() []runtime.Object {
 	// Check features.ProvisioningV2 to be explicit, even though it's checked when registering.
 	if !features.ProvisioningV2.Enabled() || !features.RKE2.Enabled() {
 		return []runtime.Object{}
 	}
 
-	url := settings.ServerURL.Get()
-	ca := systemtemplate.CAChecksum()
 	image := image2.Resolve(settings.AgentImage.Get())
 
 	// Use fleet-local namespace as it's guaranteed to exist.
@@ -212,20 +190,6 @@ func cleanupObjects(token string) []runtime.Object {
 									SecurityContext: &corev1.SecurityContext{
 										RunAsUser:  &[]int64{65534}[0],
 										RunAsGroup: &[]int64{65534}[0],
-									},
-									Env: []corev1.EnvVar{
-										{
-											Name:  "CATTLE_SERVER",
-											Value: url,
-										},
-										{
-											Name:  "CATTLE_CA_CHECKSUM",
-											Value: ca,
-										},
-										{
-											Name:  "CATTLE_TOKEN",
-											Value: token,
-										},
 									},
 									Command: []string{"/bin/sh"},
 									Args:    []string{"/helper/cleanup.sh"},
