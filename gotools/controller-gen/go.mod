@@ -2,7 +2,7 @@ module github.com/rancher/rancher/gotools/controller-gen
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 tool sigs.k8s.io/controller-tools/cmd/controller-gen
 
