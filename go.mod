@@ -119,20 +119,20 @@ require (
 	github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring v0.94.2
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
-	github.com/rancher/aks-operator v1.16.1-rc.1
-	github.com/rancher/ali-operator v1.16.1-rc.2
+	github.com/rancher/aks-operator v1.16.1
+	github.com/rancher/ali-operator v1.16.1
 	github.com/rancher/apiserver v0.10.2
 	github.com/rancher/channelserver v0.12.1
 	github.com/rancher/cluster-api-provider-rke2 v0.27.1
 	github.com/rancher/dynamiclistener v0.10.2
-	github.com/rancher/eks-operator v1.16.1-rc.2
-	github.com/rancher/fleet/pkg/apis v0.17.1-rc.1
-	github.com/rancher/fleet/pkg/helmvalues v0.17.1-rc.1
-	github.com/rancher/gke-operator v1.16.1-rc.1
+	github.com/rancher/eks-operator v1.16.1
+	github.com/rancher/fleet/pkg/apis v0.17.1
+	github.com/rancher/fleet/pkg/helmvalues v0.17.1
+	github.com/rancher/gke-operator v1.16.1
 	github.com/rancher/jsonpath v0.0.0-20250620213443-ad24535cf0c1
 	github.com/rancher/kubernetes-provider-detector v0.1.6-0.20240606163014-fcae75779379
 	github.com/rancher/lasso v0.2.10
-	github.com/rancher/machine v0.15.0-rancher146.1-rc.3
+	github.com/rancher/machine v0.15.0-rancher146.1
 	github.com/rancher/muchang v0.1.1
 	github.com/rancher/norman v0.10.2
 	github.com/rancher/rancher/pkg/apis v0.0.0-20260520140148-1f22fcaec55b
@@ -232,7 +232,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.44.1 // indirect
 	github.com/aws/smithy-go v1.28.7 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
-	github.com/beevik/etree v1.7.0 // indirect
+	github.com/beevik/etree v1.7.1 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/blang/semver/v4 v4.0.0 // indirect
 	github.com/buger/jsonparser v1.1.2 // indirect
