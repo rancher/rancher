@@ -6,11 +6,11 @@ const (
 	ChartAuditLogImage            = "rancher/mirrored-bci-micro:15.6.24.2"
 	ClusterAutoscalerChartVersion = "9.50.1"
 	CspAdapterMinVersion          = "108.0.0+up8.0.0"
-	DefaultSccOperatorImage       = "rancher/scc-operator:v0.5.5-rc.1"
 	DefaultShellVersion           = "rancher/shell:v0.6.8"
+	DefaultSccOperatorImage       = "rancher/scc-operator:v0.5.5"
 	FleetVersion                  = "108.0.14+up0.14.14"
 	ProvisioningCAPIVersion       = "108.0.0+up0.9.0"
-	RemoteDialerProxyVersion      = "108.0.7+up0.6.7-rc.1"
+	RemoteDialerProxyVersion      = "108.0.7+up0.6.7"
 	TurtlesVersion                = "108.0.10+up0.25.10"
 	WebhookVersion                = "108.0.13+up0.9.13-rc.2"
 )
