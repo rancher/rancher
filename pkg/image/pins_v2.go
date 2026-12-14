@@ -2,7 +2,6 @@ package image
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -18,24 +17,14 @@ type PinnedChart struct {
 }
 
 // PinnedCharts returns the charts that Rancher installs at an exact version, with the version that it installs.
-// The version of system-upgrade-controller is only pinned when its setting has a value: with none, Rancher installs the
-// latest one.
 func PinnedCharts() []PinnedChart {
-	pins := []PinnedChart{
+	return []PinnedChart{
 		{Name: "fleet", Version: settings.FleetVersion.Get()},
 		{Name: "rancher-webhook", Version: settings.RancherWebhookVersion.Get()},
 		{Name: "remotedialer-proxy", Version: settings.RemoteDialerProxyVersion.Get()},
 		{Name: "rancher-turtles", Version: settings.RancherTurtlesVersion.Get()},
+		{Name: "system-upgrade-controller", Version: settings.SystemUpgradeControllerChartVersion.Get()},
 	}
-	// The setting only reads its variable when Rancher runs with the settings provider, which the export does not.
-	version := os.Getenv(settings.GetEnvKey(settings.SystemUpgradeControllerChartVersion.Name))
-	if version == "" {
-		version = settings.SystemUpgradeControllerChartVersion.Get()
-	}
-	if version != "" {
-		pins = append(pins, PinnedChart{Name: "system-upgrade-controller", Version: version})
-	}
-	return pins
 }
 
 // CheckPinnedCharts checks that the version of each pinned chart is the one FetchImagesV2 reads for the Rancher
