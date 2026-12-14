@@ -16,6 +16,7 @@ import (
 
 	"helm.sh/helm/v4/pkg/downloader"
 	"helm.sh/helm/v4/pkg/getter"
+	"helm.sh/helm/v4/pkg/registry"
 	"helm.sh/helm/v4/pkg/repo/v1"
 	"sigs.k8s.io/yaml"
 )
@@ -71,11 +72,17 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("creating temporary directory: %w", err)
 	}
 	defer os.RemoveAll(cacheDir)
+
+	regClient, err := registry.NewClient()
+	if err != nil {
+		return fmt.Errorf("creating registry client: %w", err)
+	}
 	chartDownloader := downloader.ChartDownloader{
-		Out:          os.Stderr,
-		Options:      []getter.Option{getter.WithTimeout(60 * time.Second)},
-		Getters:      getter.Getters(),
-		ContentCache: cacheDir,
+		Out:            os.Stderr,
+		Options:        []getter.Option{getter.WithTimeout(60 * time.Second)},
+		Getters:        getter.Getters(),
+		RegistryClient: regClient,
+		ContentCache:   cacheDir,
 	}
 
 	for _, chart := range toDownload {
