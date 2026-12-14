@@ -129,6 +129,7 @@ var OriginMap = map[string]string{
 	"mirrored-banzaicloud-fluentd":                            "https://github.com/fluent/fluentd",
 	"mirrored-banzaicloud-logging-operator":                   "https://github.com/banzaicloud/logging-operator",
 	"mirrored-bci-micro":                                      "https://build.opensuse.org/package/show/devel:BCI:16.0/micro-image",
+	"mirrored-bci-init":                                       "https://build.opensuse.org/package/show/devel:BCI:16.0/init-image",
 	"mirrored-calico-calico":                                  "https://github.com/projectcalico/calico",
 	"mirrored-calico-third-party-cni-plugins":                 "https://github.com/projectcalico/calico",
 	"mirrored-calico-apiserver":                               "https://github.com/projectcalico/calico/tree/master/apiserver",
