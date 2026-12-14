@@ -6,7 +6,6 @@ env:
   GIT_TAG: v2.16-${{ github.sha }}-head
   HOST_ARCH: amd64
   ARCH: amd64
-  GOLANG_VERSION: '1.27'
   IMAGE: ${{ github.repository_owner }}/rancher-server
   IMAGE_AGENT: ${{ github.repository_owner }}/rancher-agent
   REPO: ${{ github.repository_owner }}
@@ -116,7 +115,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: "${{ env.GOLANG_VERSION }}"
+          go-version-file: 'go.mod'
       - name: Run Tests
         shell: bash
         env:
