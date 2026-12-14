@@ -15,7 +15,6 @@ import (
 	"github.com/rancher/rancher/pkg/cluster"
 	mgmtv3 "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/project"
-	"github.com/rancher/rancher/pkg/rbac"
 	"github.com/rancher/rancher/pkg/settings"
 	"github.com/rancher/rancher/pkg/types/config"
 	wcorev1 "github.com/rancher/wrangler/v3/pkg/generated/controllers/core/v1"
@@ -132,9 +131,11 @@ func (n *namespaceHandler) OnChange(_ string, namespace *corev1.Namespace) (*cor
 			continue
 		}
 
-		_, err := rbac.CreateOrUpdateNamespacedResource(secretCopy, n.secretClient, areSecretsSame)
+		if err := n.syncProjectScopedSecret(secretCopy); err != nil {
+			errs = errors.Join(errs, err)
+			continue
+		}
 		desiredSecrets.Insert(client.ObjectKeyFromObject(secretCopy))
-		errs = errors.Join(errs, err)
 	}
 	if errs != nil {
 		return nil, errs
@@ -497,6 +498,42 @@ func (n *namespaceHandler) getGlobalPullSecrets() ([]*corev1.Secret, error) {
 		pullSecrets = append(pullSecrets, secretCopy)
 	}
 	return pullSecrets, nil
+}
+
+// syncProjectScopedSecret creates or updates a project scoped secret copy in a project namespace.
+// Existing secrets that are not managed copies are left untouched so user-created secrets are never overwritten.
+func (n *namespaceHandler) syncProjectScopedSecret(secret *corev1.Secret) error {
+	existingSecret, err := n.secretClient.Get(secret.Namespace, secret.Name, metav1.GetOptions{})
+	if err != nil {
+		if !apierrors.IsNotFound(err) {
+			return fmt.Errorf("failed to get Secret %s in namespace %s: %w", secret.Name, secret.Namespace, err)
+		}
+		if _, err := n.secretClient.Create(secret); err != nil {
+			return fmt.Errorf("failed to create Secret %s in namespace %s: %w", secret.Name, secret.Namespace, err)
+		}
+		return nil
+	}
+
+	if !isProjectScopedSecretCopy(existingSecret) {
+		logrus.Warnf("Skipping project scoped secret %s in namespace %s: a secret with this name already exists and is not managed by Rancher", secret.Name, secret.Namespace)
+		return nil
+	}
+
+	if !areSecretsSame(existingSecret, secret) {
+		logrus.Infof("Secret %s in namespace %s needs to be updated", secret.Name, secret.Namespace)
+		if _, err := n.secretClient.Update(secret); err != nil {
+			return fmt.Errorf("failed to update Secret %s in namespace %s: %w", secret.Name, secret.Namespace, err)
+		}
+	}
+	return nil
+}
+
+// isProjectScopedSecretCopy returns true if the secret is a Rancher-managed project scoped secret copy.
+func isProjectScopedSecretCopy(secret *corev1.Secret) bool {
+	if secret == nil {
+		return false
+	}
+	return secret.Annotations[pssCopyAnnotation] == "true" || secret.Labels[cluster.CopiedPullSecretLabel] == "true"
 }
 
 // getNamespacedSecret copies a project scoped secret and replaces the namespace with the passed in namespace.

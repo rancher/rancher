@@ -1099,6 +1099,149 @@ func Test_areSecretsSame(t *testing.T) {
 	}
 }
 
+func Test_namespaceHandler_OnChange_existingUserSecretNotOverwritten(t *testing.T) {
+	const (
+		testClusterName = "c-test"
+		testProjectName = "p-test"
+		testBackingNS   = "c-test-p-test"
+		testNamespace   = "my-namespace"
+	)
+
+	namespace := &corev1.Namespace{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        testNamespace,
+			Annotations: map[string]string{projectIDLabel: testClusterName + ":" + testProjectName},
+		},
+	}
+	project := &v3.Project{
+		ObjectMeta: metav1.ObjectMeta{Name: testProjectName},
+		Spec:       v3.ProjectSpec{ClusterName: testClusterName},
+		Status:     v3.ProjectStatus{BackingNamespace: testBackingNS},
+	}
+	sourceSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "foo",
+			Namespace: testBackingNS,
+			Labels:    map[string]string{ProjectScopedSecretLabel: testProjectName},
+		},
+		Data: map[string][]byte{"key": []byte("project-scoped-value")},
+	}
+	existingUserSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "foo",
+			Namespace: testNamespace,
+			Labels:    map[string]string{"user-label": "user-value"},
+		},
+		Data: map[string][]byte{"key": []byte("user-value")},
+	}
+
+	ctrl := gomock.NewController(t)
+	projectCache := fake.NewMockCacheInterface[*v3.Project](ctrl)
+	projectCache.EXPECT().Get(testClusterName, testProjectName).Return(project, nil)
+
+	managementSecretCache := fake.NewMockCacheInterface[*corev1.Secret](ctrl)
+	gomock.InOrder(
+		managementSecretCache.EXPECT().List(testBackingNS, gomock.Any()).Return([]*corev1.Secret{}, nil),
+		managementSecretCache.EXPECT().List(testBackingNS, gomock.Any()).Return([]*corev1.Secret{}, nil),
+		managementSecretCache.EXPECT().List(testBackingNS, gomock.Any()).Return([]*corev1.Secret{sourceSecret}, nil),
+	)
+
+	secretClient := fake.NewMockClientInterface[*corev1.Secret, *corev1.SecretList](ctrl)
+	secretClient.EXPECT().Get(testNamespace, "foo", gomock.Any()).Return(existingUserSecret, nil)
+	var updatedSecret *corev1.Secret
+	secretClient.EXPECT().Update(gomock.Any()).DoAndReturn(func(s *corev1.Secret) (*corev1.Secret, error) {
+		updatedSecret = s.DeepCopy()
+		return s, nil
+	}).AnyTimes()
+	secretClient.EXPECT().List(testNamespace, metav1.ListOptions{LabelSelector: ProjectScopedSecretLabel}).Return(&corev1.SecretList{Items: []corev1.Secret{}}, nil)
+	secretClient.EXPECT().List(testNamespace, metav1.ListOptions{LabelSelector: cluster.CopiedPullSecretLabel}).Return(&corev1.SecretList{Items: []corev1.Secret{}}, nil)
+
+	n := &namespaceHandler{
+		clusterName:           testClusterName,
+		projectCache:          projectCache,
+		managementSecretCache: managementSecretCache,
+		secretClient:          secretClient,
+	}
+
+	_, err := n.OnChange("", namespace)
+	assert.NoError(t, err)
+	assert.Nil(t, updatedSecret, "an existing user-created secret with the same name must not be overwritten by a project-scoped secret copy")
+	assert.Equal(t, map[string][]byte{"key": []byte("user-value")}, existingUserSecret.Data)
+	assert.Empty(t, existingUserSecret.Annotations[pssCopyAnnotation])
+}
+
+func Test_namespaceHandler_OnChange_existingManagedCopyUpdated(t *testing.T) {
+	const (
+		testClusterName = "c-test"
+		testProjectName = "p-test"
+		testBackingNS   = "c-test-p-test"
+		testNamespace   = "my-namespace"
+	)
+
+	namespace := &corev1.Namespace{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        testNamespace,
+			Annotations: map[string]string{projectIDLabel: testClusterName + ":" + testProjectName},
+		},
+	}
+	project := &v3.Project{
+		ObjectMeta: metav1.ObjectMeta{Name: testProjectName},
+		Spec:       v3.ProjectSpec{ClusterName: testClusterName},
+		Status:     v3.ProjectStatus{BackingNamespace: testBackingNS},
+	}
+	sourceSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "foo",
+			Namespace: testBackingNS,
+			Labels:    map[string]string{ProjectScopedSecretLabel: testProjectName},
+		},
+		Data: map[string][]byte{"key": []byte("new-project-scoped-value")},
+	}
+	existingCopy := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        "foo",
+			Namespace:   testNamespace,
+			Labels:      map[string]string{ProjectScopedSecretLabel: testProjectName},
+			Annotations: map[string]string{pssCopyAnnotation: "true"},
+		},
+		Data: map[string][]byte{"key": []byte("old-value")},
+	}
+
+	ctrl := gomock.NewController(t)
+	projectCache := fake.NewMockCacheInterface[*v3.Project](ctrl)
+	projectCache.EXPECT().Get(testClusterName, testProjectName).Return(project, nil)
+
+	managementSecretCache := fake.NewMockCacheInterface[*corev1.Secret](ctrl)
+	gomock.InOrder(
+		managementSecretCache.EXPECT().List(testBackingNS, gomock.Any()).Return([]*corev1.Secret{}, nil),
+		managementSecretCache.EXPECT().List(testBackingNS, gomock.Any()).Return([]*corev1.Secret{}, nil),
+		managementSecretCache.EXPECT().List(testBackingNS, gomock.Any()).Return([]*corev1.Secret{sourceSecret}, nil),
+	)
+
+	secretClient := fake.NewMockClientInterface[*corev1.Secret, *corev1.SecretList](ctrl)
+	secretClient.EXPECT().Get(testNamespace, "foo", gomock.Any()).Return(existingCopy, nil)
+	var updatedSecret *corev1.Secret
+	secretClient.EXPECT().Update(gomock.Any()).DoAndReturn(func(s *corev1.Secret) (*corev1.Secret, error) {
+		updatedSecret = s.DeepCopy()
+		return s, nil
+	}).Times(1)
+	secretClient.EXPECT().List(testNamespace, metav1.ListOptions{LabelSelector: ProjectScopedSecretLabel}).Return(&corev1.SecretList{Items: []corev1.Secret{*existingCopy}}, nil)
+	secretClient.EXPECT().List(testNamespace, metav1.ListOptions{LabelSelector: cluster.CopiedPullSecretLabel}).Return(&corev1.SecretList{Items: []corev1.Secret{}}, nil)
+
+	n := &namespaceHandler{
+		clusterName:           testClusterName,
+		projectCache:          projectCache,
+		managementSecretCache: managementSecretCache,
+		secretClient:          secretClient,
+	}
+
+	_, err := n.OnChange("", namespace)
+	assert.NoError(t, err)
+	assert.NotNil(t, updatedSecret)
+	assert.Equal(t, sourceSecret.Data, updatedSecret.Data)
+	assert.Equal(t, "true", updatedSecret.Annotations[pssCopyAnnotation])
+}
+
 func Test_getNamespacedSecret(t *testing.T) {
 	src := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
