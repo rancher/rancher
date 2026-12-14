@@ -217,7 +217,6 @@ scopes:
     tests:
       - { V2PROV_TEST_DIST: k3s, V2PROV_TEST_RUN_REGEX: '^Test_Provisioning_(SetA|Custom_SetA)_.*$', V2PROV_TEST_PARALLELISM: 3 }
       - { V2PROV_TEST_DIST: rke2, V2PROV_TEST_RUN_REGEX: '^Test_(General|Provisioning_SetA|Provisioning_Custom_SetA|Fleet)_.*$', V2PROV_TEST_PARALLELISM: 3 }
-      - { V2PROV_TEST_DIST: rke2, V2PROV_TEST_RUN_REGEX: '^Test_Provisioning_SetB_Single_Node_Drain_Unhealthy_Replacement$' }
 
   # day-2 ops (cert rotation, etcd snapshot, drain) on custom + machine provisioning
   operations:

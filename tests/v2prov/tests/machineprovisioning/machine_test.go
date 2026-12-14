@@ -1124,10 +1124,7 @@ func Test_Provisioning_SetB_Single_Node_Drain_Unhealthy_Replacement(t *testing.T
 		requestCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
 		nodes, err := clusterClients.K8s.CoreV1().Nodes().List(requestCtx, metav1.ListOptions{})
-		if err != nil {
-			collect.Errorf("failed to list downstream nodes: %v", err)
-			return
-		}
+		require.NoError(collect, err, "failed to list downstream nodes")
 
 		if len(nodes.Items) != 1 {
 			collect.Errorf("expected only replacement node %s, found %d nodes", secondNodeName, len(nodes.Items))
