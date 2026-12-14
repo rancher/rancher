@@ -33,11 +33,11 @@ replace (
 )
 
 require (
-	github.com/rancher/aks-operator v1.13.13-rc.1
-	github.com/rancher/ali-operator v1.13.10-rc.1
-	github.com/rancher/eks-operator v1.13.13-rc.1
+	github.com/rancher/aks-operator v1.13.13
+	github.com/rancher/ali-operator v1.13.10
+	github.com/rancher/eks-operator v1.13.13
 	github.com/rancher/fleet/pkg/apis v0.14.14
-	github.com/rancher/gke-operator v1.13.14-rc.1
+	github.com/rancher/gke-operator v1.13.14
 	github.com/rancher/norman v0.7.5
 	github.com/rancher/rke v1.8.0
 	github.com/rancher/wrangler/v3 v3.3.6
@@ -83,7 +83,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.2 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
-	golang.org/x/net v0.62.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/oauth2 v0.36.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
