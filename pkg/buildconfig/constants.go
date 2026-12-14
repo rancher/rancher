@@ -8,7 +8,7 @@ const (
 	DefaultSccOperatorImage  = "rancher/scc-operator:v0.5.5-rc.1"
 	DefaultShellVersion      = "rancher/shell:v0.8.5-rc.1"
 	FleetVersion             = "110.0.5+up0.16.5"
-	RemoteDialerProxyVersion = "110.0.5+up0.8.5-rc.1"
+	RemoteDialerProxyVersion = "110.0.5+up0.8.5"
 	TurtlesVersion           = "110.0.5+up0.27.5"
 	WebhookVersion           = "110.0.6+up0.11.6-rc.3"
 )
