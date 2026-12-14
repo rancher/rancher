@@ -3,16 +3,16 @@
 package buildconfig
 
 const (
-	AksOperatorVersion        = "111.0.1+up1.16.1-rc.2"
+	AksOperatorVersion        = "111.0.1+up1.16.1"
 	AliOperatorVersion        = "111.0.0+up1.16.1-rc.2"
 	ChartAuditLogImage        = "rancher/mirrored-bci-micro:16.0-23.2"
 	ChartDefaultBranch        = "dev-v2.16"
 	ClusterAPIControllerImage = "rancher/cluster-api-controller:v1.14.4_turtles.3"
-	DefaultAssetsImage        = "rancher/rancher-assets:v2.16-20261214T0744Z-dev"
+	DefaultAssetsImage        = "rancher/rancher-assets:v2.16-20261214T1054Z-dev"
 	DefaultKubeAPIAuthImage   = "rancher/kube-api-auth:v0.16.0"
 	DefaultSccOperatorImage   = "rancher/scc-operator:v0.5.5-rc.1"
 	DefaultShellVersion       = "rancher/shell:v0.9.2-rc.1"
-	EksOperatorVersion        = "111.0.1+up1.16.1-rc.3"
+	EksOperatorVersion        = "111.0.1+up1.16.1"
 	FleetVersion              = "111.0.2+up0.17.1"
 	GkeOperatorVersion        = "111.0.1+up1.16.1"
 	MachineProvisionImage     = "rancher/machine:v0.15.0-rancher146.1-rc.3"
