@@ -13,6 +13,7 @@ import (
 	"github.com/rancher/rancher/pkg/features"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/client-go/tools/cache"
@@ -470,7 +471,31 @@ func (f fakeUserLister) List(namespace string, selector labels.Selector) ([]*v3.
 	return f.users, nil
 }
 func (f fakeUserLister) Get(namespace, name string) (*v3.User, error) {
-	return nil, nil
+	for _, user := range f.users {
+		if user.Name == name {
+			return user, nil
+		}
+	}
+	return nil, apierrors.NewNotFound(v3.Resource("users"), name)
+}
+
+func TestProviderGetPrincipalRejectsNonLocalPrincipal(t *testing.T) {
+	provider := &Provider{userLister: fakeUserLister{users: []*v3.User{
+		{
+			ObjectMeta:   metav1.ObjectMeta{Name: "u-octocat"},
+			Username:     "octocat",
+			PrincipalIDs: []string{"github_user://42", "local://u-octocat"},
+		},
+	}}}
+
+	for _, principalID := range []string{"github_user://42", "not-a-principal"} {
+		t.Run(principalID, func(t *testing.T) {
+			_, err := provider.GetPrincipal(principalID, &v3.Token{})
+			require.Error(t, err)
+			assert.True(t, httperror.IsNotFound(err), "expected a not found error, got %v", err)
+			assert.ErrorContains(t, err, principalID, "the error must name the principal")
+		})
+	}
 }
 
 func TestProviderSearchPrincipalHybridUser(t *testing.T) {

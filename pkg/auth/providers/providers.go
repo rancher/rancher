@@ -177,16 +177,17 @@ type knownPrincipalGetter interface {
 // GetPrincipal looks up a principal by ID using the token's auth provider,
 // which only returns principals of the AuthConfig that issued the token.
 //
-// With MultiAuthProviderCross enabled, principals of other AuthConfigs are
-// looked up instead in Rancher's own users by the local provider, never in
-// the other AuthConfig's identity provider.
+// Principals of other AuthConfigs are looked up instead in Rancher's own
+// users by the local provider, never in the other AuthConfig's identity
+// provider. This lets a local token resolve an external principal Rancher
+// already knows, e.g. when creating a role template binding.
 func GetPrincipal(principalID string, myToken accessor.TokenAccessor) (apiv3.Principal, error) {
 	providerName, err := ProviderNameForToken(myToken)
 	if err != nil {
 		return apiv3.Principal{}, fmt.Errorf("[GetPrincipal] %w", err)
 	}
 
-	if features.MultiAuthProviderCross.Enabled() && isOtherConfigPrincipal(principalID, myToken) {
+	if isOtherConfigPrincipal(principalID, myToken) {
 		mu.RLock()
 		lp, ok := providers[local.Name].(knownPrincipalGetter)
 		mu.RUnlock()
