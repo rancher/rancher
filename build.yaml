@@ -1,5 +1,5 @@
 webhookVersion: 109.0.15+up0.10.15-rc.2
-remoteDialerProxyVersion: 109.0.9+up0.7.9-rc.1
+remoteDialerProxyVersion: 109.0.9+up0.7.9
 # NOTE: CAPI controller version has to be updated in scripts/package-env
 turtlesVersion: 109.0.9+up0.26.9
 cspAdapterMinVersion: 109.0.0+up9.0.0
