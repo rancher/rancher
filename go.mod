@@ -117,7 +117,7 @@ require (
 	github.com/rancher/jsonpath v0.0.0-20250620213443-ad24535cf0c1
 	github.com/rancher/kubernetes-provider-detector v0.1.6-0.20240606163014-fcae75779379
 	github.com/rancher/lasso v0.2.8
-	github.com/rancher/machine v0.15.0-rancher142.9
+	github.com/rancher/machine v0.15.0-rancher142.10-rc.0
 	github.com/rancher/muchang v0.1.0
 	github.com/rancher/norman v0.8.10
 	github.com/rancher/rancher/pkg/client v0.0.0
@@ -388,7 +388,7 @@ require (
 	github.com/spf13/cast v1.10.0 // indirect
 	github.com/spf13/cobra v1.10.2 // indirect
 	github.com/spf13/pflag v1.0.10 // indirect
-	github.com/stretchr/objx v0.5.2 // indirect
+	github.com/stretchr/objx v0.5.3 // indirect
 	github.com/xlab/treeprint v1.2.0 // indirect
 	go.etcd.io/etcd/api/v3 v3.6.6 // indirect
 	go.etcd.io/etcd/client/pkg/v3 v3.6.14 // indirect
