@@ -176,9 +176,9 @@ func (d buildYaml) getSystemCharts() map[string]string {
 		"remotedialer-proxy":        d["remoteDialerProxyVersion"],
 		"rancher-turtles":           d["turtlesVersion"],
 		// Operators, see pkg/dashboard/hostedcluster
-		"aks-operator": d["aksOperatorVersion"],
-		"eks-operator": d["eksOperatorVersion"],
-		"gke-operator": d["gkeOperatorVersion"],
+		"rancher-aks-operator": d["aksOperatorVersion"],
+		"rancher-eks-operator": d["eksOperatorVersion"],
+		"rancher-gke-operator": d["gkeOperatorVersion"],
 	}
 }
 
