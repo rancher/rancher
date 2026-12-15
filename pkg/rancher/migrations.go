@@ -17,8 +17,10 @@ import (
 	"github.com/rancher/rancher/pkg/auth/tokens"
 	"github.com/rancher/rancher/pkg/capr"
 	"github.com/rancher/rancher/pkg/controllers/dashboard/clusterregistrationtoken"
+	"github.com/rancher/rancher/pkg/controllers/provisioningv2/machineconfigcleanup"
 	exttokenstore "github.com/rancher/rancher/pkg/ext/stores/tokens"
 	"github.com/rancher/rancher/pkg/features"
+	"github.com/rancher/rancher/pkg/fleet"
 	v3 "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/settings"
 	"github.com/rancher/rancher/pkg/user"
@@ -57,6 +59,7 @@ const (
 	migrateRKE2PrimeAnnotation                        = "migraterke2primeannotation"
 	migrateCRTTokensToSecrets                         = "migratecrtttokenstosecrets"
 	migrateLegacyClusterAutoscalerSettingsConfig      = "migratelegacyclusterautoscalersettings"
+	cleanupLegacyMachineConfigCleanupCronJobConfig    = "cleanuplegacymachineconfigcleanupcronjob"
 	rancherVersionKey                                 = "rancherVersion"
 	projectsCreatedKey                                = "projectsCreated"
 	namespacesAssignedKey                             = "namespacesAssigned"
@@ -73,6 +76,7 @@ const (
 	legacyClusterAutoscalerSettingsMigratedKey        = "legacyClusterAutoscalerSettingsMigrated"
 	clusterAutoscalerChartRepository                  = "cluster-autoscaler-chart-repository"
 	clusterAutoscalerImage                            = "cluster-autoscaler-image"
+	legacyMachineConfigCleanupCronJobCleanedUpKey     = "legacyMachineConfigCleanupCronJobCleanedUp"
 )
 
 var (
@@ -121,6 +125,10 @@ func runMigrations(wranglerContext *wrangler.Context) error {
 	}
 
 	if err := migrateLegacyClusterAutoscalerSettings(wranglerContext.Core.ConfigMap(), wranglerContext.Mgmt.Setting()); err != nil {
+		return err
+	}
+
+	if err := cleanupLegacyMachineConfigCleanupCronJob(wranglerContext); err != nil {
 		return err
 	}
 
@@ -1127,4 +1135,29 @@ func computeMigrationJitter(ttl time.Duration) time.Duration {
 		return 0
 	}
 	return time.Duration(rand.Int63n(int64(tenPercent)))
+}
+
+// cleanupLegacyMachineConfigCleanupCronJob deletes the machine config cleanup CronJob that Rancher
+// versions before v2.14 created in the fleet-default namespace. The controller now uses fleet-local,
+// and its apply does not find CronJobs in other namespaces.
+func cleanupLegacyMachineConfigCleanupCronJob(w *wrangler.Context) error {
+	cm, err := getConfigMap(w.Core.ConfigMap(), cleanupLegacyMachineConfigCleanupCronJobConfig)
+	if err != nil || cm == nil {
+		return err
+	}
+
+	if cm.Data[legacyMachineConfigCleanupCronJobCleanedUpKey] == "true" {
+		return nil
+	}
+
+	// Wrangler has no CronJob client, so use the typed client.
+	propagation := metav1.DeletePropagationBackground
+	err = w.K8s.BatchV1().CronJobs(fleet.ClustersDefaultNamespace).Delete(
+		context.TODO(), machineconfigcleanup.CronJobName, metav1.DeleteOptions{PropagationPolicy: &propagation})
+	if err != nil && !apierrors.IsNotFound(err) {
+		return err
+	}
+
+	cm.Data[legacyMachineConfigCleanupCronJobCleanedUpKey] = "true"
+	return createOrUpdateConfigMap(w.Core.ConfigMap(), cm)
 }

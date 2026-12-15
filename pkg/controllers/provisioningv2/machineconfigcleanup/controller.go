@@ -20,6 +20,12 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
+const (
+	prefix = "rke2-machineconfig-cleanup"
+
+	CronJobName = prefix + "-cronjob"
+)
+
 type handler struct {
 	apply apply.Apply
 }
@@ -78,7 +84,6 @@ func cleanupObjects() []runtime.Object {
 
 	// Use fleet-local namespace as it's guaranteed to exist.
 	namespace := fleet.ClustersLocalNamespace
-	prefix := "rke2-machineconfig-cleanup"
 
 	sa := &corev1.ServiceAccount{
 		ObjectMeta: metav1.ObjectMeta{
@@ -172,7 +177,7 @@ func cleanupObjects() []runtime.Object {
 
 	cronJob := &batchv1.CronJob{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      prefix + "-cronjob",
+			Name:      CronJobName,
 			Namespace: namespace,
 		},
 		Spec: batchv1.CronJobSpec{
