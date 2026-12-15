@@ -1,6 +1,6 @@
 module github.com/rancher/rancher/pkg/apis
 
-go 1.26.11
+go 1.26.12
 
 replace (
 	k8s.io/api => k8s.io/api v0.35.6
