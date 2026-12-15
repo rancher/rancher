@@ -1,6 +1,6 @@
 module github.com/rancher/rancher/pkg/apis
 
-go 1.26.11
+go 1.26.12
 
 replace (
 	github.com/rancher/rancher/pkg/plan => ../plan
