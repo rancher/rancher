@@ -173,6 +173,7 @@ func (d buildYaml) getSystemCharts() map[string]string {
 		"rancher-turtles":    d["turtlesVersion"],
 		"rancher-webhook":    d["webhookVersion"],
 		"remotedialer-proxy": d["remoteDialerProxyVersion"],
+		"system-upgrade-controller": d["systemUpgradeControllerVersion"],
 	}
 
 }
