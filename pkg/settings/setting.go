@@ -135,7 +135,7 @@ var (
 	SystemAgentInstallerTokenShortTTL   = NewSetting("system-agent-installer-token-short-ttl", "30s")
 	SystemAgentInstallerTokenLongTTL    = NewSetting("system-agent-installer-token-long-ttl", "30m")
 	SystemNamespaces                    = NewSetting("system-namespaces", strings.Join(systemNamespaces, ","))
-	SystemUpgradeControllerChartVersion = NewSetting("system-upgrade-controller-chart-version", buildconfig.SystemUpgradeControllerVersion)
+	SystemUpgradeControllerChartVersion = NewSetting("system-upgrade-controller-chart-version", "")
 	TLSMinVersion                       = NewSetting("tls-min-version", "1.2")
 	TLSCiphers                          = NewSetting("tls-ciphers", "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305,TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305")
 	// TLSInternalCNAllowedServices lists additional Kubernetes Services
