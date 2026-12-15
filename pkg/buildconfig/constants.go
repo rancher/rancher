@@ -8,7 +8,7 @@ const (
 	ChartAuditLogImage        = "rancher/mirrored-bci-micro:16.0-23.2"
 	ChartDefaultBranch        = "dev-v2.16"
 	ClusterAPIControllerImage = "rancher/cluster-api-controller:v1.14.4_turtles.3"
-	DefaultAssetsImage        = "rancher/rancher-assets:v2.16-20261214T2043Z-dev"
+	DefaultAssetsImage        = "rancher/rancher-assets:v2.16-20261215T1005Z-dev"
 	DefaultKubeAPIAuthImage   = "rancher/kube-api-auth:v0.16.1-rc.4"
 	DefaultSccOperatorImage   = "rancher/scc-operator:v0.5.5"
 	DefaultShellVersion       = "rancher/shell:v0.9.2"
