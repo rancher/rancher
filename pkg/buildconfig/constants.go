@@ -8,7 +8,7 @@ const (
 	ChartAuditLogImage        = "rancher/mirrored-bci-micro:16.0-23.2"
 	ChartDefaultBranch        = "dev-v2.16"
 	ClusterAPIControllerImage = "rancher/cluster-api-controller:v1.14.4_turtles.3"
-	DefaultAssetsImage        = "rancher/rancher-assets:v2.16-20261215T1407Z-dev"
+	DefaultAssetsImage        = "rancher/rancher-assets:v2.16-20261215T1734Z-dev"
 	DefaultKubeAPIAuthImage   = "rancher/kube-api-auth:v0.16.1-rc.4"
 	DefaultSccOperatorImage   = "rancher/scc-operator:v0.5.5"
 	DefaultShellVersion       = "rancher/shell:v0.9.2"
@@ -21,6 +21,6 @@ const (
 	Rke2ChartDefaultBranch    = "main"
 	SystemAgentVersion        = "v0.16.1"
 	TurtlesVersion            = "111.0.1+up0.28.1"
-	WebhookVersion            = "111.0.2+up0.12.2"
+	WebhookVersion            = "111.0.3+up0.12.3-rc.1"
 	WinsAgentVersion          = "v0.16.1"
 )
