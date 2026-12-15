@@ -39,7 +39,9 @@ func TestGoConstantsWriterRun(t *testing.T) {
 
 const (
 	A = "foo"
+
 	B = "3"
+
 	C = "3.14"
 )
 `
