@@ -271,6 +271,7 @@ postDelete:
   ignoreTimeoutError: false
   # By default, this pre-delete job verifies the cluster can
   # pull the shell image, and blocks uninstall if it can't.
+  # It uses the same service account and imagePullSecrets as the cleanup job.
   # If uninstall is blocked there are two approaches:
   # 1. Preferred: load the shell image into the remote registry, or update the referenced Secrets with valid credentials, then retry the uninstall.
   # 2. If that's not possible, ensure the shell image is present on your nodes, then set this
@@ -279,7 +280,7 @@ postDelete:
   #      helm upgrade <release> <chart> --version <installed version> --reuse-values --no-hooks \
   #        --set postDelete.skipPreDeleteHook=true
   # 3. Last resort: `helm uninstall --no-hooks` skips the post-delete cleanup entirely. This script
-  #    is stored in a config map in the default namespace and can be run manually if needed.
+  #    is packaged with the Rancher chart and can be run manually if needed.
   skipPreDeleteHook: false
   # Number of seconds the pre-delete job may spend pulling the shell image before the
   # uninstall fails. Image pull errors never fail the job on their own, so this bounds

@@ -1,4 +1,8 @@
 {{- if and .Values.postDelete.enabled (not .Values.postDelete.skipPreDeleteHook) }}
+{{- $suffix := "-pre-delete-shell-image-check" }}
+{{- $prefix := include "rancher.fullname" . | trunc (int (sub 63 (len $suffix))) | trimAll "-." }}
+{{- $jobName := printf "%s%s" $prefix $suffix }}
+{{- $labels := set (include "rancher.labels" . | fromYaml) "app" $jobName | toYaml }}
 # This pre-delete job ensures that the shell image can be pulled from the configured SDR.
 # In cases where the remote registry does not have the shell image, or the configured SDR
 # credentials are invalid, helm uninstall could orphan resources on chart uninstall.
@@ -6,19 +10,23 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ template "rancher.fullname" . }}-pre-delete-shell-image-check
+  name: {{ $jobName }}
   namespace: {{ .Release.Namespace }}
-  labels: {{ include "rancher.labels" . | nindent 4 }}
+  labels: {{ $labels | nindent 4 }}
   annotations:
     "helm.sh/hook": pre-delete
+    "helm.sh/hook-weight": "2"
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
 spec:
-  activeDeadlineSeconds: {{ .Values.postDelete.preDeleteTimeout }}
+  {{- /* Upgrades using --reuse-values can omit preDeleteTimeout. */}}
+  activeDeadlineSeconds: {{ .Values.postDelete.preDeleteTimeout | default 60 }}
   backoffLimit: 0
   template:
     metadata:
-      labels: {{ include "rancher.labels" . | nindent 8 }}
+      labels: {{ $labels | nindent 8 }}
     spec:
+      serviceAccountName: {{ template "rancher.fullname" . }}-post-delete
+      automountServiceAccountToken: false
       restartPolicy: Never
 {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
