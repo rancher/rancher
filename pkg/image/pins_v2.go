@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/rancher/rancher/pkg/settings"
+	"github.com/rancher/rancher/pkg/buildconfig"
 	"github.com/sirupsen/logrus"
 	repo "helm.sh/helm/v4/pkg/repo/v1"
 )
@@ -19,11 +19,11 @@ type PinnedChart struct {
 // PinnedCharts returns the charts that Rancher installs at an exact version, with the version that it installs.
 func PinnedCharts() []PinnedChart {
 	return []PinnedChart{
-		{Name: "fleet", Version: settings.FleetVersion.Get()},
-		{Name: "rancher-webhook", Version: settings.RancherWebhookVersion.Get()},
-		{Name: "remotedialer-proxy", Version: settings.RemoteDialerProxyVersion.Get()},
-		{Name: "rancher-turtles", Version: settings.RancherTurtlesVersion.Get()},
-		{Name: "system-upgrade-controller", Version: settings.SystemUpgradeControllerChartVersion.Get()},
+		{Name: "fleet", Version: buildconfig.FleetVersion},
+		{Name: "rancher-webhook", Version: buildconfig.WebhookVersion},
+		{Name: "remotedialer-proxy", Version: buildconfig.RemoteDialerProxyVersion},
+		{Name: "rancher-turtles", Version: buildconfig.TurtlesVersion},
+		{Name: "system-upgrade-controller", Version: buildconfig.SystemUpgradeControllerVersion},
 	}
 }
 
