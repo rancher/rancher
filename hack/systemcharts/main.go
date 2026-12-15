@@ -169,13 +169,17 @@ func (d buildYaml) getRancherChartsBranch() string {
 
 func (d buildYaml) getSystemCharts() map[string]string {
 	return map[string]string{
-		"fleet":              d["fleetVersion"],
-		"rancher-turtles":    d["turtlesVersion"],
-		"rancher-webhook":    d["webhookVersion"],
-		"remotedialer-proxy": d["remoteDialerProxyVersion"],
+		// Core, see pkg/dashboard/systemcharts
+		"rancher-webhook":           d["webhookVersion"],
 		"system-upgrade-controller": d["systemUpgradeControllerVersion"],
+		"fleet":                     d["fleetVersion"],
+		"remotedialer-proxy":        d["remoteDialerProxyVersion"],
+		"rancher-turtles":           d["turtlesVersion"],
+		// Operators, see pkg/dashboard/hostedcluster
+		"aks-operator": d["aksOperatorVersion"],
+		"eks-operator": d["eksOperatorVersion"],
+		"gke-operator": d["gkeOperatorVersion"],
 	}
-
 }
 
 const rancherChartsRepoRoot = "https://raw.githubusercontent.com/rancher/charts/"
