@@ -100,6 +100,7 @@ var dockerfileTargets = []struct {
 			{Env: "CATTLE_MACHINE_VERSION", Key: "machineVersion"},
 			{Env: "CATTLE_SYSTEM_AGENT_VERSION", Key: "systemAgentVersion"},
 			{Env: "CATTLE_WINS_AGENT_VERSION", Key: "winsAgentVersion"},
+			{Env: "CATTLE_SYSTEM_UPGRADE_CONTROLLER_CHART_VERSION", Key: "systemUpgradeControllerVersion"},
 		},
 	},
 	{

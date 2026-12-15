@@ -37,6 +37,8 @@ const (
 
 	SystemAgentVersion = "v0.16.0"
 
+	SystemUpgradeControllerVersion = "111.0.2"
+
 	TurtlesVersion = "111.0.1+up0.28.1"
 
 	WebhookVersion = "111.0.2+up0.12.2-rc.2"

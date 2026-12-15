@@ -198,6 +198,7 @@ scopes:
           - 'machineProvisionImage:'
           - 'fleetVersion:'
           - 'webhookVersion:'
+          - 'systemUpgradeControllerVersion:'
       - path: "^pkg/settings/setting.go"
         substrings:
           - 'agent-image'
@@ -210,7 +211,6 @@ scopes:
           - 'machine-provision-image'
       - path: "^package/Dockerfile$"
         substrings:
-          - 'CATTLE_SYSTEM_UPGRADE_CONTROLLER_CHART_VERSION'
           - 'CATTLE_K3S_VERSION'
       - path: '^Dockerfile.runtime$' # Used to run the 'make quick' commands, and the provisioning tests. Changes to this file can impact provisioning.
       - path: '^trigger-basic-ci$' # created by the 'Create CI Testing PR' workflow

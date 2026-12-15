@@ -41,6 +41,8 @@ gkeOperatorVersion: 111.0.1+up1.16.1-rc.2
 # System charts
 webhookVersion: 111.0.2+up0.12.2-rc.2
 
+systemUpgradeControllerVersion: 111.0.2
+
 fleetVersion: 111.0.2+up0.17.1
 
 remoteDialerProxyVersion: 111.0.2+up0.9.2-rc.1
