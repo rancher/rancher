@@ -10,5 +10,5 @@ const (
 	FleetVersion             = "107.0.19+up0.13.19"
 	ProvisioningCAPIVersion  = "107.0.0+up0.8.0"
 	RemoteDialerProxyVersion = "106.0.5+up0.5.5"
-	WebhookVersion           = "107.0.14+up0.8.14"
+	WebhookVersion           = "107.0.15+up0.8.15-rc.1"
 )
