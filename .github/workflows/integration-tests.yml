@@ -79,6 +79,11 @@ jobs:
         with:
           path: "/tmp"
           merge-multiple: true
+      - name: Read chart registry
+        run: |
+          # The chart pulls its images from systemDefaultRegistry, so the local images need the same prefix.
+          registry=$(tar -xzOf /tmp/rancher-chart.tgz rancher/values.yaml | sed -n 's/^systemDefaultRegistry: *//p' | tr -d "\"'")
+          echo "REGISTRY=${registry}" >> "$GITHUB_ENV"
       - name: Load server image
         run: |
           image_server_id=$(docker load --input /tmp/rancher-server-linux-amd64.tar 2>&1 | grep "Loaded image" | awk '{print $NF}')
@@ -89,7 +94,7 @@ jobs:
 
           AMD_IMAGE=$(docker images --format "{{.Repository}}:{{.Tag}}" | grep -E "rancher/rancher-server:.*amd64.*$" | head -n 1)
           echo "the image created is $AMD_IMAGE"
-          docker tag "$image_server_id" "${IMAGE}:${TAG}"
+          docker tag "$image_server_id" "${REGISTRY:+${REGISTRY%/}/}${IMAGE}:${TAG}"
           docker image ls
           docker rmi "$AMD_IMAGE"
           docker image ls
@@ -102,7 +107,7 @@ jobs:
           fi
 
           AMD_IMAGE_AGENT=$(docker images --format "{{.Repository}}:{{.Tag}}" | grep -E "rancher/rancher-agent:.*amd64.*$" | head -n 1)
-          docker tag "$image_agent_id" "${IMAGE_AGENT}:${TAG}"
+          docker tag "$image_agent_id" "${REGISTRY:+${REGISTRY%/}/}${IMAGE_AGENT}:${TAG}"
           echo "the image created is $AMD_IMAGE_AGENT"
           docker image ls
           docker rmi "$AMD_IMAGE_AGENT"
