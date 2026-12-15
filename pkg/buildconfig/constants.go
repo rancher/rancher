@@ -10,5 +10,5 @@ const (
 	FleetVersion             = "109.0.10+up0.15.10"
 	RemoteDialerProxyVersion = "109.0.9+up0.7.9"
 	TurtlesVersion           = "109.0.9+up0.26.9"
-	WebhookVersion           = "109.0.16+up0.10.16-rc.1"
+	WebhookVersion           = "109.0.16+up0.10.16"
 )
