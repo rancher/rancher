@@ -551,18 +551,14 @@ func Test_handler_syncSystemUpgradeControllerStatus(t *testing.T) {
 				rc.EXPECT().EnqueueAfter(tt.input.Namespace, tt.input.Name, gomock.Any()).Times(1)
 			}
 
-			if tt.setup.chartVersion != "" {
-				current := settings.SystemUpgradeControllerChartVersion.Get()
-				if err := settings.SystemUpgradeControllerChartVersion.Set(tt.setup.chartVersion); err != nil {
-					t.Errorf("failed to set up : %v", err)
-				}
-				defer func() {
-					err := settings.SystemUpgradeControllerChartVersion.Set(current)
-					if err != nil {
-
-					}
-				}()
+			current := settings.SystemUpgradeControllerChartVersion.Get()
+			if err := settings.SystemUpgradeControllerChartVersion.Set(tt.setup.chartVersion); err != nil {
+				t.Errorf("failed to set up : %v", err)
 			}
+			t.Cleanup(func() {
+				_ = settings.SystemUpgradeControllerChartVersion.Set(current)
+			})
+
 			got, err := h.syncSystemUpgradeControllerCondition(tt.input, tt.input.Status)
 
 			if (err != nil) != tt.wantError {
