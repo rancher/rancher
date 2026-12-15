@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -17,6 +18,18 @@ const (
 	appVersionPlaceholder = "%APP_VERSION%"
 	// primeRegistry is the registry prefix of images in the Prime repository.
 	primeRegistry = "registry.rancher.com/"
+)
+
+var (
+	// rancherServerImage represents the actual image stored in the remote registry
+	// the chart will pull. This can be overridden by the RANCHER_SERVER_IMAGE env var.
+	rancherServerImage = func() string {
+		customServerImage := os.Getenv("RANCHER_SERVER_IMAGE")
+		if customServerImage != "" {
+			return customServerImage
+		}
+		return "rancher/rancher-server"
+	}
 )
 
 // annotationImage is one entry of the helm.sh/images annotation. Name and Image are
@@ -58,10 +71,10 @@ type chartImage struct {
 // subcharts, it installs charts like Turtles after it first boots, so do not use dependency
 // for the runtime images.
 var chartImages = []chartImage{
-	{Name: "rancher", Ref: "rancher/rancher-server:" + appVersionPlaceholder}, // deployment.yaml
-	{Name: "rancher-assets", Key: "defaultAssetsImage"},                       // deployment.yaml, init container and env
-	{Name: "shell", Key: "defaultShellVersion"},                               // pre-upgrade and post-delete hook jobs
-	{Name: "mirrored-bci-micro", Key: "chartAuditLogImage"},                   // deployment.yaml, audit log sidecar
+	{Name: "rancher", Ref: fmt.Sprintf("%s:%s", rancherServerImage(), appVersionPlaceholder)}, // deployment.yaml
+	{Name: "rancher-assets", Key: "defaultAssetsImage"},                                       // deployment.yaml, init container and env
+	{Name: "shell", Key: "defaultShellVersion"},                                               // pre-upgrade and post-delete hook jobs
+	{Name: "mirrored-bci-micro", Key: "chartAuditLogImage"},                                   // deployment.yaml, audit log sidecar
 	{Name: "kube-api-auth", Key: "defaultKubeAPIAuthImage"},
 	{Name: "rancher-agent", Ref: "rancher/rancher-agent:" + appVersionPlaceholder}, // runtime, tagged like rancher
 	{Name: "system-agent", Repository: "rancher/system-agent", VersionKey: "systemAgentVersion"},
