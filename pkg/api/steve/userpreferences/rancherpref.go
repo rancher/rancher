@@ -92,6 +92,9 @@ func (e *rancherPrefStore) createNamespace(apiOp *types.APIRequest, ns string) e
 		Object: map[string]interface{}{
 			"metadata": map[string]interface{}{
 				"name": ns,
+				"annotations": map[string]interface{}{
+					"management.cattle.io/system-namespace": "true",
+				},
 			},
 		},
 	}, metav1.CreateOptions{})
