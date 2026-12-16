@@ -24,6 +24,10 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
+// ClusterRoleOwnerInstallUUIDLabel records which Rancher install created a RoleTemplate-owned ClusterRole.
+// The webhook rejects any update that modifies or removes it, so it must be carried over on updates.
+const ClusterRoleOwnerInstallUUIDLabel = "authz.cluster.cattle.io/clusterrole-owner-install-uuid"
+
 const (
 	NamespaceID                       = "namespaceId"
 	ProjectID                         = "projectId"
@@ -402,6 +406,17 @@ func IsAdminGlobalRole(gr *v3.GlobalRole) bool {
 //   - client is the Wrangler client to use to get/create/update resource.
 //   - areResourcesTheSame is a func that compares two resources and returns true if they are equal, and false otherwise.
 func CreateOrUpdateResource[T generic.RuntimeMetaObject, TList runtime.Object](desiredObj T, client generic.NonNamespacedClientInterface[T, TList], areResourcesTheSame func(T, T) bool) error {
+	return CreateOrUpdateResourceWith(desiredObj, client, func(existing, desired T) (T, bool) {
+		return desired, !areResourcesTheSame(existing, desired)
+	})
+}
+
+// CreateOrUpdateResourceWith creates or updates the given non-namespaced resource.
+//   - desiredObj is the resource to create if it doesn't exist.
+//   - client is the Wrangler client to use to get/create/update resource.
+//   - prepareUpdate is called with the existing and the desired resource and returns the resource to write and
+//     whether an update is needed at all.
+func CreateOrUpdateResourceWith[T generic.RuntimeMetaObject, TList runtime.Object](desiredObj T, client generic.NonNamespacedClientInterface[T, TList], prepareUpdate func(existing, desired T) (T, bool)) error {
 	kind := desiredObj.GetObjectKind().GroupVersionKind().Kind
 	// attempt to get the resource
 	existingObject, err := client.Get(desiredObj.GetName(), metav1.GetOptions{})
@@ -418,16 +433,73 @@ func CreateOrUpdateResource[T generic.RuntimeMetaObject, TList runtime.Object](d
 		return nil
 	}
 
-	// check that the existing resource is the same as the one we want
-	if !areResourcesTheSame(existingObject, desiredObj) {
-		logrus.Infof("%s %s needs to be updated", kind, desiredObj.GetName())
-		// if it has changed, update it to the correct version
-		_, err := client.Update(desiredObj)
-		if err != nil {
-			return fmt.Errorf("failed to update %s %s: %w", kind, desiredObj.GetName(), err)
-		}
+	updatedObj, needsUpdate := prepareUpdate(existingObject, desiredObj)
+	if !needsUpdate {
+		return nil
+	}
+	logrus.Infof("%s %s needs to be updated", kind, desiredObj.GetName())
+	if _, err := client.Update(updatedObj); err != nil {
+		return fmt.Errorf("failed to update %s %s: %w", kind, desiredObj.GetName(), err)
 	}
 	return nil
+}
+
+// CreateOrUpdateClusterRole creates or updates the given ClusterRole like CreateOrUpdateResource, but respects
+// the ClusterRoleOwnerInstallUUIDLabel of an existing ClusterRole. The legacy RoleTemplate controllers stamp
+// that label and the webhook rejects any update that modifies or removes it, so replacing the object
+// wholesale would fail for ClusterRoles previously managed by the legacy controllers.
+//   - A ClusterRole stamped with installUUID keeps the label when updated.
+//   - A ClusterRole stamped with a different UUID belongs to another Rancher install (nested Rancher): its
+//     rules and labels are left untouched. Only if its permissions are identical to the desired ones is the
+//     AggregationLabel set, so that the aggregating ClusterRole of this install picks it up. Aggregating a
+//     role with different permissions could grant more than this install's RoleTemplate defines.
+func CreateOrUpdateClusterRole(desiredCR *rbacv1.ClusterRole, client generic.NonNamespacedClientInterface[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList], installUUID string) error {
+	return CreateOrUpdateResourceWith(desiredCR, client, func(existing, desired *rbacv1.ClusterRole) (*rbacv1.ClusterRole, bool) {
+		ownerUUID, stamped := existing.Labels[ClusterRoleOwnerInstallUUIDLabel]
+		if !stamped {
+			return desired, !AreClusterRolesSame(existing, desired)
+		}
+
+		if ownerUUID != installUUID {
+			if !equality.Semantic.DeepEqual(existing.Rules, desired.Rules) ||
+				!equality.Semantic.DeepEqual(existing.AggregationRule, desired.AggregationRule) {
+				if _, aggregated := existing.Labels[AggregationLabel]; !aggregated {
+					logrus.Warnf("ClusterRole %s is owned by a different Rancher install (installUUID=%s) and has different permissions, skipping",
+						desired.Name, ownerUUID)
+					return nil, false
+				}
+				// The rules matched when the label was added, but no longer do: stop aggregating them.
+				logrus.Warnf("ClusterRole %s is owned by a different Rancher install (installUUID=%s) and its permissions no longer match, removing its %s label",
+					desired.Name, ownerUUID, AggregationLabel)
+				updated := existing.DeepCopy()
+				delete(updated.Labels, AggregationLabel)
+				return updated, true
+			}
+			wantAggregation, wanted := desired.Labels[AggregationLabel]
+			if existing.Labels[AggregationLabel] == wantAggregation {
+				return nil, false
+			}
+			logrus.Warnf("ClusterRole %s is owned by a different Rancher install (installUUID=%s), only updating its %s label",
+				desired.Name, ownerUUID, AggregationLabel)
+			updated := existing.DeepCopy()
+			if wanted {
+				updated.Labels[AggregationLabel] = wantAggregation
+			} else {
+				delete(updated.Labels, AggregationLabel)
+			}
+			return updated, true
+		}
+
+		if AreClusterRolesSame(existing, desired) {
+			return nil, false
+		}
+		updated := desired.DeepCopy()
+		if updated.Labels == nil {
+			updated.Labels = map[string]string{}
+		}
+		updated.Labels[ClusterRoleOwnerInstallUUIDLabel] = ownerUUID
+		return updated, true
+	})
 }
 
 // CreateOrUpdateNamespacedResource creates or updates the given namespaced resource.
