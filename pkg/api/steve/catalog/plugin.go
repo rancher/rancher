@@ -1,7 +1,7 @@
 package catalog
 
 import (
-	"bytes"
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -121,9 +121,19 @@ func proxyRequest(target, path string, w http.ResponseWriter, r *http.Request, d
 			if contentType := mime.TypeByExtension(filepath.Ext(r.URL.Path)); contentType != "" {
 				response.Header.Set("Content-Type", contentType)
 			} else {
-				body, _ := io.ReadAll(response.Body)
-				response.Body = io.NopCloser(bytes.NewBuffer(body))
-				response.Header.Set("Content-Type", http.DetectContentType(body))
+				// DetectContentType only needs the first 512 bytes. Keep the
+				// prefix in the stream and let the proxy close the upstream body.
+				const sniffLen = 512
+				body := bufio.NewReaderSize(response.Body, sniffLen)
+				prefix, err := body.Peek(sniffLen)
+				if err != nil && err != io.EOF {
+					return err
+				}
+				response.Header.Set("Content-Type", http.DetectContentType(prefix))
+				response.Body = struct {
+					io.Reader
+					io.Closer
+				}{body, response.Body}
 			}
 		}
 		return nil
