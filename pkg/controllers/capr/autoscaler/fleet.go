@@ -29,27 +29,27 @@ type k8sToAutoscalerVersion struct {
 // rollout updates to all clusters on rancher upgrade (e.g. setting a new minor version for imageTag or chartVersion)
 var k8sVersionToAutoscalerChartVersions = map[int]*k8sToAutoscalerVersion{
 	37: {
-		imageTag:     "1.37.0-2.4",
+		imageTag:     "1.37.0-3.1",
 		chartVersion: "9.61.0",
 	},
 	36: {
-		imageTag:     "1.36.2-8.4",
+		imageTag:     "1.36.2-9.1",
 		chartVersion: "9.59.0",
 	},
 	35: {
-		imageTag:     "1.35.3-16.4",
+		imageTag:     "1.35.3-17.1",
 		chartVersion: "9.56.0",
 	},
 	34: {
-		imageTag:     "1.34.5-20.3",
+		imageTag:     "1.34.5-21.1",
 		chartVersion: "9.50.1",
 	},
 	33: {
-		imageTag:     "1.33.4-20.3",
+		imageTag:     "1.33.4-21.1",
 		chartVersion: "9.50.1",
 	},
 	32: {
-		imageTag:     "1.32.7-18.3",
+		imageTag:     "1.32.7-19.1",
 		chartVersion: "9.50.1",
 	},
 }
