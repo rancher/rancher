@@ -152,6 +152,74 @@ func TestEnsureInternalCertSANs(t *testing.T) {
 	}
 }
 
+// TestGetClusterIPInternalService verifies that the internal listener
+// derives its ClusterIP SAN from the Service that Rancher actually uses as
+// its internal server URL: rancher-internal normally, but
+// cattle-cluster-agent when running in MCM agent mode (embedded Rancher on a
+// downstream/imported cluster such as Harvester).
+func TestGetClusterIPInternalService(t *testing.T) {
+	const (
+		rancherInternalIP = "10.43.187.204"
+		clusterAgentIP    = "10.53.68.244"
+	)
+
+	tests := []struct {
+		name     string
+		mcmAgent bool
+		expectIP string
+	}{
+		{
+			name:     "normal server uses rancher-internal ClusterIP",
+			mcmAgent: false,
+			expectIP: rancherInternalIP,
+		},
+		{
+			name:     "MCM agent uses cattle-cluster-agent ClusterIP",
+			mcmAgent: true,
+			expectIP: clusterAgentIP,
+		},
+	}
+
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			previous := features.MCMAgent.Enabled()
+			features.MCMAgent.Set(tt.mcmAgent)
+			t.Cleanup(func() { features.MCMAgent.Set(previous) })
+
+			ctrl := gomock.NewController(t)
+			defer ctrl.Finish()
+
+			services := fake.NewMockControllerInterface[*corev1.Service, *corev1.ServiceList](ctrl)
+			services.EXPECT().
+				Get(namespace.System, gomock.Any(), gomock.Any()).
+				DoAndReturn(func(ns, name string, _ metav1.GetOptions) (*corev1.Service, error) {
+					ips := map[string]string{
+						"rancher-internal":     rancherInternalIP,
+						"cattle-cluster-agent": clusterAgentIP,
+					}
+					ip, ok := ips[name]
+					if !ok {
+						return nil, apierrors.NewNotFound(schema.GroupResource{Resource: "services"}, name)
+					}
+					return &corev1.Service{
+						ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name},
+						Spec:       corev1.ServiceSpec{ClusterIP: ip},
+					}, nil
+				}).
+				AnyTimes()
+
+			got, err := getClusterIP(services)
+			if err != nil {
+				t.Fatalf("getClusterIP() error = %v", err)
+			}
+			if got != tt.expectIP {
+				t.Fatalf("getClusterIP() = %q, want %q: internal cert SAN must match the service used for internal-server-url", got, tt.expectIP)
+			}
+		})
+	}
+}
+
 // TestServerURLFilterCN covers the hostname-only half of the filter (the
 // MCMAgent short-circuit and pod-IP union live in TestNewServingCertFilterCN).
 func TestServerURLFilterCN(t *testing.T) {

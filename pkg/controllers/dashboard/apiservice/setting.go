@@ -13,6 +13,7 @@ import (
 
 const RancherServiceName = "rancher"
 const RancherInternalServiceName = "rancher-internal"
+const RancherClusterAgentServiceName = "cattle-cluster-agent"
 
 func (h *handler) SetupInternalServerURL(key string, setting *v3.Setting) (*v3.Setting, error) {
 	if key != settings.ServerURL.Name {
@@ -43,7 +44,7 @@ func (h *handler) SetupInternalServerURL(key string, setting *v3.Setting) (*v3.S
 func (h *handler) getClusterIP() (string, error) {
 	serviceName := RancherInternalServiceName
 	if features.MCMAgent.Enabled() {
-		serviceName = "cattle-cluster-agent"
+		serviceName = RancherClusterAgentServiceName
 	}
 	service, err := h.services.Get(namespace.System, serviceName)
 	if err != nil {
