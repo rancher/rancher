@@ -43,6 +43,8 @@ const (
 var (
 	tokenIndex    = "tokenIndex"
 	crtTokenIndex = "crtTokenIndex"
+
+	errInvalidClusterToken = errors.New("invalid cluster registration token")
 )
 
 type RKE2ConfigServer struct {
@@ -125,7 +127,7 @@ func (r *RKE2ConfigServer) ServeHTTP(rw http.ResponseWriter, req *http.Request) 
 	if apierrors.IsNotFound(err) {
 		rw.WriteHeader(http.StatusUnauthorized)
 		return
-	} else if errors.Is(err, errRetrievalInvalidated) {
+	} else if errors.Is(err, errRetrievalInvalidated) || errors.Is(err, errInvalidClusterToken) {
 		rw.WriteHeader(http.StatusUnauthorized)
 		return
 	} else if err != nil {
@@ -335,7 +337,7 @@ func (r *RKE2ConfigServer) findSA(req *http.Request) (string, *corev1.Secret, er
 		}
 
 		if ref == nil {
-			return "", nil, fmt.Errorf("machine not found by request")
+			return "", nil, fmt.Errorf("machine not found by request: %w", errInvalidClusterToken)
 		}
 
 		logrus.Debugf("[rke2configserver] Got %s/%s machine from cluster token", ref.Namespace, ref.Name)
