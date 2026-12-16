@@ -20,6 +20,7 @@ import (
 
 	"github.com/rancher/rancher/pkg/api/scheme"
 	extv1 "github.com/rancher/rancher/pkg/apis/ext.cattle.io/v1"
+	"github.com/rancher/rancher/pkg/ext/stores"
 	kubenamespaces "github.com/rancher/rancher/tests/v2/integration/actions/kubeapi/namespaces"
 	"github.com/rancher/rancher/tests/v2/integration/actions/kubeapi/rbac"
 	"github.com/rancher/rancher/tests/v2/integration/actions/kubeapi/secrets"
@@ -43,6 +44,7 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/rest"
@@ -283,6 +285,109 @@ func (s *LocalSteveAPITestSuite) TestExtensionAPIServer() {
 	require.Error(s.T(), err)
 	require.True(s.T(), apierrors.IsForbidden(err))
 
+}
+
+// TestSteveDoesNotServeSelfClusterProjectAndNamespace checks that Steve doesn't serve SelfCluster,
+// SelfProject and SelfNamespace at /v1, while the ext API server serves them.
+func (s *LocalSteveAPITestSuite) TestSteveDoesNotServeSelfClusterProjectAndNamespace() {
+	client, err := rest.HTTPClientFor(s.client.WranglerContext.RESTConfig)
+	require.NoError(s.T(), err)
+	host := s.client.WranglerContext.RESTConfig.Host
+
+	fetch := func(path string) (int, []byte, error) {
+		resp, err := client.Get(fmt.Sprintf("https://%s%s", host, path))
+		if err != nil {
+			return 0, nil, err
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		return resp.StatusCode, body, err
+	}
+	get := func(t *testing.T, path string) (int, []byte) {
+		code, body, err := fetch(path)
+		require.NoError(t, err)
+		return code, body
+	}
+
+	s.T().Run("SchemasDontListTheReadTypes", func(t *testing.T) {
+		code, body := get(t, "/v1/schemas")
+		require.Equal(t, http.StatusOK, code)
+		var schemas struct {
+			Data []struct {
+				Attributes struct {
+					Group    string `json:"group"`
+					Resource string `json:"resource"`
+				} `json:"attributes"`
+			} `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(body, &schemas))
+		var served []schema.GroupResource
+		for _, item := range schemas.Data {
+			served = append(served, schema.GroupResource{Group: item.Attributes.Group, Resource: item.Attributes.Resource})
+		}
+		assert.Contains(t, served, extv1.Resource("tokens"))
+		for _, excluded := range stores.SteveExcludedGroupResources {
+			assert.NotContains(t, served, excluded)
+		}
+	})
+
+	for _, path := range []string{
+		"/v1/ext.cattle.io.selfclusters",
+		"/v1/ext.cattle.io.selfclusters/local",
+		"/v1/ext.cattle.io.selfprojects",
+		"/v1/ext.cattle.io.selfprojects/local/p-x",
+		"/v1/ext.cattle.io.selfnamespaces",
+		"/v1/ext.cattle.io.selfnamespaces/local/default",
+	} {
+		s.T().Run("SteveDoesNotServe"+path, func(t *testing.T) {
+			code, _ := get(t, path)
+			assert.Equal(t, http.StatusNotFound, code)
+		})
+	}
+
+	for _, path := range []string{
+		"/apis/ext.cattle.io/v1/selfclusters",
+		"/apis/ext.cattle.io/v1/selfclusters/local",
+		"/apis/ext.cattle.io/v1/namespaces/local/selfprojects",
+		"/apis/ext.cattle.io/v1/namespaces/local/selfnamespaces",
+		"/ext/apis/ext.cattle.io/v1/selfclusters",
+		"/ext/apis/ext.cattle.io/v1/namespaces/local/selfprojects",
+		"/ext/apis/ext.cattle.io/v1/namespaces/local/selfnamespaces",
+	} {
+		s.T().Run("ExtServes"+path, func(t *testing.T) {
+			// The stores answer 503 until Rancher's caches have synced, and SelfNamespace also until
+			// the cluster's controllers run on this replica.
+			var (
+				code int
+				body []byte
+				err  error
+			)
+			require.Eventually(t, func() bool {
+				code, body, err = fetch(path)
+				return err == nil && code != http.StatusServiceUnavailable
+			}, 2*time.Minute, 2*time.Second, "%s kept answering 503 or failing", path)
+			assert.Equal(t, http.StatusOK, code, string(body))
+		})
+	}
+
+	s.T().Run("DiscoveryListsTheReadTypes", func(t *testing.T) {
+		discoveryClient, err := discovery.NewDiscoveryClientForConfig(s.client.WranglerContext.RESTConfig)
+		require.NoError(t, err)
+		resources, err := discoveryClient.ServerResourcesForGroupVersion(extv1.SchemeGroupVersion.String())
+		require.NoError(t, err)
+		namespaced := map[string]bool{"selfclusters": false, "selfprojects": true, "selfnamespaces": true}
+		found := map[string]bool{}
+		for _, resource := range resources.APIResources {
+			want, ok := namespaced[resource.Name]
+			if !ok {
+				continue
+			}
+			found[resource.Name] = true
+			assert.Equal(t, want, resource.Namespaced, resource.Name)
+			assert.ElementsMatch(t, []string{"get", "list"}, []string(resource.Verbs), resource.Name)
+		}
+		assert.Len(t, found, len(namespaced))
+	})
 }
 
 func (s *LocalSteveAPITestSuite) TestExtensionAPIServerAuthorization() {

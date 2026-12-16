@@ -24,19 +24,12 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/runtime/serializer"
 	"k8s.io/apiserver/pkg/authentication/authenticator"
-	"k8s.io/apiserver/pkg/registry/rest"
 	"k8s.io/client-go/tools/cache"
 )
 
 const testUserHeader = "Test-User"
-
-// installer installs a store in the ext API server.
-type installer interface {
-	Install(resourceName string, gvk schema.GroupVersionKind, storage rest.Storage) error
-}
 
 // newTestServer returns an ext API server whose stores install calls, with the access set
 // authorizer over asl. Requests authenticate as the user named in the Test-User header.
@@ -106,15 +99,14 @@ func installAll(t *testing.T, asl accesscontrol.AccessSetLookup, synced []cache.
 		}
 		manager := &selfreadtest.FakeManager{Downstreams: map[string]*clustermanager.Downstream{"c-a": caches}}
 		clusters := selfreadtest.NewClusterCache(t, selfreadtest.Clusters()...)
-		require.NoError(t, scheme.AddFieldLabelConversionFunc(selfcluster.GVK, selfcluster.FieldLabelConversion))
-		require.NoError(t, server.Install(selfcluster.PluralName, selfcluster.GVK,
-			selfcluster.New(clusters, asl, synced)))
-		require.NoError(t, scheme.AddFieldLabelConversionFunc(selfproject.GVK, selfproject.FieldLabelConversion))
-		require.NoError(t, server.Install(selfproject.PluralName, selfproject.GVK,
-			selfproject.New(selfreadtest.NewProjectCache(t, selfreadtest.Projects()...), asl, synced)))
-		require.NoError(t, scheme.AddFieldLabelConversionFunc(selfnamespace.GVK, selfnamespace.FieldLabelConversion))
-		require.NoError(t, server.Install(selfnamespace.PluralName, selfnamespace.GVK,
-			selfnamespace.New(clusters, asl, func() selfnamespace.DownstreamGetter { return manager }, synced)))
+		require.NoError(t, installSelfReadStore(server, scheme, selfcluster.PluralName, selfcluster.GVK,
+			selfcluster.New(clusters, asl, synced), selfcluster.FieldLabelConversion))
+		require.NoError(t, installSelfReadStore(server, scheme, selfproject.PluralName, selfproject.GVK,
+			selfproject.New(selfreadtest.NewProjectCache(t, selfreadtest.Projects()...), asl, synced),
+			selfproject.FieldLabelConversion))
+		require.NoError(t, installSelfReadStore(server, scheme, selfnamespace.PluralName, selfnamespace.GVK,
+			selfnamespace.New(clusters, asl, func() selfnamespace.DownstreamGetter { return manager }, synced),
+			selfnamespace.FieldLabelConversion))
 	}
 }
 

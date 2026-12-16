@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rancher/rancher/pkg/clustermanager"
 	"github.com/rancher/rancher/pkg/controllers/managementuser/clusterauthtoken"
 	extstores "github.com/rancher/rancher/pkg/ext/stores"
 	"github.com/rancher/rancher/pkg/features"
@@ -39,6 +40,8 @@ const (
 type Options struct {
 	// AppSelector is the expected value for the "app" label on the rancher service.
 	AppSelector string
+	// ClusterManager holds the cluster manager once it is created.
+	ClusterManager *clustermanager.Holder
 }
 
 func DefaultOptions() Options {
@@ -256,7 +259,7 @@ func NewExtensionAPIServer(ctx context.Context, wranglerContext *wrangler.Contex
 		return nil, fmt.Errorf("new extension API server: %w", err)
 	}
 
-	if err = extstores.InstallStores(extensionAPIServer, wranglerContext, scheme); err != nil {
+	if err = extstores.InstallStores(extensionAPIServer, wranglerContext, scheme, opts.ClusterManager); err != nil {
 		return nil, fmt.Errorf("failed to install stores: %w", err)
 	}
 

@@ -69,23 +69,24 @@ type roleBindings struct {
 
 func (c roleBindings) Cache() generic.CacheInterface[*rbacv1.RoleBinding] { return c.cache }
 
-// syncedInformer is an informer that reports whether it has synced.
-type syncedInformer struct {
+// SyncedInformer is an informer that reports whether it has synced.
+type SyncedInformer struct {
 	cache.SharedIndexInformer
-	synced bool
+	Synced bool
 }
 
-func (i syncedInformer) HasSynced() bool { return i.synced }
+// HasSynced implements [cache.SharedIndexInformer].
+func (i SyncedInformer) HasSynced() bool { return i.Synced }
 
 func (c clusterRoles) Informer() cache.SharedIndexInformer {
-	return syncedInformer{synced: !c.Unsynced}
+	return SyncedInformer{Synced: !c.Unsynced}
 }
 func (c clusterRoleBindings) Informer() cache.SharedIndexInformer {
-	return syncedInformer{synced: !c.Unsynced}
+	return SyncedInformer{Synced: !c.Unsynced}
 }
-func (c roles) Informer() cache.SharedIndexInformer { return syncedInformer{synced: !c.Unsynced} }
+func (c roles) Informer() cache.SharedIndexInformer { return SyncedInformer{Synced: !c.Unsynced} }
 func (c roleBindings) Informer() cache.SharedIndexInformer {
-	return syncedInformer{synced: !c.Unsynced}
+	return SyncedInformer{Synced: !c.Unsynced}
 }
 
 // FakeRBAC holds the fake RBAC controllers an access store reads.
