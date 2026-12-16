@@ -147,7 +147,6 @@ func (h *handler) lifecycleLabelSync(_ string, node *corev1.Node) (*corev1.Node,
 		return node, err
 	}
 	if clusterObj == nil || machineObj == nil {
-		// wait for backing objects to be populated
 		return node, nil
 	}
 
@@ -185,8 +184,7 @@ func (h *handler) lifecycleLabelSync(_ string, node *corev1.Node) (*corev1.Node,
 // steady-state reconciles without restarting rke2 (rancher/rancher#58320). Plain imported clusters
 // have no CAPI objects, so we fall back to the mgmt v3 Cluster and mgmt v3 Node.
 //
-// Returns (nil, nil, nil) when the backing objects do not exist yet; the caller retries on the next
-// informer event.
+// Returns (nil, nil, nil) when there is nothing to label.
 func (h *handler) lifecycleObjectsForNode(mgmtCluster *apimgmtv3.Cluster, node *corev1.Node) (runtime.Object, runtime.Object, error) {
 	capiRef, err := h.capiClusterRef(mgmtCluster)
 	if err != nil {
@@ -215,6 +213,11 @@ func (h *handler) lifecycleObjectsForNode(mgmtCluster *apimgmtv3.Cluster, node *
 			}
 		}
 		// Machine has not claimed this node yet: wait for the NodeRef instead of stamping mgmt v3 labels.
+		return nil, nil, nil
+	}
+
+	// Harvester's embedded Rancher owns the lifecycle labels on its nodes.
+	if !mgmtCluster.Spec.Internal && mgmtCluster.Status.Info != nil && mgmtCluster.Status.Info.MachineProvider == "harvester" {
 		return nil, nil, nil
 	}
 
