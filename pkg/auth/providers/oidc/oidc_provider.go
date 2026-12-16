@@ -605,8 +605,11 @@ func (o *OpenIDCProvider) GetOIDCConfig(configName string) (*apiv3.OIDCConfig, e
 	return storedOidcConfig, nil
 }
 
+// IsThisUserMe compares the principal ID and type, not LoginName, which can
+// differ from the OIDC subject used to build the principal ID (for example an
+// email address).
 func (o *OpenIDCProvider) IsThisUserMe(me, other apiv3.Principal) bool {
-	return common.SamePrincipal(me, other)
+	return me.ObjectMeta.Name == other.ObjectMeta.Name && me.PrincipalType == other.PrincipalType
 }
 
 func (o *OpenIDCProvider) GetUserExtraAttributes(userPrincipal apiv3.Principal) map[string][]string {

@@ -123,6 +123,40 @@ func TestGenOIDCProvider_GetPrincipal(t *testing.T) {
 	}
 }
 
+func TestGenOIDCProvider_GetPrincipalKeepsLoginNameFromToken(t *testing.T) {
+	t.Parallel()
+
+	const (
+		configName = "genericoidc"
+		subject    = "u-xxxxxxxxxx"
+		email      = "user@example.com"
+	)
+
+	g := &GenOIDCProvider{
+		oidc.OpenIDCProvider{
+			Name: ProviderName,
+			Type: client.GenericOIDCConfigType,
+		},
+	}
+	token := &apiv3.Token{
+		UserPrincipal: apiv3.Principal{
+			ObjectMeta:    metav1.ObjectMeta{Name: configName + "_" + UserType + "://" + subject},
+			DisplayName:   "Test User",
+			LoginName:     email,
+			PrincipalType: UserType,
+		},
+	}
+
+	got, err := g.GetPrincipal(configName+"_"+UserType+"://"+subject, token)
+	assert.NoError(t, err)
+	assert.Equal(t, email, got.LoginName)
+	assert.True(t, got.Me)
+
+	extras := g.GetUserExtraAttributes(got)
+	assert.Equal(t, []string{email}, extras[common.UserAttributeUserName])
+	assert.Equal(t, []string{configName + "_" + UserType + "://" + subject}, extras[common.UserAttributePrincipalID])
+}
+
 func TestGenOIDCProvider_GetPrincipalExt(t *testing.T) {
 	tests := []struct {
 		name        string
