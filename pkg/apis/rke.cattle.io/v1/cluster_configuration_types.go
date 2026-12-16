@@ -19,6 +19,13 @@ type ClusterConfiguration struct {
 	// +optional
 	ChartValues GenericMap `json:"chartValues,omitempty"`
 
+	// ChartConfigs is a map whose keys correspond to charts to be installed
+	// by the distro, with values corresponding to the HelmChartConfig fields
+	// that are not chart values.
+	// +nullable
+	// +optional
+	ChartConfigs map[string]ChartConfig `json:"chartConfigs,omitempty"`
+
 	// MachineGlobalConfig is a list of distro arguments which will be copied
 	// to /etc/rancher/<rke2/k3s>/config.yaml.d/50-rancher.yaml for all
 	// machines.
@@ -77,6 +84,17 @@ type ClusterConfiguration struct {
 	// cluster, regardless of whether a reconciliation is required.
 	// +optional
 	ProvisionGeneration int `json:"provisionGeneration,omitempty"`
+}
+
+// ChartConfig contains HelmChartConfig fields that are not chart values.
+type ChartConfig struct {
+	// FailurePolicy controls how the Helm controller handles a failed chart
+	// installation or upgrade. The HelmChartConfig policy overrides the
+	// policy on the HelmChart it configures.
+	// +kubebuilder:validation:Enum=abort;reinstall;retry
+	// +nullable
+	// +optional
+	FailurePolicy string `json:"failurePolicy,omitempty"`
 }
 
 type ClusterUpgradeStrategy struct {

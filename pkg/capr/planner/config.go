@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Masterminds/semver/v3"
 	"github.com/pkg/errors"
 	planv1alpha1 "github.com/rancher/rancher/pkg/plan/api/plan.cattle.io/v1alpha1"
 	capi "sigs.k8s.io/cluster-api/api/core/v1beta2"
@@ -312,10 +313,41 @@ type helmChartConfig struct {
 
 type helmChartConfigSpec struct {
 	ValuesContent string `json:"valuesContent,omitempty"`
+	FailurePolicy string `json:"failurePolicy,omitempty"`
 }
 
 func (h *helmChartConfig) DeepCopyObject() runtime.Object {
 	panic("unsupported")
+}
+
+// defaultChartFailurePolicy returns the failure policy configured on the
+// distro's bundled HelmCharts. RKE2 and K3s started setting failurePolicy to
+// retry after rolling it out to maintained release branches; older releases
+// rely on the HelmChartConfig CRD default of reinstall. Returning an empty
+// policy leaves the field unset for those older releases so their behavior
+// does not change.
+func defaultChartFailurePolicy(controlPlane *rkev1.RKEControlPlane) string {
+	version, err := semver.NewVersion(strings.TrimPrefix(controlPlane.Spec.KubernetesVersion, "v"))
+	if err != nil {
+		return ""
+	}
+
+	switch {
+	case version.Major() > 1:
+		return "retry"
+	case version.Major() < 1:
+		return ""
+	case version.Minor() > 36:
+		return "retry"
+	case version.Minor() == 34 && version.Patch() >= 10:
+		return "retry"
+	case version.Minor() == 35 && version.Patch() >= 7:
+		return "retry"
+	case version.Minor() == 36 && version.Patch() >= 3:
+		return "retry"
+	default:
+		return ""
+	}
 }
 
 func (p *Planner) addChartConfigs(nodePlan plan.NodePlan, controlPlane *rkev1.RKEControlPlane, entry *planEntry) (plan.NodePlan, error) {
@@ -328,17 +360,35 @@ func (p *Planner) addChartConfigs(nodePlan plan.NodePlan, controlPlane *rkev1.RK
 		return nodePlan, err
 	}
 
-	var chartConfigs []runtime.Object
-	for _, chart := range capr.SortedKeys(chartValues) {
-		valuesMap := convert.ToMapInterface(chartValues[chart])
-		if valuesMap == nil {
-			valuesMap = map[string]any{}
-		}
-		data.PutValue(valuesMap, controlPlane.Spec.ManagementClusterName, "global", "cattle", "clusterId")
+	chartNames := map[string]any{}
+	for chart := range chartValues {
+		chartNames[chart] = nil
+	}
+	for chart := range controlPlane.Spec.ChartConfigs {
+		chartNames[chart] = nil
+	}
 
-		data, err := json.Marshal(valuesMap)
-		if err != nil {
-			return plan.NodePlan{}, err
+	defaultFailurePolicy := defaultChartFailurePolicy(controlPlane)
+	var chartConfigs []runtime.Object
+	for _, chart := range capr.SortedKeys(chartNames) {
+		failurePolicy := defaultFailurePolicy
+		if chartConfig, ok := controlPlane.Spec.ChartConfigs[chart]; ok && chartConfig.FailurePolicy != "" {
+			failurePolicy = chartConfig.FailurePolicy
+		}
+
+		var valuesContent string
+		if chartValue, ok := chartValues[chart]; ok {
+			valuesMap := convert.ToMapInterface(chartValue)
+			if valuesMap == nil {
+				valuesMap = map[string]any{}
+			}
+			data.PutValue(valuesMap, controlPlane.Spec.ManagementClusterName, "global", "cattle", "clusterId")
+
+			data, err := json.Marshal(valuesMap)
+			if err != nil {
+				return plan.NodePlan{}, err
+			}
+			valuesContent = string(data)
 		}
 
 		chartConfigs = append(chartConfigs, &helmChartConfig{
@@ -351,7 +401,8 @@ func (p *Planner) addChartConfigs(nodePlan plan.NodePlan, controlPlane *rkev1.RK
 				Namespace: "kube-system",
 			},
 			Spec: helmChartConfigSpec{
-				ValuesContent: string(data),
+				ValuesContent: valuesContent,
+				FailurePolicy: failurePolicy,
 			},
 		})
 	}

@@ -81,6 +81,20 @@ func (b *RKEConfigApplyConfiguration) WithChartValues(value apisrkecattleiov1.Ge
 	return b
 }
 
+// WithChartConfigs puts the entries into the ChartConfigs field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, the entries provided by each call will be put on the ChartConfigs field,
+// overwriting an existing map entries in ChartConfigs field with the same key.
+func (b *RKEConfigApplyConfiguration) WithChartConfigs(entries map[string]rkecattleiov1.ChartConfigApplyConfiguration) *RKEConfigApplyConfiguration {
+	if b.ClusterConfigurationApplyConfiguration.ChartConfigs == nil && len(entries) > 0 {
+		b.ClusterConfigurationApplyConfiguration.ChartConfigs = make(map[string]rkecattleiov1.ChartConfigApplyConfiguration, len(entries))
+	}
+	for k, v := range entries {
+		b.ClusterConfigurationApplyConfiguration.ChartConfigs[k] = v
+	}
+	return b
+}
+
 // WithMachineGlobalConfig sets the MachineGlobalConfig field in the declarative configuration to the given value
 // and returns the receiver, so that objects can be built by chaining "With" function invocations.
 // If called multiple times, the MachineGlobalConfig field is set to the value of the last call.
