@@ -14,7 +14,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"github.com/Masterminds/semver/v3"
 	v1 "github.com/rancher/rancher/pkg/apis/catalog.cattle.io/v1"
@@ -26,6 +25,7 @@ import (
 const (
 	FilesTxtFilename    = "files.txt"
 	PackageJSONFilename = "plugin/package.json"
+	cacheDownloadPrefix = ".download-"
 
 	// Cache states used by custom resources
 	Cached   = "cached"
@@ -94,6 +94,42 @@ func (c FSCache) SyncWithControllersCache(p *v1.UIPlugin, forceUpdate bool) erro
 	return errs
 }
 
+func populatePluginCache(plugin *v1.UIPluginEntry, download func(string) error) error {
+	path, err := utils.SecureJoin(FSCacheRootDir, filepath.Join(plugin.Name, plugin.Version))
+	if err != nil {
+		return fmt.Errorf("failed to build cache path: %w", err)
+	}
+	if err := os.MkdirAll(FSCacheRootDir, os.ModePerm); err != nil {
+		return fmt.Errorf("failed to create plugin cache root: %w", err)
+	}
+	staging, err := os.MkdirTemp(FSCacheRootDir, cacheDownloadPrefix)
+	if err != nil {
+		return fmt.Errorf("failed to create plugin staging directory: %w", err)
+	}
+	defer os.RemoveAll(staging)
+
+	if err := download(staging); err != nil {
+		return err
+	}
+	versionDir, err := utils.SecureJoin(staging, plugin.Version)
+	if err != nil {
+		return fmt.Errorf("failed to build staged version path: %w", err)
+	}
+	if empty, err := isDirectoryEmpty(versionDir); err != nil {
+		return fmt.Errorf("invalid staged plugin cache: %w", err)
+	} else if empty {
+		return errors.New("downloaded plugin cache is empty")
+	}
+	if err := os.MkdirAll(filepath.Dir(path), os.ModePerm); err != nil {
+		return fmt.Errorf("failed to create plugin cache directory: %w", err)
+	}
+	// Publish the version directory only after all assets are available.
+	if err := os.Rename(versionDir, path); err != nil {
+		return fmt.Errorf("failed to publish plugin cache: %w", err)
+	}
+	return nil
+}
+
 // SyncWithIndex syncs up entries in the filesystem cache with the index's entries.
 // Entries that aren't in the index, but present in the filesystem cache are deleted
 func (c FSCache) SyncWithIndex(index *SafeIndex, fsCacheFiles []string) error {
@@ -101,6 +137,9 @@ func (c FSCache) SyncWithIndex(index *SafeIndex, fsCacheFiles []string) error {
 	index.mu.RLock()
 	defer index.mu.RUnlock()
 	for _, file := range fsCacheFiles {
+		if strings.HasPrefix(filepath.Base(filepath.Dir(file)), cacheDownloadPrefix) {
+			continue
+		}
 		logrus.Debugf("syncing index with filesystem cache")
 		chartName, chartVersion, err := getChartNameAndVersion(file)
 		if err != nil {
@@ -138,7 +177,9 @@ func Untar(dst string, r io.Reader) error {
 		switch {
 
 		case err == io.EOF:
-			return nil
+			// Consume the gzip trailer so an interrupted download cannot look complete.
+			_, err := io.Copy(io.Discard, gzr)
+			return err
 
 		case err != nil:
 			return err
@@ -191,13 +232,9 @@ func (c FSCache) Save(data []byte, path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), os.ModePerm); err != nil {
 		return fmt.Errorf("failed to create cache directory with path [%s]. Error: %w", filepath.Dir(path), err)
 	}
-	out, err := os.OpenFile(path, syscall.O_RDWR|syscall.O_CREAT|syscall.O_TRUNC, 0600)
-	if err != nil {
-		return fmt.Errorf("failed to open file [%s]. Error: %w", path, err)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		return fmt.Errorf("failed to write cache file [%s]: %w", path, err)
 	}
-	defer out.Close()
-	out.Write(data)
-
 	return nil
 }
 
@@ -324,6 +361,9 @@ func fetchFile(URL string) ([]byte, error) {
 		return nil, fmt.Errorf("get request failed for URL [%s]. Error: %w", URL, err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("unexpected HTTP status %d", resp.StatusCode)
+	}
 	maxFileSize, err := strconv.ParseInt(settings.MaxUIPluginFileByteSize.Get(), 10, 64)
 	if err != nil {
 		logrus.Errorf("failed to convert setting MaxUIPluginFileByteSize to int64, using fallback. err: %s", err.Error())
@@ -379,19 +419,12 @@ func (c FSCache) cacheCompressedEndpoint(plugin *v1.UIPluginEntry) error {
 	if resp.StatusCode != 200 {
 		return fmt.Errorf("failed to fetch file from URL [%s]. Status code: %d", plugin.CompressedEndpoint, resp.StatusCode)
 	}
-	p, err := utils.SecureJoin(FSCacheRootDir, plugin.Name)
-	if err != nil {
-		return fmt.Errorf("failed to build cache directory path for plugin [%s]. Error: %w", plugin.Name, err)
-	}
-
-	if err := os.MkdirAll(p, os.ModePerm); err != nil {
-		return fmt.Errorf("failed to create cache directory with path [%s]. Error: %w", p, err)
-	}
-	err = Untar(p, resp.Body)
-	if err != nil {
-		return fmt.Errorf("failed to untar file: %w", err)
-	}
-	return err
+	return populatePluginCache(plugin, func(dir string) error {
+		if err := Untar(dir, resp.Body); err != nil {
+			return fmt.Errorf("failed to untar file: %w", err)
+		}
+		return nil
+	})
 }
 
 func (c FSCache) cacheEndpoint(plugin *v1.UIPluginEntry) error {
@@ -410,22 +443,24 @@ func (c FSCache) cacheEndpoint(plugin *v1.UIPluginEntry) error {
 	if err != nil {
 		return fmt.Errorf("failed to get files.txt file. Error: %w", err)
 	}
-	for _, file := range files {
-		if file == "" {
-			continue
+	return populatePluginCache(plugin, func(dir string) error {
+		for _, file := range files {
+			if file == "" {
+				continue
+			}
+			data, err := fetchFile(plugin.Endpoint + "/" + file)
+			if err != nil {
+				return fmt.Errorf("failed to fetch file [%s] .Error: %w", file, err)
+			}
+			path, err := utils.SecureJoin(dir, filepath.Join(plugin.Version, file))
+			if err != nil {
+				return fmt.Errorf("failed to build file [%s] path for caching. Error: %w", file, err)
+			}
+			if err := c.Save(data, path); err != nil {
+				logrus.Debugf("failed to cache plugin [Name: %s Version: %s] in filesystem [path: %s]", plugin.Name, plugin.Version, path)
+				return fmt.Errorf("failed to cache file [%s] at path [%s]. Error: %w", file, path, err)
+			}
 		}
-		data, err := fetchFile(plugin.Endpoint + "/" + file)
-		if err != nil {
-			return fmt.Errorf("failed to fetch file [%s] .Error: %w", file, err)
-		}
-		path, err := utils.SecureJoin(FSCacheRootDir, filepath.Join(plugin.Name, plugin.Version, file))
-		if err != nil {
-			return fmt.Errorf("failed to build file [%s] path for caching. Error: %w", file, err)
-		}
-		if err := c.Save(data, path); err != nil {
-			logrus.Debugf("failed to cache plugin [Name: %s Version: %s] in filesystem [path: %s]", plugin.Name, plugin.Version, path)
-			return fmt.Errorf("failed to cache file [%s] at path [%s]. Error: %w", file, path, err)
-		}
-	}
-	return nil
+		return nil
+	})
 }
