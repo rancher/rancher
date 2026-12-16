@@ -43,7 +43,8 @@ const (
 	rancherKeyFile     = "/etc/rancher/ssl/key.pem"
 	rancherCACertsFile = "/etc/rancher/ssl/cacerts.pem"
 
-	commonName = "rancher"
+	commonName              = "rancher"
+	clusterAgentServiceName = "cattle-cluster-agent"
 )
 
 type internalAPI struct{}
@@ -134,6 +135,14 @@ func ListenAndServe(ctx context.Context, restConfig *rest.Config, handler http.H
 	// across restarts.
 	internalSvcName := apiservice.RancherInternalServiceName + "." + namespace.System + ".svc"
 	hostIPs = append(hostIPs, "localhost", "127.0.0.1", internalSvcName, internalSvcName+".cluster.local")
+
+	// os env variable CATTLE_SERVER is set when rancher bootstraps via cluster-agent
+	// if this is found add the cattle-cluster-agent service to list of hostIPs
+	_, exists := os.LookupEnv("CATTLE_SERVER")
+	if exists {
+		clusterAgentService := clusterAgentServiceName + "." + namespace.System + ".svc"
+		hostIPs = append(hostIPs, clusterAgentService)
+	}
 
 	if clusterIP != "" {
 		hostIPs = append(hostIPs, clusterIP)
