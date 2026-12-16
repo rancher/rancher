@@ -314,9 +314,16 @@ func (l *Provider) toPrincipal(principalType, displayName, loginName, id string,
 
 func (l *Provider) GetPrincipal(principalID string, token accessor.TokenAccessor) (apiv3.Principal, error) {
 	// id looks like local://u-12345
-	_, _, name, err := common.SplitPrincipalID(principalID)
+	configName, _, name, err := common.SplitPrincipalID(principalID)
 	if err != nil {
-		return apiv3.Principal{}, err
+		return apiv3.Principal{}, httperror.NewAPIError(httperror.NotFound,
+			fmt.Sprintf("invalid principal %s", principalID))
+	}
+	// The local provider only owns local principals. Refuse external ones
+	// instead of looking up a user named after their external id.
+	if configName != Name {
+		return apiv3.Principal{}, httperror.NewAPIError(httperror.NotFound,
+			fmt.Sprintf("principal %s was not issued by %s", principalID, Name))
 	}
 
 	user, err := l.userLister.Get("", name)
@@ -334,8 +341,8 @@ func (l *Provider) GetPrincipal(principalID string, token accessor.TokenAccessor
 // never queried. It returns a NotFound error if no user has the principal,
 // which is always the case for group principals.
 //
-// It resolves the principals of other AuthConfigs when MultiAuthProviderCross
-// is enabled, the same principals that SearchPrincipals returns then.
+// It resolves the principals of other AuthConfigs, the same principals that
+// SearchPrincipals returns when MultiAuthProviderCross is enabled.
 func (l *Provider) GetKnownPrincipal(principalID string, token accessor.TokenAccessor) (apiv3.Principal, error) {
 	configName, _, _, err := common.SplitPrincipalID(principalID)
 	if err != nil {
