@@ -72,7 +72,7 @@ func (nsh *namespaceHandler) addProjectIDLabelToNamespace(ns *corev1.Namespace, 
 		if err := nsh.updateProjectIDLabelForSecrets(projectID, ns.Name, clusterID); err != nil {
 			logrus.Trace(err)
 		}
-		logrus.Infof("namespaceHandler: addProjectIDLabelToNamespace: adding label %v=%v to namespace=%v", ProjectIDFieldLabel, projectID, ns.Name)
+		logrus.Infof("namespaceHandler: addProjectIDLabelToNamespace: setting label %v=%v (was %q) on namespace=%v, annotation cluster=%q", ProjectIDFieldLabel, projectID, ns.Labels[ProjectIDFieldLabel], ns.Name, clusterID)
 		nscopy := ns.DeepCopy()
 		if nscopy.Labels == nil {
 			nscopy.Labels = map[string]string{}
