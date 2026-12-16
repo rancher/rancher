@@ -81,6 +81,25 @@ spec:
           volumeMounts:
             - name: rancher-charts
               mountPath: /charts
+{{- if and .Values.auditLog.enabled (eq .Values.auditLog.destination "sidecar") }}
+        - name: audit-log-init
+          image: "{{ template "rancher.image" . }}:{{ template "rancher.imageTag" . }}"
+          imagePullPolicy: {{ include "rancher.imagePullPolicy" . }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              # Lumberjack inherits the existing file's mode and ownership on rotation.
+              umask 027
+              dir=/var/log/auditlog
+              log="$dir/rancher-api-audit.log"
+              touch "$log"
+              chgrp 65534 "$dir" "$log"
+              chmod 2750 "$dir"
+              chmod 0640 "$log"
+          volumeMounts:
+            - name: audit-log
+              mountPath: /var/log/auditlog
+{{- end }}
       containers:
       - image: "{{ template "rancher.image" . }}:{{ template "rancher.imageTag" . }}"
         imagePullPolicy: {{ include "rancher.imagePullPolicy" . }}
@@ -260,9 +279,19 @@ spec:
         name: {{ template "rancher.name" . }}-audit-log
         command: ["tail"]
         args: ["-F", "/var/log/auditlog/rancher-api-audit.log"]
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65534
+          runAsGroup: 65534
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+          seccompProfile:
+            type: RuntimeDefault
         volumeMounts:
         - mountPath: /var/log/auditlog
           name: audit-log
+          readOnly: true
         {{- if .Values.auditLog.resources }}
         resources: {{- toYaml .Values.auditLog.resources | nindent 10 }}
         {{- end }}
