@@ -2,6 +2,7 @@ package content
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -781,7 +782,8 @@ func TestIsLocalChart(t *testing.T) {
 	}
 }
 
-func TestManager_Chart_CASCacheHit(t *testing.T) {
+func cachedChartManager(t testing.TB) (*Manager, []byte) {
+	t.Helper()
 	dir := t.TempDir()
 	cas, err := cache.NewDiskCAS(dir)
 	require.NoError(t, err)
@@ -834,6 +836,11 @@ func TestManager_Chart_CASCacheHit(t *testing.T) {
 		revision: "1",
 	}
 
+	return m, content
+}
+
+func TestManager_Chart_CASCacheHit(t *testing.T) {
+	m, content := cachedChartManager(t)
 	// Request the chart. It should hit the CAS cache directly.
 	chartReader, err := m.Chart("", "test-repo", "fleet", "108.0.0", true)
 	require.NoError(t, err)
@@ -842,6 +849,88 @@ func TestManager_Chart_CASCacheHit(t *testing.T) {
 	readBytes, err := io.ReadAll(chartReader)
 	require.NoError(t, err)
 	assert.Equal(t, content, readBytes)
+}
+
+func TestSingleChartIndex(t *testing.T) {
+	oldVersion := settings.ServerVersion.Get()
+	t.Cleanup(func() { _ = settings.ServerVersion.Set(oldVersion) })
+	require.NoError(t, settings.ServerVersion.Set("v2.15.0"))
+
+	m, _ := cachedChartManager(t)
+	cm, err := m.configMaps.Get("cattle-system", "test-repo-index")
+	require.NoError(t, err)
+	var data bytes.Buffer
+	w := gzip.NewWriter(&data)
+	_, err = io.WriteString(w, `{"apiVersion":"v1","entries":{
+		"fleet":[
+			{"name":"fleet","version":"2.0.0","kubeVersion":">=1.40.0"},
+			{"name":"fleet","version":"1.0.0","urls":["fleet.tgz"]}
+		],
+		"other":[{"name":"other","version":"1.0.0"}]
+	}}`)
+	require.NoError(t, err)
+	require.NoError(t, w.Close())
+	cm.BinaryData = map[string][]byte{"content": data.Bytes()}
+	cm.ResourceVersion = "2"
+
+	// A refresh and a cache hit must select the same compatible release.
+	for range 2 {
+		index, err := m.index("", "test-repo", "fleet", "v1.38.0", false)
+		require.NoError(t, err)
+		require.Len(t, index.Entries, 1)
+		v, err := index.Get("fleet", "")
+		require.NoError(t, err)
+		require.Equal(t, "1.0.0", v.Version)
+		require.Equal(t, []string{"fleet.tgz"}, v.URLs)
+		v.Version = "changed"
+		v.URLs[0] = "changed"
+	}
+
+	full, err := m.Index("", "test-repo", "", true)
+	require.NoError(t, err)
+	require.Contains(t, full.Entries, "other")
+	require.Len(t, full.Entries["fleet"], 2)
+	require.Equal(t, []string{"fleet.tgz"}, full.Entries["fleet"][1].URLs)
+
+	_, _, err = m.Icon("", "test-repo", "missing", "")
+	require.ErrorIs(t, err, repo.ErrNoChartName)
+}
+
+// Avoid recording a discovery action for every benchmark iteration.
+type benchmarkDiscovery struct {
+	*fakediscovery.FakeDiscovery
+}
+
+func (d benchmarkDiscovery) ServerVersion() (*version.Info, error) {
+	return d.FakedServerVersion, nil
+}
+
+func BenchmarkChartCacheHit(b *testing.B) {
+	for _, size := range []int{1, 100, 1000} {
+		b.Run(fmt.Sprintf("%d-charts", size), func(b *testing.B) {
+			m, _ := cachedChartManager(b)
+			m.discovery = benchmarkDiscovery{m.discovery.(*fakediscovery.FakeDiscovery)}
+			index := m.IndexCache["cattle-system/test-repo-index"].index
+			for i := 1; i < size; i++ {
+				name := fmt.Sprintf("chart-%d", i)
+				for v := range 10 {
+					index.Entries[name] = append(index.Entries[name], &repo.ChartVersion{
+						Metadata: &chart.Metadata{Name: name, Version: fmt.Sprintf("1.0.%d", v)},
+						URLs:     []string{name + ".tgz"},
+					})
+				}
+			}
+
+			b.ReportAllocs()
+			for b.Loop() {
+				r, err := m.Chart("", "test-repo", "fleet", "108.0.0", true)
+				if err != nil {
+					b.Fatal(err)
+				}
+				r.Close()
+			}
+		})
+	}
 }
 
 func TestManager_Chart_CacheMissAndPopulate(t *testing.T) {

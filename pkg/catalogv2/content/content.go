@@ -111,6 +111,10 @@ func (c *Manager) SetChartCache(chartCache cache.CAS) {
 // If skipFilter is true, it will return the entire unfiltered index file;
 // if a valid targetK8sVersion is provided, it will filter versions based on rancher version and the target k8s version.
 func (c *Manager) Index(namespace, name, targetK8sVersion string, skipFilter bool) (*repo.IndexFile, error) {
+	return c.index(namespace, name, "", targetK8sVersion, skipFilter)
+}
+
+func (c *Manager) index(namespace, name, chartName, targetK8sVersion string, skipFilter bool) (*repo.IndexFile, error) {
 	r, err := c.getRepo(namespace, name)
 	if err != nil {
 		return nil, err
@@ -137,7 +141,7 @@ func (c *Manager) Index(namespace, name, targetK8sVersion string, skipFilter boo
 	if cache, ok := c.IndexCache[fmt.Sprintf("%s/%s", r.status.IndexConfigMapNamespace, r.status.IndexConfigMapName)]; ok {
 		if cm.ResourceVersion == cache.revision {
 			c.lock.RUnlock()
-			return c.filterReleases(deepCopyIndex(cache.index), k8sVersion, skipFilter), nil
+			return c.filterReleases(deepCopyIndex(cache.index, chartName), k8sVersion, skipFilter), nil
 		}
 	}
 	c.lock.RUnlock()
@@ -175,7 +179,7 @@ func (c *Manager) Index(namespace, name, targetK8sVersion string, skipFilter boo
 	}
 	c.lock.Unlock()
 
-	return c.filterReleases(deepCopyIndex(index), k8sVersion, skipFilter), nil
+	return c.filterReleases(deepCopyIndex(index, chartName), k8sVersion, skipFilter), nil
 }
 
 // Icon Returns an io.ReadCloser and the icon's MIME type for the chart.
@@ -183,7 +187,7 @@ func (c *Manager) Index(namespace, name, targetK8sVersion string, skipFilter boo
 // If the chart's icon is not an HTTP or HTTPS URL, retrieves the icon from the repo's Git repository.
 // Otherwise, retrieves the icon via HTTP from the chart's URL and returns it as an io.ReadCloser with the proper Secret.
 func (c *Manager) Icon(namespace, name, chartName, version string) (io.ReadCloser, string, error) {
-	index, err := c.Index(namespace, name, "", true)
+	index, err := c.index(namespace, name, chartName, "", true)
 	if err != nil {
 		return nil, "", err
 	}
@@ -234,7 +238,7 @@ func (c *Manager) Icon(namespace, name, chartName, version string) (io.ReadClose
 //
 // The function returns an io.ReadCloser which represents the chart content.
 func (c *Manager) Chart(namespace, name, chartName, version string, skipFilter bool) (io.ReadCloser, error) {
-	index, err := c.Index(namespace, name, "", skipFilter)
+	index, err := c.index(namespace, name, chartName, "", skipFilter)
 	if err != nil {
 		return nil, err
 	}
@@ -434,8 +438,9 @@ func (c *Manager) k8sVersion() (*semver.Version, error) {
 	return semver.NewVersion(info.GitVersion)
 }
 
-// deepCopyIndex returns a new pointer of IndexFile that was deep copied
-func deepCopyIndex(src *repo.IndexFile) *repo.IndexFile {
+// Chart and icon requests need all versions of one chart for filtering and
+// version selection. An empty chartName requests a copy of the full index.
+func deepCopyIndex(src *repo.IndexFile, chartName string) *repo.IndexFile {
 	deepcopy := repo.IndexFile{
 		APIVersion: src.APIVersion,
 		Generated:  src.Generated,
@@ -443,7 +448,11 @@ func deepCopyIndex(src *repo.IndexFile) *repo.IndexFile {
 	}
 	keys := deepcopy.PublicKeys
 	copy(keys, src.PublicKeys)
-	for k, entries := range src.Entries {
+	charts := src.Entries
+	if chartName != "" {
+		charts = map[string]repo.ChartVersions{chartName: src.Entries[chartName]}
+	}
+	for k, entries := range charts {
 		for _, chart := range entries {
 			cpMeta := *chart.Metadata
 			cpChart := &repo.ChartVersion{
