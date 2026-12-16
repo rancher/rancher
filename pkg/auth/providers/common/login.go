@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/rancher/norman/httperror"
 	v3 "github.com/rancher/rancher/pkg/generated/norman/management.cattle.io/v3"
+	"github.com/rancher/rancher/pkg/norman/httperror"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/labels"
 )

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/rancher/norman/objectclient"
+	"github.com/rancher/rancher/pkg/norman/objectclient"
 	wranglerfake "github.com/rancher/wrangler/v3/pkg/generic/fake"
 	"github.com/sirupsen/logrus"
 	logrusTest "github.com/sirupsen/logrus/hooks/test"

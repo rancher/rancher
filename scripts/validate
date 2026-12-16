@@ -12,7 +12,13 @@ if [ -z "$CI" ]; then
 fi
 
 echo Tidying up modules
+cd pkg/norman/
+go mod tidy
+cd ../..
 cd pkg/apis/
+go mod tidy
+cd ../..
+cd pkg/client/
 go mod tidy
 cd ../..
 go mod tidy

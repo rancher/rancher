@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rancher/norman/types"
 	client "github.com/rancher/rancher/pkg/client/generated/management/v3"
+	"github.com/rancher/rancher/pkg/norman/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

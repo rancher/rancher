@@ -9,6 +9,7 @@ replace (
 	github.com/matryer/moq => github.com/rancher/moq v0.0.0-20200712062324-13d1f37d2d77
 	github.com/rancher/rancher/pkg/apis => ./pkg/apis
 	github.com/rancher/rancher/pkg/client => ./pkg/client
+	github.com/rancher/rancher/pkg/norman => ./pkg/norman
 	github.com/rancher/rancher/pkg/plan => ./pkg/plan
 	github.com/stretchr/testify => github.com/stretchr/testify v1.12.1
 	go.qase.io/client => github.com/rancher/qase-go/client v0.0.0-20231114201952-65195ec001fa
@@ -137,6 +138,7 @@ require (
 	github.com/rancher/norman v0.10.2
 	github.com/rancher/rancher/pkg/apis v0.0.0-20261113080752-fd05373f461d
 	github.com/rancher/rancher/pkg/client v0.0.0
+	github.com/rancher/rancher/pkg/norman v0.0.0
 	github.com/rancher/rancher/pkg/plan v0.0.0-20260828234415-cde38be6980a
 	github.com/rancher/remotedialer v0.6.2
 	github.com/rancher/remotedialer-proxy v0.9.1

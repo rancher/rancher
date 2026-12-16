@@ -6,8 +6,6 @@ ARG GODEP_APISERVER=scratch
 ARG GODEP_APISERVER_PATH
 ARG GODEP_LASSO=scratch
 ARG GODEP_LASSO_PATH
-ARG GODEP_NORMAN=scratch
-ARG GODEP_NORMAN_PATH
 ARG GODEP_REMOTEDIALER=scratch
 ARG GODEP_REMOTEDIALER_PATH
 ARG GODEP_SHEPHERD=scratch
@@ -26,7 +24,6 @@ ARG VERSION=${VERSION}
 
 FROM --platform=$BUILDPLATFORM ${GODEP_APISERVER} AS godep-apiserver
 FROM --platform=$BUILDPLATFORM ${GODEP_LASSO} AS godep-lasso
-FROM --platform=$BUILDPLATFORM ${GODEP_NORMAN} AS godep-norman
 FROM --platform=$BUILDPLATFORM ${GODEP_REMOTEDIALER} AS godep-remotedialer
 FROM --platform=$BUILDPLATFORM ${GODEP_SHEPHERD} AS godep-shepherd
 FROM --platform=$BUILDPLATFORM ${GODEP_STEVE} AS godep-steve
@@ -109,8 +106,6 @@ ARG GODEP_APISERVER_PATH
 COPY --from=godep-apiserver / ${GODEP_APISERVER_PATH}
 ARG GODEP_LASSO_PATH
 COPY --from=godep-lasso / ${GODEP_LASSO_PATH}
-ARG GODEP_NORMAN_PATH
-COPY --from=godep-norman / ${GODEP_NORMAN_PATH}
 ARG GODEP_REMOTEDIALER_PATH
 COPY --from=godep-remotedialer / ${GODEP_REMOTEDIALER_PATH}
 ARG GODEP_SHEPHERD_PATH
@@ -123,10 +118,12 @@ COPY --from=godep-wrangler / ${GODEP_WRANGLER_PATH}
 COPY go.mod go.sum ./
 COPY pkg/apis/go.mod pkg/apis/go.sum pkg/apis/
 COPY pkg/client/go.mod pkg/client/go.sum pkg/client/
+COPY pkg/norman/go.mod pkg/norman/go.sum pkg/norman/
 COPY pkg/plan/go.mod pkg/plan/go.sum pkg/plan/
 RUN --mount=type=cache,target=/root/.cache,id=rancher go mod download
 RUN --mount=type=cache,target=/root/.cache,id=rancher cd pkg/apis && go mod download
 RUN --mount=type=cache,target=/root/.cache,id=rancher cd pkg/client && go mod download
+RUN --mount=type=cache,target=/root/.cache,id=rancher cd pkg/norman && go mod download
 
 ARG VERSION
 ARG COMMIT

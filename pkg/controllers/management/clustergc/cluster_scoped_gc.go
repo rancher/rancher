@@ -5,11 +5,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rancher/norman/lifecycle"
-	"github.com/rancher/norman/resource"
 	apisv3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	util "github.com/rancher/rancher/pkg/cluster"
 	v3 "github.com/rancher/rancher/pkg/generated/norman/management.cattle.io/v3"
+	"github.com/rancher/rancher/pkg/norman/lifecycle"
+	"github.com/rancher/rancher/pkg/norman/resource"
 	"github.com/rancher/rancher/pkg/types/config"
 	"github.com/rancher/wrangler/v3/pkg/generic"
 	"golang.org/x/sync/errgroup"
