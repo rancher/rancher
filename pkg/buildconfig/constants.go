@@ -6,7 +6,7 @@ const (
 	AksOperatorVersion        = "111.0.1+up1.16.1"
 	AliOperatorVersion        = "111.0.0+up1.16.1"
 	ChartAuditLogImage        = "rancher/mirrored-bci-micro:16.0-23.2"
-	ChartDefaultBranch        = "dev-v2.16"
+	ChartDefaultBranch        = "release-v2.16"
 	ClusterAPIControllerImage = "rancher/cluster-api-controller:v1.14.4_turtles.3"
 	DefaultAssetsImage        = "rancher/rancher-assets:v2.16-20261216T0118Z"
 	DefaultKubeAPIAuthImage   = "rancher/kube-api-auth:v0.16.1"
