@@ -27,7 +27,7 @@ machineProvisionImage: rancher/machine:v0.15.0-rancher147-rc.1
 
 systemAgentVersion: v0.16.0
 
-winsAgentVersion: v0.16.0
+winsAgentVersion: v0.16.1
 
 
 # Charts Versions
