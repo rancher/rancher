@@ -23,6 +23,7 @@ func AgentEnvVars(cluster *v3.Cluster, envType EnvType) string {
 		return ""
 	}
 	for _, envVar := range cluster.Spec.AgentEnvVars {
+		envVar.Value = strings.TrimRight(envVar.Value, "\r\n")
 		if envVar.Value == "" {
 			continue
 		}
