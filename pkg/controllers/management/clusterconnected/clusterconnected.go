@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"reflect"
 	"time"
 
 	"github.com/rancher/rancher/pkg/api/steve/proxy"
@@ -88,14 +89,14 @@ func (c *checker) checkCluster(cluster *v3.Cluster) error {
 		if !v3.ClusterConditionConnected.IsTrue(cluster) {
 			return c.updateClusterConnectedCondition(cluster, true)
 		}
-		return nil
+		return c.refreshReadyCondition(cluster)
 	}
 
 	hasSession := c.hasSession(cluster)
 	// The simpler condition of hasSession == Connected.IsTrue(cluster) is not
 	// used because it treats a non-existent conditions as False
 	if hasSession && v3.ClusterConditionConnected.IsTrue(cluster) {
-		return nil
+		return c.refreshReadyCondition(cluster)
 	} else if !hasSession && v3.ClusterConditionConnected.IsFalse(cluster) {
 		return nil
 	}
@@ -109,6 +110,36 @@ func (c *checker) checkCluster(cluster *v3.Cluster) error {
 	}
 
 	return c.updateClusterConnectedCondition(cluster, hasSession)
+}
+
+// refreshReadyCondition recomputes the Ready condition for a connected cluster. Clusters upgraded
+// from a version that wrote Ready outside the summary can be left with a stale Ready condition;
+// once connectivity matches, this handler returns early and the stale value is never corrected.
+func (c *checker) refreshReadyCondition(cluster *v3.Cluster) error {
+	if v3.ClusterConditionReady.IsTrue(cluster) {
+		return nil
+	}
+
+	clusterName := cluster.Name
+	for range 3 {
+		latest, err := c.clusters.Get(clusterName, metav1.GetOptions{})
+		if err != nil {
+			return err
+		}
+
+		updated := latest.DeepCopy()
+		pkgcluster.SummarizeReadyCondition(updated)
+		if reflect.DeepEqual(latest.Status.Conditions, updated.Status.Conditions) {
+			return nil
+		}
+
+		_, err = c.clusters.UpdateStatus(updated)
+		if apierror.IsConflict(err) {
+			continue
+		}
+		return err
+	}
+	return fmt.Errorf("unable to update cluster ready condition")
 }
 
 func (c *checker) updateClusterConnectedCondition(cluster *v3.Cluster, connected bool) error {

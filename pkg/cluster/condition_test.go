@@ -308,6 +308,49 @@ func TestSummarizeCondition(t *testing.T) {
 			},
 		},
 		{
+			name: "false condition without a message is still explained",
+			cluster: &apimgmtv3.Cluster{
+				Status: apimgmtv3.ClusterStatus{
+					Conditions: []apimgmtv3.ClusterCondition{
+						{
+							Type:   "Connected",
+							Reason: "Connected",
+							Status: "True",
+						},
+						{
+							Type:   "Waiting",
+							Status: "False",
+						},
+					},
+				},
+			},
+			expected: &apimgmtv3.Condition{
+				Type:    "Ready",
+				Reason:  "ClusterNotReady",
+				Message: "Waiting condition is False",
+				Status:  "False",
+			},
+		},
+		{
+			name: "disconnected condition without a message is still explained",
+			cluster: &apimgmtv3.Cluster{
+				Status: apimgmtv3.ClusterStatus{
+					Conditions: []apimgmtv3.ClusterCondition{
+						{
+							Type:   "Connected",
+							Status: "False",
+						},
+					},
+				},
+			},
+			expected: &apimgmtv3.Condition{
+				Type:    "Ready",
+				Reason:  "ClusterNotReady",
+				Message: "Cluster agent is not connected",
+				Status:  "False",
+			},
+		},
+		{
 			name: "false & false",
 			cluster: &apimgmtv3.Cluster{
 				Status: apimgmtv3.ClusterStatus{
