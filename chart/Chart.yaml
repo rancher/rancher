@@ -32,7 +32,7 @@ annotations:
     - name: system-agent
       image: rancher/system-agent:v0.16.0
     - name: wins
-      image: rancher/wins:v0.16.0
+      image: rancher/wins:v0.16.1
       os: windows
     - name: machine
       image: rancher/machine:v0.15.0-rancher146
