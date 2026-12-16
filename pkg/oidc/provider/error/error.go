@@ -10,6 +10,8 @@ import (
 const (
 	// InvalidRequest the request is missing a required parameter, includes an invalid parameter value, includes a parameter more than once, or is otherwise malformed.
 	InvalidRequest = "invalid_request"
+	// InvalidGrant the provided authorization grant is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client.
+	InvalidGrant = "invalid_grant"
 	// AccessDenied the resource owner or authorization server denied the request.
 	AccessDenied = "access_denied"
 	// UnsupportedResponseType the authorization server does not support obtaining an authorization code using this method.

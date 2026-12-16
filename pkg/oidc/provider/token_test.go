@@ -71,6 +71,7 @@ func TestTokenEndpoint(t *testing.T) {
 		fakeClientSecretID       = "client-secret-1"
 		fakeTokenLifespan        = 600
 		fakeRefreshTokenLifespan = 3600
+		fakeRedirectURI          = "https://example.com/callback"
 	)
 
 	fakeTokenValue := "this-is-a-test"
@@ -86,24 +87,28 @@ func TestTokenEndpoint(t *testing.T) {
 		TokenName:     fakeTokenName,
 		Scope:         []string{"openid", "profile"},
 		CodeChallenge: oauth2.S256ChallengeFromVerifier(fakeCodeVerifier),
+		RedirectURI:   fakeRedirectURI,
 	}
 	fakeExtSession := &session.Session{
 		ClientID:      fakeClientID,
 		TokenName:     "ext/" + fakeTokenName,
 		Scope:         []string{"openid", "profile"},
 		CodeChallenge: oauth2.S256ChallengeFromVerifier(fakeCodeVerifier),
+		RedirectURI:   fakeRedirectURI,
 	}
 	fakeSessionOfflineAccess := &session.Session{
 		ClientID:      fakeClientID,
 		TokenName:     fakeTokenName,
 		Scope:         []string{"openid", "profile", "offline_access"},
 		CodeChallenge: oauth2.S256ChallengeFromVerifier(fakeCodeVerifier),
+		RedirectURI:   fakeRedirectURI,
 	}
 	fakeExtSessionOfflineAccess := &session.Session{
 		ClientID:      fakeClientID,
 		TokenName:     "ext/" + fakeTokenName,
 		Scope:         []string{"openid", "profile", "offline_access"},
 		CodeChallenge: oauth2.S256ChallengeFromVerifier(fakeCodeVerifier),
+		RedirectURI:   fakeRedirectURI,
 	}
 	fakeOIDCClient := &v3.OIDCClient{
 		ObjectMeta: metav1.ObjectMeta{
@@ -317,6 +322,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -362,6 +368,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -385,6 +392,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -408,6 +416,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -433,6 +442,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -455,6 +465,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -501,6 +512,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -557,6 +569,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -602,6 +615,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -620,6 +634,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s",
@@ -677,6 +692,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -701,6 +717,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -713,6 +730,7 @@ func TestTokenEndpoint(t *testing.T) {
 					TokenName:     fakeTokenName,
 					Scope:         []string{"openid", "profile"},
 					CodeChallenge: "invalid",
+					RedirectURI:   fakeRedirectURI,
 				}, nil)
 				m.oidcClientCache.EXPECT().GetByIndex("oidc.management.cattle.io/oidcclient-by-id", fakeClientID).Return([]*v3.OIDCClient{fakeOIDCClient}, nil)
 				m.secretCache.EXPECT().Get("cattle-oidc-client-secrets", fakeClientID).Return(fakeClientk8sSecret, nil)
@@ -721,12 +739,88 @@ func TestTokenEndpoint(t *testing.T) {
 			wantError:  `{"error":"invalid_request","error_description":"failed to verify PKCE code challenge"}`,
 			wantStatus: http.StatusBadRequest,
 		},
+		"authorization_code fails when redirect_uri does not match another registered session redirect_uri": {
+			req: func() *http.Request {
+				data := url.Values{}
+				data.Set("grant_type", "authorization_code")
+				data.Set("code", fakeCode)
+				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", "http://127.0.0.1:1111/callback")
+				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
+				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
+				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
+
+				return req
+			},
+			mockSetup: func(m mockParams) {
+				m.sessionClient.EXPECT().GetAndRemove(fakeCode).Return(&session.Session{
+					ClientID:      fakeClientID,
+					TokenName:     fakeTokenName,
+					Scope:         []string{"openid", "profile"},
+					CodeChallenge: oauth2.S256ChallengeFromVerifier(fakeCodeVerifier),
+					RedirectURI:   "http://127.0.0.1:53712/callback",
+				}, nil)
+				m.oidcClientCache.EXPECT().GetByIndex("oidc.management.cattle.io/oidcclient-by-id", fakeClientID).Return([]*v3.OIDCClient{fakeOIDCClient}, nil)
+				m.secretCache.EXPECT().Get("cattle-oidc-client-secrets", fakeClientID).Return(fakeClientk8sSecret, nil)
+				m.oidcClient.EXPECT().Patch(fakeClientName, types.JSONPatchType, clientSecretIDPatch).Return(fakeOIDCClient, nil)
+			},
+			wantError:  `{"error":"invalid_grant","error_description":"invalid redirect_uri"}`,
+			wantStatus: http.StatusBadRequest,
+		},
+		"authorization_code fails when redirect_uri is missing": {
+			req: func() *http.Request {
+				data := url.Values{}
+				data.Set("grant_type", "authorization_code")
+				data.Set("code", fakeCode)
+				data.Set("code_verifier", fakeCodeVerifier)
+				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
+				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
+				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
+
+				return req
+			},
+			mockSetup: func(m mockParams) {
+				m.sessionClient.EXPECT().GetAndRemove(fakeCode).Return(fakeSession, nil)
+				m.oidcClientCache.EXPECT().GetByIndex("oidc.management.cattle.io/oidcclient-by-id", fakeClientID).Return([]*v3.OIDCClient{fakeOIDCClient}, nil)
+				m.secretCache.EXPECT().Get("cattle-oidc-client-secrets", fakeClientID).Return(fakeClientk8sSecret, nil)
+				m.oidcClient.EXPECT().Patch(fakeClientName, types.JSONPatchType, clientSecretIDPatch).Return(fakeOIDCClient, nil)
+			},
+			wantError:  `{"error":"invalid_grant","error_description":"invalid redirect_uri"}`,
+			wantStatus: http.StatusBadRequest,
+		},
+		"authorization_code fails when session has empty redirect_uri": {
+			req: func() *http.Request {
+				data := url.Values{}
+				data.Set("grant_type", "authorization_code")
+				data.Set("code", fakeCode)
+				data.Set("code_verifier", fakeCodeVerifier)
+				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
+				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
+				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
+
+				return req
+			},
+			mockSetup: func(m mockParams) {
+				m.sessionClient.EXPECT().GetAndRemove(fakeCode).Return(&session.Session{
+					ClientID:      fakeClientID,
+					TokenName:     fakeTokenName,
+					Scope:         []string{"openid", "profile"},
+					CodeChallenge: oauth2.S256ChallengeFromVerifier(fakeCodeVerifier),
+				}, nil)
+				m.oidcClientCache.EXPECT().GetByIndex("oidc.management.cattle.io/oidcclient-by-id", fakeClientID).Return([]*v3.OIDCClient{fakeOIDCClient}, nil)
+				m.secretCache.EXPECT().Get("cattle-oidc-client-secrets", fakeClientID).Return(fakeClientk8sSecret, nil)
+				m.oidcClient.EXPECT().Patch(fakeClientName, types.JSONPatchType, clientSecretIDPatch).Return(fakeOIDCClient, nil)
+			},
+			wantError:  `{"error":"invalid_grant","error_description":"invalid redirect_uri"}`,
+			wantStatus: http.StatusBadRequest,
+		},
 		"authorization_code fails for a disabled token": {
 			req: func() *http.Request {
 				data := url.Values{}
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -756,6 +850,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -783,6 +878,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -810,6 +906,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -837,6 +934,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -884,6 +982,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -907,6 +1006,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -930,6 +1030,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -953,6 +1054,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -1319,6 +1421,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -1367,6 +1470,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -1379,6 +1483,7 @@ func TestTokenEndpoint(t *testing.T) {
 					TokenName:     fakeTokenName,
 					Scope:         []string{"profile", "offline_access", "testing:scope"},
 					CodeChallenge: oauth2.S256ChallengeFromVerifier(fakeCodeVerifier),
+					RedirectURI:   fakeRedirectURI,
 				}
 				m.sessionClient.EXPECT().GetAndRemove(fakeCode).Return(fakeSession, nil)
 				m.secretCache.EXPECT().Get("cattle-oidc-client-secrets", fakeClientID).Return(fakeClientk8sSecret, nil)
@@ -1417,6 +1522,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -1429,6 +1535,7 @@ func TestTokenEndpoint(t *testing.T) {
 					TokenName:     fakeTokenName,
 					Scope:         []string{"openid"},
 					CodeChallenge: oauth2.S256ChallengeFromVerifier(fakeCodeVerifier),
+					RedirectURI:   fakeRedirectURI,
 				}, nil)
 				m.oidcClientCache.EXPECT().GetByIndex("oidc.management.cattle.io/oidcclient-by-id", fakeClientID).Return([]*v3.OIDCClient{fakeOIDCClient}, nil)
 				m.secretCache.EXPECT().Get("cattle-oidc-client-secrets", fakeClientID).Return(fakeClientk8sSecret, nil)
@@ -1469,6 +1576,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -1522,6 +1630,7 @@ func TestTokenEndpoint(t *testing.T) {
 				data.Set("grant_type", "authorization_code")
 				data.Set("code", fakeCode)
 				data.Set("code_verifier", fakeCodeVerifier)
+				data.Set("redirect_uri", fakeRedirectURI)
 				req, _ := http.NewRequest("POST", "https://rancher.com", bytes.NewBufferString(data.Encode()))
 				req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 				req.Header.Add("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(fakeClientID+":"+fakeClientSecret))))
@@ -1534,6 +1643,7 @@ func TestTokenEndpoint(t *testing.T) {
 					TokenName:     fakeTokenName,
 					Scope:         []string{"openid", "profile", "groups"},
 					CodeChallenge: oauth2.S256ChallengeFromVerifier(fakeCodeVerifier),
+					RedirectURI:   fakeRedirectURI,
 				}, nil)
 				m.oidcClientCache.EXPECT().GetByIndex("oidc.management.cattle.io/oidcclient-by-id", fakeClientID).Return([]*v3.OIDCClient{fakeOIDCClient}, nil)
 				m.secretCache.EXPECT().Get("cattle-oidc-client-secrets", fakeClientID).Return(fakeClientk8sSecret, nil)
