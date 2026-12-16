@@ -203,7 +203,6 @@ func (e *aksOperatorController) onClusterChange(_ string, cluster *apimgmtv3.Clu
 						return cluster, fmt.Errorf("failed to create or update service account token secret, secret can't be empty")
 					}
 					cluster.Status.ServiceAccountTokenSecret = secret.Name
-					cluster.Status.ServiceAccountToken = ""
 				}
 				return e.ClusterClient.UpdateStatus(cluster)
 			}
@@ -361,7 +360,6 @@ func (e *aksOperatorController) generateAndSetServiceAccount(cluster *apimgmtv3.
 		return nil, err
 	}
 	cluster.Status.ServiceAccountTokenSecret = secret.Name
-	cluster.Status.ServiceAccountToken = ""
 	return e.ClusterClient.UpdateStatus(cluster)
 }
 

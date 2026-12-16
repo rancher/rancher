@@ -302,20 +302,6 @@ type CompatClient struct {
 	ServerSupportsIngressV1 bool
 }
 
-// NewCompatClient initializes either a networking.k8s.io/v1/Ingress client-go client or
-// an extensions/v1beta1/Ingress client-go client and returns a CompatClient.
-func NewCompatClient(k8sClient kubernetes.Interface, namespace string) CompatClient {
-	c := CompatClient{
-		ServerSupportsIngressV1: ServerSupportsIngressV1(k8sClient),
-	}
-	if c.ServerSupportsIngressV1 {
-		c.ingressClient = k8sClient.NetworkingV1().Ingresses(namespace)
-		return c
-	}
-	c.ingressLegacyClient = k8sClient.ExtensionsV1beta1().Ingresses(namespace)
-	return c
-}
-
 // Get calls the Get method for the active ingress client.
 func (c *CompatClient) Get(ctx context.Context, name string, opts metav1.GetOptions) (*CompatIngress, error) {
 	if c.ServerSupportsIngressV1 {

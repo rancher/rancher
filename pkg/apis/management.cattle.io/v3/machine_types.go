@@ -77,15 +77,9 @@ type DockerInfo struct {
 }
 
 var (
-	NodeConditionInitialized condition.Cond = "Initialized"
-	NodeConditionProvisioned condition.Cond = "Provisioned"
-	NodeConditionUpdated     condition.Cond = "Updated"
-	NodeConditionRegistered  condition.Cond = "Registered"
-	NodeConditionRemoved     condition.Cond = "Removed"
-	NodeConditionConfigSaved condition.Cond = "Saved"
-	NodeConditionReady       condition.Cond = "Ready"
-	NodeConditionDrained     condition.Cond = "Drained"
-	NodeConditionUpgraded    condition.Cond = "Upgraded"
+	NodeConditionRegistered condition.Cond = "Registered"
+	NodeConditionReady      condition.Cond = "Ready"
+	NodeConditionDrained    condition.Cond = "Drained"
 )
 
 type NodeCondition struct {
@@ -103,23 +97,6 @@ type NodeCondition struct {
 	Message string `json:"message,omitempty"`
 }
 
-type CustomConfig struct {
-	// IP or FQDN that is fully resolvable and used for SSH communication
-	Address string `yaml:"address" json:"address,omitempty"`
-	// Optional - Internal address that will be used for components communication
-	InternalAddress string `yaml:"internal_address" json:"internalAddress,omitempty"`
-	// SSH user that will be used by RKE
-	User string `yaml:"user" json:"user,omitempty"`
-	// Optional - Docker socket on the node that will be used in tunneling
-	DockerSocket string `yaml:"docker_socket" json:"dockerSocket,omitempty"`
-	// SSH Private Key
-	SSHKey string `yaml:"ssh_key" json:"sshKey,omitempty" norman:"type=password"`
-	// SSH Certificate
-	SSHCert string            `yaml:"ssh_cert" json:"sshCert,omitempty"`
-	Label   map[string]string `yaml:"label" json:"label,omitempty"`
-	Taints  []string          `yaml:"taints" json:"taints,omitempty"`
-}
-
 type NodeSpec struct {
 	// Common fields.  They aren't in a shared struct because the annotations are different
 
@@ -127,8 +104,6 @@ type NodeSpec struct {
 	ControlPlane bool `json:"controlPlane" norman:"noupdate"`
 	Worker       bool `json:"worker" norman:"noupdate"`
 
-	CustomConfig             *CustomConfig   `json:"customConfig"`
-	Imported                 bool            `json:"imported"`
 	Description              string          `json:"description,omitempty"`
 	DisplayName              string          `json:"displayName"`
 	RequestedHostname        string          `json:"requestedHostname,omitempty" norman:"type=hostname,nullable,noupdate,required"`
@@ -136,7 +111,6 @@ type NodeSpec struct {
 	DesiredNodeTaints        []v1.Taint      `json:"desiredNodeTaints"`
 	UpdateTaintsFromAPI      *bool           `json:"updateTaintsFromAPI,omitempty"`
 	DesiredNodeUnschedulable string          `json:"desiredNodeUnschedulable,omitempty"`
-	MetadataUpdate           MetadataUpdate  `json:"metadataUpdate,omitempty"`
 	ScaledownTime            string          `json:"scaledownTime,omitempty"`
 	NodeDrainInput           *NodeDrainInput `json:"nodeDrainInput,omitempty"`
 }

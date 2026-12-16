@@ -332,25 +332,6 @@ func GetProvisioningClusterFromCAPICluster(cluster *capi.Cluster, clusterCache p
 	return target, nil
 }
 
-// GetFeatureVersion retrieves a feature version (string) for a given controlPlane based on the version/runtime of the project. It will return 0.0.0 (semver) if the KDM data is valid, but the featureVersion isn't defined.
-func GetFeatureVersion(ctx context.Context, controlPlane *rkev1.RKEControlPlane, featureKey string) (string, error) {
-	if controlPlane == nil {
-		return "", fmt.Errorf("error retrieving feature version as controlPlane was nil")
-	}
-
-	release := GetKDMReleaseData(ctx, controlPlane)
-	if release == nil {
-		return "", fmt.Errorf("KDM release data was nil for controlplane %s/%s", controlPlane.Namespace, controlPlane.Name)
-	}
-
-	version := release.FeatureVersions[featureKey]
-	if version == "" {
-		version = "0.0.0"
-	}
-
-	return version, nil
-}
-
 func GetRuntimeSupervisorPort(kubernetesVersion string) int {
 	if GetRuntime(kubernetesVersion) == RuntimeRKE2 {
 		return 9345
@@ -858,17 +839,6 @@ func FormatWindowsEnvVar(envVar corev1.EnvVar, isPlanVariable bool) string {
 	envVar.Value = strings.Trim(envVar.Value, "$")
 
 	return fmt.Sprintf("%s=%s", envVar.Name, envVar.Value)
-}
-
-func ToOwnerReference(typeMeta metav1.TypeMeta, objectMeta metav1.ObjectMeta) metav1.OwnerReference {
-	return metav1.OwnerReference{
-		APIVersion:         typeMeta.APIVersion,
-		Kind:               typeMeta.Kind,
-		Name:               objectMeta.Name,
-		UID:                objectMeta.UID,
-		Controller:         &[]bool{true}[0],
-		BlockOwnerDeletion: &[]bool{true}[0],
-	}
 }
 
 func GetCondition(d data.Object, conditionType string) *summary.Condition {

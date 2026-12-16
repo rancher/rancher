@@ -121,7 +121,6 @@ func (m *mockEksOperatorController) generateAndSetServiceAccount(cluster *mgmtv3
 
 	cluster = cluster.DeepCopy()
 	cluster.Status.ServiceAccountTokenSecret = secret.Name
-	cluster.Status.ServiceAccountToken = ""
 	return m.ClusterClient.UpdateStatus(cluster)
 }
 

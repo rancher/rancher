@@ -7,7 +7,6 @@ import (
 	"github.com/rancher/rancher/pkg/features"
 	fleetconst "github.com/rancher/rancher/pkg/fleet"
 	mgmtcontrollers "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
-	"github.com/rancher/rancher/pkg/settings"
 	corecontrollers "github.com/rancher/wrangler/v3/pkg/generated/controllers/core/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -24,9 +23,6 @@ func addLocalCluster(embedded bool, clusters mgmtcontrollers.ClusterClient, name
 			Internal:           true,
 			DisplayName:        "local",
 			FleetWorkspaceName: fleetconst.ClustersLocalNamespace,
-			ClusterSpecBase: v32.ClusterSpecBase{
-				DockerRootDir: settings.InitialDockerRootDir.Get(),
-			},
 		},
 	}
 
