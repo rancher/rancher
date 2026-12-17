@@ -17,9 +17,11 @@ import (
 	"github.com/rancher/rancher/pkg/capr"
 	"github.com/rancher/rancher/pkg/data/management"
 	"github.com/rancher/wrangler/v3/pkg/data/convert"
+	wranglerYAML "github.com/rancher/wrangler/v3/pkg/yaml"
 	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	capi "sigs.k8s.io/cluster-api/api/core/v1beta2"
 )
@@ -1272,5 +1274,154 @@ func TestIsInternalLifecycleNodeLabel(t *testing.T) {
 		if got := isInternalLifecycleNodeLabel(tt.label); got != tt.want {
 			t.Errorf("isInternalLifecycleNodeLabel(%q) = %v, want %v", tt.label, got, tt.want)
 		}
+	}
+}
+
+func TestAddChartConfigsSkipsHelmChartConfigsFromAdditionalManifest(t *testing.T) {
+	const (
+		traefikManifest = `apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: rke2-traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    service:
+      spec:
+        type: LoadBalancer
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: additional-config
+  namespace: kube-system
+`
+		otherNamespaceManifest = `apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: rke2-traefik
+  namespace: default
+spec:
+  valuesContent: |-
+    service:
+      spec:
+        type: LoadBalancer
+`
+	)
+
+	tests := []struct {
+		name               string
+		chartValues        map[string]any
+		additionalManifest string
+		wantManagedCharts  []string
+		wantErr            bool
+	}{
+		{
+			name: "additional manifest chart config prevents duplicate generated config",
+			chartValues: map[string]any{
+				"rke2-traefik": map[string]any{},
+				"rke2-coredns": map[string]any{"replicas": 2},
+			},
+			additionalManifest: traefikManifest,
+			wantManagedCharts:  []string{"rke2-coredns"},
+		},
+		{
+			name: "additional manifest in another namespace does not suppress generated config",
+			chartValues: map[string]any{
+				"rke2-traefik": map[string]any{},
+			},
+			additionalManifest: otherNamespaceManifest,
+			wantManagedCharts:  []string{"rke2-traefik"},
+		},
+		{
+			name: "invalid additional manifest does not suppress generated config or fail planning",
+			chartValues: map[string]any{
+				"rke2-traefik": map[string]any{},
+			},
+			additionalManifest: "not: [valid",
+			wantManagedCharts:  []string{"rke2-traefik"},
+		},
+		{
+			name: "no additional manifest generates chart configs",
+			chartValues: map[string]any{
+				"rke2-traefik": map[string]any{"service": map[string]any{"spec": map[string]any{"type": "LoadBalancer"}}},
+			},
+			wantManagedCharts: []string{"rke2-traefik"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			controlPlane := &rkev1.RKEControlPlane{
+				ObjectMeta: metav1.ObjectMeta{Namespace: "fleet-default", Name: "test-cluster"},
+				Spec: rkev1.RKEControlPlaneSpec{
+					KubernetesVersion:     "v1.35.6+rke2r1",
+					ManagementClusterName: "c-m-test",
+					ClusterConfiguration: rkev1.ClusterConfiguration{
+						ChartValues:        rkev1.GenericMap{Data: tt.chartValues},
+						AdditionalManifest: tt.additionalManifest,
+					},
+				},
+			}
+			entry := &planEntry{
+				Metadata: &plan.Metadata{
+					Labels: map[string]string{capr.ControlPlaneRoleLabel: "true"},
+				},
+			}
+
+			nodePlan, err := (&Planner{}).addChartConfigs(plan.NodePlan{}, controlPlane, entry)
+			if tt.wantErr {
+				assert.Error(t, err)
+				return
+			}
+			assert.NoError(t, err)
+
+			var managedFile *plan.File
+			for i := range nodePlan.Files {
+				if strings.HasSuffix(nodePlan.Files[i].Path, "/server/manifests/rancher/managed-chart-config.yaml") {
+					managedFile = &nodePlan.Files[i]
+					break
+				}
+			}
+			if !assert.NotNil(t, managedFile, "managed chart config file should be in the node plan") {
+				return
+			}
+
+			contents, err := base64.StdEncoding.DecodeString(managedFile.Content)
+			assert.NoError(t, err)
+			objects, err := wranglerYAML.ToObjects(bytes.NewReader(contents))
+			if !assert.NoError(t, err) {
+				return
+			}
+
+			var gotManagedCharts []string
+			managedValues := map[string]map[string]any{}
+			for _, obj := range objects {
+				u, ok := obj.(*unstructured.Unstructured)
+				if !ok {
+					continue
+				}
+				gotManagedCharts = append(gotManagedCharts, u.GetName())
+				valuesContent, _, _ := unstructured.NestedString(u.Object, "spec", "valuesContent")
+				values := map[string]any{}
+				if assert.NoError(t, json.Unmarshal([]byte(valuesContent), &values)) {
+					managedValues[u.GetName()] = values
+				}
+			}
+			assert.ElementsMatch(t, tt.wantManagedCharts, gotManagedCharts)
+
+			for _, chart := range tt.wantManagedCharts {
+				global, _, _ := unstructured.NestedMap(managedValues[chart], "global")
+				cattle, _, _ := unstructured.NestedMap(global, "cattle")
+				assert.Equal(t, "c-m-test", cattle["clusterId"], "chart %s should retain global.cattle.clusterId", chart)
+			}
+
+			// The additional manifest is still passed through to addons.yaml unchanged,
+			// so the user's HelmChartConfig remains the single source for that chart.
+			addons := (&Planner{}).getAddons(controlPlane)
+			addonsContent, err := base64.StdEncoding.DecodeString(addons.Content)
+			assert.NoError(t, err)
+			assert.Equal(t, tt.additionalManifest, string(addonsContent))
+		})
 	}
 }
