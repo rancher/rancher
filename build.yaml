@@ -1,9 +1,9 @@
 # NOTE: blank lines between entries are intentional; they help avoid Git conflicts when two different entries are updated
 
 # ClusterRepo asset and branch versions
-defaultAssetsImage: rancher/rancher-assets:v2.16-20261216T0118Z
+defaultAssetsImage: rancher/rancher-assets:v2.16-20261216T1116Z-dev
 
-chartDefaultBranch: release-v2.16
+chartDefaultBranch: dev-v2.16
 
 partnerChartDefaultBranch: main
 
