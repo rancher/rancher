@@ -3,24 +3,43 @@
 package buildconfig
 
 const (
-	AksOperatorVersion        = "111.0.1+up1.16.1"
-	AliOperatorVersion        = "111.0.0+up1.16.1"
-	ChartAuditLogImage        = "rancher/mirrored-bci-micro:16.0-23.2"
-	ChartDefaultBranch        = "release-v2.16"
+	AksOperatorVersion = "111.0.1+up1.16.1"
+
+	AliOperatorVersion = "111.0.0+up1.16.1"
+
+	ChartAuditLogImage = "rancher/mirrored-bci-micro:16.0-23.2"
+
+	ChartDefaultBranch = "release-v2.16"
+
 	ClusterAPIControllerImage = "rancher/cluster-api-controller:v1.14.4_turtles.3"
-	DefaultAssetsImage        = "rancher/rancher-assets:v2.16-20261216T0118Z"
-	DefaultKubeAPIAuthImage   = "rancher/kube-api-auth:v0.16.1"
-	DefaultSccOperatorImage   = "rancher/scc-operator:v0.5.5"
-	DefaultShellVersion       = "rancher/shell:v0.9.2"
-	EksOperatorVersion        = "111.0.1+up1.16.1"
-	FleetVersion              = "111.0.2+up0.17.1"
-	GkeOperatorVersion        = "111.0.1+up1.16.1"
-	MachineProvisionImage     = "rancher/machine:v0.15.0-rancher146.1"
+
+	DefaultAssetsImage = "rancher/rancher-assets:v2.16-20261216T0118Z"
+
+	DefaultKubeAPIAuthImage = "rancher/kube-api-auth:v0.16.1"
+
+	DefaultSccOperatorImage = "rancher/scc-operator:v0.5.5"
+
+	DefaultShellVersion = "rancher/shell:v0.9.2"
+
+	EksOperatorVersion = "111.0.1+up1.16.1"
+
+	FleetVersion = "111.0.2+up0.17.1"
+
+	GkeOperatorVersion = "111.0.1+up1.16.1"
+
+	MachineProvisionImage = "rancher/machine:v0.15.0-rancher146.1"
+
 	PartnerChartDefaultBranch = "main"
-	RemoteDialerProxyVersion  = "111.0.4+up0.9.4"
-	Rke2ChartDefaultBranch    = "main"
-	SystemAgentVersion        = "v0.16.1"
-	TurtlesVersion            = "111.0.1+up0.28.1"
-	WebhookVersion            = "111.0.3+up0.12.3"
-	WinsAgentVersion          = "v0.16.1"
+
+	RemoteDialerProxyVersion = "111.0.4+up0.9.4"
+
+	Rke2ChartDefaultBranch = "main"
+
+	SystemAgentVersion = "v0.16.1"
+
+	TurtlesVersion = "111.0.1+up0.28.1"
+
+	WebhookVersion = "111.0.3+up0.12.3"
+
+	WinsAgentVersion = "v0.16.1"
 )
