@@ -1,0 +1,185 @@
+name: '{{ .wins.manifest }}'
+pipelineid: '{{ .wins.pipelineid }}'
+
+scms:
+  default:
+    kind: github
+    spec:
+      owner: '{{ .scm.owner }}'
+      repository: '{{ .scm.repo }}'
+      branch: '{{ .scm.branch }}'
+      user: '{{ .scm.user }}'
+      email: '{{ .scm.email }}'
+      username: '{{ .scm.username }}'
+      token: '{{ requiredEnv .scm.token }}'
+      commitusingapi: {{ .scm.commitusingapi }}
+      commitmessage:
+        squash: {{ .scm.commitmessage.squash }}
+        type: '{{ .wins.commitmessage.type }}'
+        scope: '{{ .wins.commitmessage.scope }}'
+        title: 'Bump Wins to {{ source "wins-release" }}'
+        body: 'Bumps Wins from `{{ source "wins-current-version" }}` to `{{ source "wins-release" }}`.'
+
+actions:
+  rancher-pr:
+    kind: github/pullrequest
+    scmid: 'default'
+    spec:
+      labels:
+        - 'dependencies'
+      reviewers:
+        - 'rancher/rancher-team-2-hostbusters-dev'
+      mergemethod: '{{ .scm.mergemethod }}'
+      title: '[{{ .scm.branch }}] Bump Wins to {{ source "wins-release" }}'
+      description: 'Bump Wins to {{ source "wins-release" }}.'
+
+sources:
+  wins-current-base-version:
+    name: 'Get base wins version (without pre-release suffix) from package/Dockerfile'
+    kind: file
+    scmid: 'default'
+    spec:
+      file: 'package/Dockerfile'
+      matchpattern: 'ENV[\s\t]+CATTLE_WINS_AGENT_VERSION[=\s]\S+'
+    transformers:
+      - find: 'v\d+\.\d+\.\d+'
+
+  wins-current-version:
+    name: 'Get current wins version (with pre-release suffix) from package/Dockerfile'
+    kind: file
+    scmid: 'default'
+    spec:
+      file: 'package/Dockerfile'
+      matchpattern: 'ENV[\s\t]+CATTLE_WINS_AGENT_VERSION[=\s]\S+'
+    transformers:
+      - find: 'v\d+\.\d+\.\d+\S*'
+
+  wins-release:
+    name: 'Get requested or latest upstream Wins version'
+    kind: shell
+    dependson:
+      - 'wins-current-base-version'
+    spec:
+      environments:
+        - name: 'TAG'
+      command: |
+        if [ -n "${TAG}" ]; then
+          if ! git check-ref-format --allow-onelevel "refs/tags/${TAG}"; then
+            echo "Invalid Wins tag: ${TAG}" >&2
+            exit 1
+          fi
+          git ls-remote --exit-code --tags https://github.com/{{ .repos.wins.owner }}/{{ .repos.wins.repo }}.git "refs/tags/${TAG}" > /dev/null ||
+            { echo "Wins tag does not exist: ${TAG}" >&2; exit 1; }
+          printf '%s\n' "${TAG}"
+        else
+          base_version='{{ source "wins-current-base-version" }}'
+          base_minor="${base_version%.*}"
+          tags="$(git ls-remote --tags https://github.com/{{ .repos.wins.owner }}/{{ .repos.wins.repo }}.git)" || {
+            echo "Failed to fetch Wins tags" >&2
+            exit 1
+          }
+          matching_tags="$(
+            printf '%s\n' "${tags}" |
+            cut -f2 | sed -E 's#refs/tags/##; s/\^\{\}$//' |
+            sort -u | bash updatecli/scripts/filter-release-tags.sh "${base_minor}"
+          )"
+          latest_core="$(printf '%s\n' "${matching_tags}" | sed -E 's/-.*$//' | sort -V | tail -1)"
+          latest_tag="$(printf '%s\n' "${matching_tags}" | grep -F -x "${latest_core}" || true)"
+          if [ -z "${latest_tag}" ]; then
+            latest_tag="$(printf '%s\n' "${matching_tags}" | grep -E "^${latest_core}-" | sort -V | tail -1)"
+          fi
+          if [ -z "${latest_tag}" ]; then
+            echo "No matching Wins tags found for ${base_minor}.x" >&2
+            exit 1
+          fi
+          printf '%s\n' "${latest_tag}"
+        fi
+
+  wins-checksum:
+    name: 'Get sha256 for wins.exe from {{ source "wins-release" }}'
+    kind: shell
+    dependson:
+      - 'wins-release'
+    spec:
+      shell: bash
+      command: 'set -o pipefail; curl -fsSL "https://github.com/{{ .repos.wins.owner }}/{{ .repos.wins.repo }}/releases/download/{{ source "wins-release" }}/sha256.txt" | grep -E "^[[:xdigit:]]{64} +wins[.]exe$" | cut -d " " -f1'
+
+  wins-checksum-install:
+    name: 'Get sha256 for install.ps1 from {{ source "wins-release" }}'
+    kind: shell
+    dependson:
+      - 'wins-release'
+    spec:
+      shell: bash
+      command: 'set -o pipefail; curl -fsSL "https://github.com/{{ .repos.wins.owner }}/{{ .repos.wins.repo }}/releases/download/{{ source "wins-release" }}/sha256.txt" | grep -E "^[[:xdigit:]]{64} +install[.]ps1$" | cut -d " " -f1'
+
+  wins-checksum-uninstall:
+    name: 'Get sha256 for uninstall.ps1 from {{ source "wins-release" }}'
+    kind: shell
+    dependson:
+      - 'wins-release'
+    spec:
+      shell: bash
+      command: 'set -o pipefail; curl -fsSL "https://github.com/{{ .repos.wins.owner }}/{{ .repos.wins.repo }}/releases/download/{{ source "wins-release" }}/sha256.txt" | grep -E "^[[:xdigit:]]{64} +uninstall[.]ps1$" | cut -d " " -f1'
+
+conditions:
+  check-dockerfile-wins-version:
+    name: 'Check if ENV CATTLE_WINS_AGENT_VERSION is set in Dockerfile'
+    kind: file
+    scmid: 'default'
+    disablesourceinput: true
+    spec:
+      files:
+        - 'package/Dockerfile'
+      matchpattern: '(?:ENV|ARG)[\s\t]+CATTLE_WINS_AGENT_VERSION[=\s]\S+'
+
+targets:
+  update-dockerfile-wins-release:
+    name: 'Update ENV CATTLE_WINS_AGENT_VERSION to {{ source "wins-release" }} in Dockerfile'
+    kind: file
+    scmid: 'default'
+    sourceid: 'wins-release'
+    spec:
+      file: 'package/Dockerfile'
+      matchpattern: '(ENV|ARG)[\s\t]+CATTLE_WINS_AGENT_VERSION[=\s]\S+'
+      replacepattern: '$1 CATTLE_WINS_AGENT_VERSION={{ source "wins-release" }}'
+
+  update-dockerfile-wins-checksum:
+    name: 'Update ENV CATTLE_WINS_AGENT_CHECKSUM in Dockerfile'
+    kind: file
+    scmid: 'default'
+    sourceid: 'wins-checksum'
+    spec:
+      file: 'package/Dockerfile'
+      matchpattern: '(ENV|ARG)[\s\t]+CATTLE_WINS_AGENT_CHECKSUM[=\s]\S+'
+      replacepattern: '$1 CATTLE_WINS_AGENT_CHECKSUM={{ source "wins-checksum" }}'
+
+  update-dockerfile-wins-checksum-install:
+    name: 'Update ENV CATTLE_WINS_AGENT_CHECKSUM_install in Dockerfile'
+    kind: file
+    scmid: 'default'
+    sourceid: 'wins-checksum-install'
+    spec:
+      file: 'package/Dockerfile'
+      matchpattern: '(ENV|ARG)[\s\t]+CATTLE_WINS_AGENT_CHECKSUM_install[=\s]\S+'
+      replacepattern: '$1 CATTLE_WINS_AGENT_CHECKSUM_install={{ source "wins-checksum-install" }}'
+
+  update-dockerfile-wins-checksum-uninstall:
+    name: 'Update ENV CATTLE_WINS_AGENT_CHECKSUM_uninstall in Dockerfile'
+    kind: file
+    scmid: 'default'
+    sourceid: 'wins-checksum-uninstall'
+    spec:
+      file: 'package/Dockerfile'
+      matchpattern: '(ENV|ARG)[\s\t]+CATTLE_WINS_AGENT_CHECKSUM_uninstall[=\s]\S+'
+      replacepattern: '$1 CATTLE_WINS_AGENT_CHECKSUM_uninstall={{ source "wins-checksum-uninstall" }}'
+
+  update-pkg-settings-wins-release:
+    name: 'Update wins to {{ source "wins-release" }} in pkg/settings/setting.go'
+    kind: file
+    scmid: 'default'
+    sourceid: 'wins-release'
+    spec:
+      file: 'pkg/settings/setting.go'
+      matchpattern: 'https://raw.githubusercontent.com/rancher/wins/v\S+/install.ps1'
+      replacepattern: 'https://raw.githubusercontent.com/rancher/wins/{{ source "wins-release" }}/install.ps1'
