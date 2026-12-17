@@ -77,6 +77,13 @@ func (r *Retriever) GeneratePreBootstrapClusterAgentManifest(controlPlane *rkev1
 }
 
 func (r *Retriever) preBootstrapCluster(cp *rkev1.RKEControlPlane) (bool, error) {
+	// The local cluster runs Rancher itself, so it has no cluster agent to pre-bootstrap, which is also why the
+	// planner renders no cluster agent manifest for it. Without MCM, nothing marks it PreBootstrapped either, so
+	// it would otherwise wait forever for a registration token only MCM creates.
+	if cp.Spec.ManagementClusterName == "local" {
+		return false, nil
+	}
+
 	mgmtCluster, err := r.mgmtClusterCache.Get(cp.Spec.ManagementClusterName)
 	if err != nil {
 		logrus.Warnf("[pre-bootstrap] failed to get management cluster [%v] for rke control plane [%v]: %v", cp.Spec.ManagementClusterName, cp.Name, err)
