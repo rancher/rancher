@@ -17,7 +17,7 @@ defaultShellVersion: rancher/shell:v0.9.1-rc.2
 
 defaultSccOperatorImage: rancher/scc-operator:v0.5.5
 
-defaultKubeAPIAuthImage: rancher/kube-api-auth:v0.16.1-rc.0
+defaultKubeAPIAuthImage: rancher/kube-api-auth:v0.16.2-rc.0
 
 
 # Component versions (machine: the tag of its image) are synced into package/Dockerfile and Dockerfile.runtime by go generate
