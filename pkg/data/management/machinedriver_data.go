@@ -147,10 +147,10 @@ func addMachineDrivers(management *config.ManagementContext) error {
 
 func AddHarvesterMachineDriver(mgmt *config.ManagementContext) error {
 	// make sure the version number is consistent with the one at Line 40 of package/Dockerfile
-	harvesterDriverVersion := "v1.1.1"
+	harvesterDriverVersion := "v1.1.4"
 	harvesterDriverChecksums := map[string]string{
-		"amd64": "719ac4b604f2d75143e6d42e917209ff28db5bff06cb89d700ffd63d581cf341",
-		"arm64": "e47daaa358f744f1b456a80a6f0add84b9f3031323abae8afb86739ace426716",
+		"amd64": "372c4d9796c65ee2e8ff07745aad6aa65528bcca8f47f83877cc9e9e83537526",
+		"arm64": "e6eb7d86bed45a8e6f9261ed4bc533457764fecf1c03353ac2611e875a3ac8a6",
 	}
 
 	harvesterDriverURL := fmt.Sprintf("https://github.com/harvester/docker-machine-driver-harvester/releases/download/%s/docker-machine-driver-harvester-%s.tar.gz",

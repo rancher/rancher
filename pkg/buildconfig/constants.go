@@ -5,17 +5,17 @@ package buildconfig
 const (
 	AksOperatorVersion = "111.0.1+up1.16.1"
 
-	AliOperatorVersion = "111.0.0+up1.16.1-rc.2"
+	AliOperatorVersion = "111.0.0+up1.16.1"
 
 	ChartAuditLogImage = "rancher/mirrored-bci-micro:16.0-23.2"
 
-	ChartDefaultBranch = "dev-v2.16"
+	ChartDefaultBranch = "release-v2.16"
 
 	ClusterAPIControllerImage = "rancher/cluster-api-controller:v1.14.4_turtles.3"
 
-	DefaultAssetsImage = "rancher/rancher-assets:v2.16-20261215T1407Z-dev"
+	DefaultAssetsImage = "rancher/rancher-assets:v2.16-20261216T0118Z"
 
-	DefaultKubeAPIAuthImage = "rancher/kube-api-auth:v0.16.1-rc.4"
+	DefaultKubeAPIAuthImage = "rancher/kube-api-auth:v0.16.1"
 
 	DefaultSccOperatorImage = "rancher/scc-operator:v0.5.5"
 
@@ -31,7 +31,7 @@ const (
 
 	PartnerChartDefaultBranch = "main"
 
-	RemoteDialerProxyVersion = "111.0.3+up0.9.3"
+	RemoteDialerProxyVersion = "111.0.4+up0.9.4"
 
 	Rke2ChartDefaultBranch = "main"
 
@@ -39,7 +39,7 @@ const (
 
 	TurtlesVersion = "111.0.1+up0.28.1"
 
-	WebhookVersion = "111.0.2+up0.12.2"
+	WebhookVersion = "111.0.3+up0.12.3"
 
 	WinsAgentVersion = "v0.16.1"
 )

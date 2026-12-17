@@ -17,7 +17,7 @@ ARG GODEP_STEVE_PATH
 ARG GODEP_WRANGLER=scratch
 ARG GODEP_WRANGLER_PATH
 
-ARG CHART_DEFAULT_BRANCH=dev-v2.16
+ARG CHART_DEFAULT_BRANCH=release-v2.16
 ARG PARTNER_CHART_DEFAULT_BRANCH=main
 ARG RKE2_CHART_DEFAULT_BRANCH=main
 # kontainer-driver-metadata branch to be set for specific branch other than dev/master, logic at rancher/rancher/pkg/settings/setting.go
@@ -73,7 +73,7 @@ RUN zypper --installroot /chroot -n in --no-recommends \
     rm -rf /chroot/var/cache/zypp/* /chroot/var/log/zypp/* /chroot/tmp/* /chroot/var/tmp/* /chroot/usr/share/doc/packages/*
 
 
-FROM --platform=$BUILDPLATFORM registry.suse.com/rancher/appco-go:1.27.4 AS go-builder
+FROM --platform=$BUILDPLATFORM registry.suse.com/rancher/appco-go:1.27.5 AS go-builder
 ARG CGO_ENABLED=0
 ENV CGO_ENABLED=$CGO_ENABLED
 ENV GOMODCACHE=/root/.cache/go/modcache
@@ -196,9 +196,9 @@ ENV CATTLE_MACHINE_PROVISION_IMAGE=rancher/machine:${CATTLE_MACHINE_VERSION}
 # For displaying Helm version in the UI only.
 ENV CATTLE_HELM_VERSION=v4.3.0
 # make sure the version number is consistent with the one at Line 100 of pkg/data/management/machinedriver_data.go
-ENV DOCKER_MACHINE_HARVESTER_VERSION=v1.1.1
-ENV DOCKER_MACHINE_HARVESTER_CHECKSUM_amd64=719ac4b604f2d75143e6d42e917209ff28db5bff06cb89d700ffd63d581cf341
-ENV DOCKER_MACHINE_HARVESTER_CHECKSUM_arm64=e47daaa358f744f1b456a80a6f0add84b9f3031323abae8afb86739ace426716
+ENV DOCKER_MACHINE_HARVESTER_VERSION=v1.1.4
+ENV DOCKER_MACHINE_HARVESTER_CHECKSUM_amd64=372c4d9796c65ee2e8ff07745aad6aa65528bcca8f47f83877cc9e9e83537526
+ENV DOCKER_MACHINE_HARVESTER_CHECKSUM_arm64=e6eb7d86bed45a8e6f9261ed4bc533457764fecf1c03353ac2611e875a3ac8a6
 ENV CATTLE_KDM_BRANCH=${CATTLE_KDM_BRANCH}
 # Managed by go generate from build.yaml (winsAgentVersion); do not edit.
 # The CATTLE_WINS_AGENT_CHECKSUM* lines are NOT generated: updatecli refreshes them on bumps; edit by hand otherwise.
@@ -266,9 +266,9 @@ RUN case "${ARCH}" in \
     rm /tmp/docker-machine-driver-harvester.tar.gz
 
 
-ENV CATTLE_DASHBOARD_UI_VERSION=release-2.16
+ENV CATTLE_DASHBOARD_UI_VERSION=v2.16.1
 
-ENV CATTLE_CLI_VERSION=v2.16.0
+ENV CATTLE_CLI_VERSION=v2.16.1
 
 # Base UI brand used as a fallback env setting (not user facing) to indicate this is a non-prime install
 ENV CATTLE_BASE_UI_BRAND=

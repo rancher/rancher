@@ -20,13 +20,13 @@ annotations:
     - name: rancher
       image: rancher/rancher-server:%APP_VERSION%
     - name: rancher-assets
-      image: rancher/rancher-assets:v2.16-20261215T1407Z-dev
+      image: rancher/rancher-assets:v2.16-20261216T0118Z
     - name: shell
       image: rancher/shell:v0.9.2
     - name: mirrored-bci-micro
       image: rancher/mirrored-bci-micro:16.0-23.2
     - name: kube-api-auth
-      image: rancher/kube-api-auth:v0.16.1-rc.4
+      image: rancher/kube-api-auth:v0.16.1
     - name: rancher-agent
       image: rancher/rancher-agent:%APP_VERSION%
     - name: system-agent
