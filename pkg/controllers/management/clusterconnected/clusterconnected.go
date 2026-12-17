@@ -11,6 +11,7 @@ import (
 	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/capr"
 	pkgcluster "github.com/rancher/rancher/pkg/cluster"
+	"github.com/rancher/rancher/pkg/features"
 	managementcontrollers "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/wrangler"
 	"github.com/rancher/remotedialer"
@@ -125,8 +126,11 @@ func (c *checker) updateClusterConnectedCondition(cluster *v3.Cluster, connected
 
 		v3.ClusterConditionConnected.SetStatusBool(cluster, connected)
 		// set other conditions to unknown to prevent ready from becoming immediately true.
-		v3.ClusterConditionProbeSucceeded.CreateUnknownIfNotExists(cluster)
-		v3.ClusterConditionControllersRunning.CreateUnknownIfNotExists(cluster)
+		if features.MCM.Enabled() {
+			// Handlers for these conditions are only registered when MCM is true, so avoid setting them.
+			v3.ClusterConditionProbeSucceeded.CreateUnknownIfNotExists(cluster)
+			v3.ClusterConditionControllersRunning.CreateUnknownIfNotExists(cluster)
+		}
 		pkgcluster.SummarizeReadyCondition(cluster)
 
 		logrus.Tracef("[clusterConnectedCondition] update cluster %v", cluster.Name)
