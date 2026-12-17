@@ -177,7 +177,7 @@ require (
 	k8s.io/kubectl v0.37.3
 	k8s.io/kubernetes v1.37.3
 	k8s.io/utils v0.0.0-20261023123148-ca04ba58ecab
-	oras.land/oras-go/v2 v2.7.0
+	oras.land/oras-go/v2 v2.7.1
 	sigs.k8s.io/aws-iam-authenticator v0.7.25
 	sigs.k8s.io/cluster-api v1.14.4
 	sigs.k8s.io/cluster-api/api v1.14.4
