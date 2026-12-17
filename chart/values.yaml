@@ -31,6 +31,20 @@ auditLog:
   # Set pod resource requests/limits for Audit log sidecar (ONLY used if destination=sidecar).
   resources: {}
 
+  # Security context for the audit log sidecar. Set runAsUser to null if an
+  # admission policy assigns the UID. runAsGroup must be a positive ID for
+  # Rancher to grant that group read access to the audit log.
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+    seccompProfile:
+      type: RuntimeDefault
+
   # Image for collecting rancher audit logs.
   # Important: update build.yaml when this default image needs to be changed, then run `go generate`.
   image:
