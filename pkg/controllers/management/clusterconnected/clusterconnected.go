@@ -11,6 +11,7 @@ import (
 	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/capr"
 	pkgcluster "github.com/rancher/rancher/pkg/cluster"
+	"github.com/rancher/rancher/pkg/features"
 	managementcontrollers "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/wrangler"
 	"github.com/rancher/remotedialer"
@@ -85,7 +86,8 @@ func (c *checker) hasSession(cluster *v3.Cluster) bool {
 
 func (c *checker) checkCluster(cluster *v3.Cluster) error {
 	if cluster.Spec.Internal {
-		if !v3.ClusterConditionConnected.IsTrue(cluster) {
+		if !v3.ClusterConditionConnected.IsTrue(cluster) ||
+			(!mcmConditionsManaged() && hasMCMConditions(cluster)) {
 			return c.updateClusterConnectedCondition(cluster, true)
 		}
 		return nil
@@ -111,6 +113,43 @@ func (c *checker) checkCluster(cluster *v3.Cluster) error {
 	return c.updateClusterConnectedCondition(cluster, hasSession)
 }
 
+// mcmConditionsManaged reports whether this process runs the MCM controllers that maintain the
+// PreBootstrapped, ProbeSucceeded and ControllersRunning conditions.
+func mcmConditionsManaged() bool {
+	return features.MCM.Enabled()
+}
+
+func isMCMCondition(conditionType v3.ClusterConditionType) bool {
+	switch string(conditionType) {
+	case string(v3.ClusterConditionPreBootstrapped),
+		string(v3.ClusterConditionProbeSucceeded),
+		string(v3.ClusterConditionControllersRunning):
+		return true
+	default:
+		return false
+	}
+}
+
+func hasMCMConditions(cluster *v3.Cluster) bool {
+	for _, condition := range cluster.Status.Conditions {
+		if isMCMCondition(condition.Type) {
+			return true
+		}
+	}
+	return false
+}
+
+func removeMCMConditions(cluster *v3.Cluster) {
+	conditions := make([]v3.ClusterCondition, 0, len(cluster.Status.Conditions))
+	for _, condition := range cluster.Status.Conditions {
+		if isMCMCondition(condition.Type) {
+			continue
+		}
+		conditions = append(conditions, condition)
+	}
+	cluster.Status.Conditions = conditions
+}
+
 func (c *checker) updateClusterConnectedCondition(cluster *v3.Cluster, connected bool) error {
 	if cluster == nil {
 		return fmt.Errorf("cluster cannot be nil")
@@ -124,9 +163,15 @@ func (c *checker) updateClusterConnectedCondition(cluster *v3.Cluster, connected
 		}
 
 		v3.ClusterConditionConnected.SetStatusBool(cluster, connected)
-		// set other conditions to unknown to prevent ready from becoming immediately true.
-		v3.ClusterConditionProbeSucceeded.CreateUnknownIfNotExists(cluster)
-		v3.ClusterConditionControllersRunning.CreateUnknownIfNotExists(cluster)
+		if mcmConditionsManaged() {
+			// set other conditions to unknown to prevent ready from becoming immediately true.
+			v3.ClusterConditionProbeSucceeded.CreateUnknownIfNotExists(cluster)
+			v3.ClusterConditionControllersRunning.CreateUnknownIfNotExists(cluster)
+		} else if cluster.Spec.Internal {
+			// These conditions are only maintained by MCM controllers. Drop any value left on the
+			// local cluster so they cannot keep it from becoming Ready.
+			removeMCMConditions(cluster)
+		}
 		pkgcluster.SummarizeReadyCondition(cluster)
 
 		logrus.Tracef("[clusterConnectedCondition] update cluster %v", cluster.Name)
