@@ -162,9 +162,9 @@ func (i *contentDownload) serveChart(apiContext *types.APIRequest, rw http.Respo
 }
 
 // getIndex retrieves the index file from the Helm repository.
-// By default, the index file contains versions filtered by rancher version and the local cluster's k8s version;
+// By default, the index file contains versions filtered by rancher version;
 // If "skipFilter" is set to "true" in the API request, the index file will contain all versions for all charts;
-// if "k8sVersion" is set, the index file will contain versions filtered by rancher version and the k8s version.
+// if "k8sVersion" is set, the index file will also contain versions filtered by the k8s version.
 func (i *contentDownload) getIndex(apiContext *types.APIRequest) (*repo.IndexFile, error) {
 	namespace, name := nsAndName(apiContext)
 	query := apiContext.Request.URL.Query()
