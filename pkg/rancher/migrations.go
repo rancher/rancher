@@ -57,6 +57,7 @@ const (
 	migrateRKE2PrimeAnnotation                        = "migraterke2primeannotation"
 	migrateCRTTokensToSecrets                         = "migratecrtttokenstosecrets"
 	migrateLegacyClusterAutoscalerSettingsConfig      = "migratelegacyclusterautoscalersettings"
+	migrateUserNamespaceSystemAnnotationConfig        = "migrateusernamespacesystemannotation"
 	rancherVersionKey                                 = "rancherVersion"
 	projectsCreatedKey                                = "projectsCreated"
 	namespacesAssignedKey                             = "namespacesAssigned"
@@ -71,6 +72,8 @@ const (
 	rke2PrimeAnnotationMigratedKey                    = "rke2PrimeAnnotationMigrated"
 	crtTokensToSecretsMigratedKey                     = "crtTokensToSecretsMigrated"
 	legacyClusterAutoscalerSettingsMigratedKey        = "legacyClusterAutoscalerSettingsMigrated"
+	userNamespaceSystemAnnotationMigratedKey          = "userNamespaceSystemAnnotationMigrated"
+	systemNamespaceAnnotation                         = "management.cattle.io/system-namespace"
 	clusterAutoscalerChartRepository                  = "cluster-autoscaler-chart-repository"
 	clusterAutoscalerImage                            = "cluster-autoscaler-image"
 )
@@ -121,6 +124,10 @@ func runMigrations(wranglerContext *wrangler.Context) error {
 	}
 
 	if err := migrateLegacyClusterAutoscalerSettings(wranglerContext.Core.ConfigMap(), wranglerContext.Mgmt.Setting()); err != nil {
+		return err
+	}
+
+	if err := migrateUserNamespaceSystemAnnotation(wranglerContext.Core.ConfigMap(), wranglerContext.Mgmt.User(), wranglerContext.Core.Namespace()); err != nil {
 		return err
 	}
 
@@ -185,6 +192,76 @@ func migrateLegacyClusterAutoscalerSettings(configMapController controllerv1.Con
 	}
 
 	cm.Data[legacyClusterAutoscalerSettingsMigratedKey] = "true"
+	return createOrUpdateConfigMap(configMapController, cm)
+}
+
+// migrateUserNamespaceSystemAnnotation annotates existing user namespaces (namespaces named after a User, created to
+// hold the user's preferences) as system namespaces, matching how newly created user namespaces are annotated.
+// Only namespaces whose name exactly matches an existing User are considered, so unrelated namespaces that merely
+// share the "u-" prefix are never modified.
+func migrateUserNamespaceSystemAnnotation(configMapController controllerv1.ConfigMapController, userClient v3.UserClient, nsClient controllerv1.NamespaceClient) error {
+	cm, err := getConfigMap(configMapController, migrateUserNamespaceSystemAnnotationConfig)
+	if err != nil || cm == nil {
+		return err
+	}
+
+	if cm.Data[userNamespaceSystemAnnotationMigratedKey] == "true" {
+		return nil
+	}
+
+	users, err := userClient.List(metav1.ListOptions{})
+	if err != nil {
+		return fmt.Errorf("listing users: %w", err)
+	}
+	userNames := make(map[string]struct{}, len(users.Items))
+	for _, u := range users.Items {
+		userNames[u.Name] = struct{}{}
+	}
+
+	namespaces, err := nsClient.List(metav1.ListOptions{})
+	if err != nil {
+		return fmt.Errorf("listing namespaces: %w", err)
+	}
+
+	needsAnnotation := func(ns *v1.Namespace) bool {
+		return ns.Status.Phase != v1.NamespaceTerminating && ns.Annotations[systemNamespaceAnnotation] != "true"
+	}
+
+	for i := range namespaces.Items {
+		ns := &namespaces.Items[i]
+		if _, ok := userNames[ns.Name]; !ok || !needsAnnotation(ns) {
+			continue
+		}
+
+		err := retry.RetryOnConflict(retry.DefaultRetry, func() error {
+			current, err := nsClient.Get(ns.Name, metav1.GetOptions{})
+			if apierrors.IsNotFound(err) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			if !needsAnnotation(current) {
+				return nil
+			}
+
+			nsCopy := current.DeepCopy()
+			if nsCopy.Annotations == nil {
+				nsCopy.Annotations = map[string]string{}
+			}
+			nsCopy.Annotations[systemNamespaceAnnotation] = "true"
+			_, err = nsClient.Update(nsCopy)
+			return err
+		})
+		if err != nil {
+			return fmt.Errorf("annotating user namespace %s as system namespace: %w", ns.Name, err)
+		}
+	}
+
+	if cm.Data == nil {
+		cm.Data = map[string]string{}
+	}
+	cm.Data[userNamespaceSystemAnnotationMigratedKey] = "true"
 	return createOrUpdateConfigMap(configMapController, cm)
 }
 

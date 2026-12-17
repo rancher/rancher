@@ -11,6 +11,7 @@ import (
 	"github.com/rancher/rancher/pkg/controllers/managementuser/resourcequota"
 	"github.com/rancher/rancher/pkg/features"
 	v3 "github.com/rancher/rancher/pkg/generated/norman/management.cattle.io/v3"
+	"github.com/rancher/rancher/pkg/generated/norman/management.cattle.io/v3/fakes"
 	namespaceutil "github.com/rancher/rancher/pkg/namespace"
 	pkgrbac "github.com/rancher/rancher/pkg/rbac"
 	wfakes "github.com/rancher/wrangler/v3/pkg/generic/fake"
@@ -21,6 +22,7 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/tools/cache"
@@ -1331,5 +1333,171 @@ func TestReconcileInitialRolesCondition(t *testing.T) {
 		lifecycle := nsLifecycle{m: &manager{crIndexer: crIndexer, prtbIndexer: prtbIndexer, namespaces: namespaces}}
 		_, err := lifecycle.reconcileInitialRolesCondition(newNS())
 		assert.NoError(t, err)
+	})
+}
+
+func TestSyncSystemProjectLabel(t *testing.T) {
+	const (
+		clusterName       = "c-abc12"
+		systemProjectName = "p-system"
+		systemNSAnn       = "management.cattle.io/system-namespace"
+	)
+
+	tests := []struct {
+		name          string
+		annotations   map[string]string
+		labels        map[string]string
+		noSysProject  bool
+		listErr       error
+		wantChanged   bool
+		wantLabel     bool
+		wantErr       bool
+		wantListCalls int
+	}{
+		{
+			name:          "namespace in system project gets label",
+			annotations:   map[string]string{projectIDAnnotation: clusterName + ":" + systemProjectName},
+			wantChanged:   true,
+			wantLabel:     true,
+			wantListCalls: 1,
+		},
+		{
+			name:          "namespace already labeled is unchanged",
+			annotations:   map[string]string{projectIDAnnotation: clusterName + ":" + systemProjectName},
+			labels:        map[string]string{systemProjectLabel: "true"},
+			wantLabel:     true,
+			wantListCalls: 1,
+		},
+		{
+			name:          "label with wrong value is corrected",
+			annotations:   map[string]string{projectIDAnnotation: clusterName + ":" + systemProjectName},
+			labels:        map[string]string{systemProjectLabel: "false"},
+			wantChanged:   true,
+			wantLabel:     true,
+			wantListCalls: 1,
+		},
+		{
+			name:          "namespace moved to non-system project loses label",
+			annotations:   map[string]string{projectIDAnnotation: clusterName + ":p-user"},
+			labels:        map[string]string{systemProjectLabel: "true"},
+			wantChanged:   true,
+			wantListCalls: 1,
+		},
+		{
+			name:        "namespace without project loses label",
+			labels:      map[string]string{systemProjectLabel: "true"},
+			wantChanged: true,
+		},
+		{
+			name: "namespace without project or label is unchanged",
+		},
+		{
+			name:          "label removed when cluster has no system project",
+			annotations:   map[string]string{projectIDAnnotation: clusterName + ":" + systemProjectName},
+			labels:        map[string]string{systemProjectLabel: "true"},
+			noSysProject:  true,
+			wantChanged:   true,
+			wantListCalls: 1,
+		},
+		{
+			name:        "namespace assigned to another cluster's project is left untouched",
+			annotations: map[string]string{projectIDAnnotation: "c-other:" + systemProjectName},
+			labels:      map[string]string{systemProjectLabel: "true"},
+			wantLabel:   true,
+		},
+		{
+			name:          "project lister error is returned",
+			annotations:   map[string]string{projectIDAnnotation: clusterName + ":" + systemProjectName},
+			listErr:       fmt.Errorf("boom"),
+			wantErr:       true,
+			wantListCalls: 1,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			projectLister := &fakes.ProjectListerMock{
+				ListFunc: func(namespace string, selector labels.Selector) ([]*apisV3.Project, error) {
+					assert.Equal(t, clusterName, namespace)
+					if test.listErr != nil {
+						return nil, test.listErr
+					}
+					if test.noSysProject {
+						return nil, nil
+					}
+					return []*apisV3.Project{{ObjectMeta: metav1.ObjectMeta{Name: systemProjectName, Namespace: clusterName}}}, nil
+				},
+			}
+			lifecycle := nsLifecycle{m: &manager{clusterName: clusterName, projectLister: projectLister}}
+			ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
+				Name:        "test-ns",
+				Annotations: test.annotations,
+				Labels:      test.labels,
+			}}
+
+			changed, err := lifecycle.syncSystemProjectLabel(ns)
+			assert.Len(t, projectLister.ListCalls(), test.wantListCalls)
+			if test.wantErr {
+				assert.Error(t, err)
+				assert.False(t, changed)
+				return
+			}
+			assert.NoError(t, err)
+			assert.Equal(t, test.wantChanged, changed)
+			if test.wantLabel {
+				assert.Equal(t, "true", ns.Labels[systemProjectLabel])
+			} else {
+				assert.NotContains(t, ns.Labels, systemProjectLabel)
+			}
+			assert.NotContains(t, ns.Annotations, systemNSAnn)
+		})
+	}
+}
+
+func TestOnUpdatePersistsSystemProjectLabel(t *testing.T) {
+	const namespaceName = "test-ns"
+
+	newLifecycle := func(ctrl *gomock.Controller, namespaces *wfakes.MockNonNamespacedControllerInterface[*corev1.Namespace, *corev1.NamespaceList]) nsLifecycle {
+		rbLister := wfakes.NewMockCacheInterface[*rbacv1.RoleBinding](ctrl)
+		rbLister.EXPECT().List(namespaceName, gomock.Any()).Return(nil, nil)
+		return nsLifecycle{m: &manager{
+			clusterName: "c-abc12",
+			rbLister:    rbLister,
+			crIndexer:   &FakeResourceIndexer[*rbacv1.ClusterRole]{index: crByNSIndex},
+			namespaces:  namespaces,
+		}}
+	}
+
+	t.Run("stale label on unassigned namespace is removed and persisted", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
+			Name:   namespaceName,
+			Labels: map[string]string{systemProjectLabel: "true", "keep": "me"},
+		}}
+		namespaces := wfakes.NewMockNonNamespacedControllerInterface[*corev1.Namespace, *corev1.NamespaceList](ctrl)
+		namespaces.EXPECT().Update(gomock.Any()).DoAndReturn(func(updated *corev1.Namespace) (*corev1.Namespace, error) {
+			assert.NotContains(t, updated.Labels, systemProjectLabel)
+			assert.Equal(t, "me", updated.Labels["keep"])
+			return updated, nil
+		})
+
+		lifecycle := newLifecycle(ctrl, namespaces)
+		got, err := lifecycle.onUpdate(ns)
+		assert.NoError(t, err)
+		assert.NotContains(t, got.Labels, systemProjectLabel)
+		// the original (cached) object must not be mutated
+		assert.Equal(t, "true", ns.Labels[systemProjectLabel])
+	})
+
+	t.Run("no update when label is already in sync", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespaceName}}
+		// no Update expectation: gomock fails the test if Update is called
+		namespaces := wfakes.NewMockNonNamespacedControllerInterface[*corev1.Namespace, *corev1.NamespaceList](ctrl)
+
+		lifecycle := newLifecycle(ctrl, namespaces)
+		got, err := lifecycle.onUpdate(ns)
+		assert.NoError(t, err)
+		assert.Same(t, ns, got)
 	})
 }

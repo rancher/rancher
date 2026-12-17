@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 )
@@ -376,4 +377,125 @@ func (e *extDeletionStub) DeleteCollection(options *metav1.ListOptions) error {
 	})
 	e.count = e.count + 1
 	return e.err
+}
+
+func TestMigrateUserNamespaceSystemAnnotation(t *testing.T) {
+	originalVersion := rancherversion.Version
+	rancherversion.Version = "v1.0.0"
+	t.Cleanup(func() {
+		rancherversion.Version = originalVersion
+	})
+
+	type mocks struct {
+		configMaps *fake.MockControllerInterface[*corev1.ConfigMap, *corev1.ConfigMapList]
+		cmCache    *fake.MockCacheInterface[*corev1.ConfigMap]
+		users      *fake.MockNonNamespacedControllerInterface[*apiv3.User, *apiv3.UserList]
+		namespaces *fake.MockNonNamespacedControllerInterface[*corev1.Namespace, *corev1.NamespaceList]
+	}
+	newMocks := func(t *testing.T) mocks {
+		ctrl := gomock.NewController(t)
+		m := mocks{
+			configMaps: fake.NewMockControllerInterface[*corev1.ConfigMap, *corev1.ConfigMapList](ctrl),
+			cmCache:    fake.NewMockCacheInterface[*corev1.ConfigMap](ctrl),
+			users:      fake.NewMockNonNamespacedControllerInterface[*apiv3.User, *apiv3.UserList](ctrl),
+			namespaces: fake.NewMockNonNamespacedControllerInterface[*corev1.Namespace, *corev1.NamespaceList](ctrl),
+		}
+		m.configMaps.EXPECT().Cache().Return(m.cmCache)
+		return m
+	}
+	userList := func(names ...string) *apiv3.UserList {
+		list := &apiv3.UserList{}
+		for _, name := range names {
+			list.Items = append(list.Items, apiv3.User{ObjectMeta: metav1.ObjectMeta{Name: name}})
+		}
+		return list
+	}
+	namespace := func(name string, annotations map[string]string, phase corev1.NamespacePhase) corev1.Namespace {
+		return corev1.Namespace{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Annotations: annotations},
+			Status:     corev1.NamespaceStatus{Phase: phase},
+		}
+	}
+	completedConfigMap := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      migrateUserNamespaceSystemAnnotationConfig,
+			Namespace: cattleNamespace,
+		},
+		Data: map[string]string{userNamespaceSystemAnnotationMigratedKey: "true"},
+	}
+
+	t.Run("skips a completed migration", func(t *testing.T) {
+		m := newMocks(t)
+		m.cmCache.EXPECT().Get(cattleNamespace, migrateUserNamespaceSystemAnnotationConfig).Return(completedConfigMap.DeepCopy(), nil)
+		// no List/Update expectations: gomock fails the test if users or namespaces are touched
+
+		require.NoError(t, migrateUserNamespaceSystemAnnotation(m.configMaps, m.users, m.namespaces))
+	})
+
+	t.Run("annotates only non-terminating, unannotated user namespaces", func(t *testing.T) {
+		m := newMocks(t)
+		m.cmCache.EXPECT().Get(cattleNamespace, migrateUserNamespaceSystemAnnotationConfig).Return(nil, nil)
+		m.users.EXPECT().List(metav1.ListOptions{}).Return(userList("u-backfill", "u-terminating", "u-annotated", "user-abcde", "u-gone"), nil)
+
+		backfill := namespace("u-backfill", map[string]string{"keep": "me"}, corev1.NamespaceActive)
+		noAnnotations := namespace("user-abcde", nil, corev1.NamespaceActive)
+		m.namespaces.EXPECT().List(metav1.ListOptions{}).Return(&corev1.NamespaceList{Items: []corev1.Namespace{
+			backfill,
+			noAnnotations,
+			namespace("u-gone", nil, corev1.NamespaceActive),
+			namespace("u-terminating", nil, corev1.NamespaceTerminating),
+			namespace("u-annotated", map[string]string{systemNamespaceAnnotation: "true"}, corev1.NamespaceActive),
+			namespace("u-custom-app", nil, corev1.NamespaceActive),
+			namespace("default", nil, corev1.NamespaceActive),
+		}}, nil)
+
+		m.namespaces.EXPECT().Get("u-backfill", metav1.GetOptions{}).Return(backfill.DeepCopy(), nil)
+		m.namespaces.EXPECT().Update(&corev1.Namespace{
+			ObjectMeta: metav1.ObjectMeta{Name: "u-backfill", Annotations: map[string]string{"keep": "me", systemNamespaceAnnotation: "true"}},
+			Status:     corev1.NamespaceStatus{Phase: corev1.NamespaceActive},
+		}).Return(nil, nil)
+		m.namespaces.EXPECT().Get("user-abcde", metav1.GetOptions{}).Return(noAnnotations.DeepCopy(), nil)
+		m.namespaces.EXPECT().Update(&corev1.Namespace{
+			ObjectMeta: metav1.ObjectMeta{Name: "user-abcde", Annotations: map[string]string{systemNamespaceAnnotation: "true"}},
+			Status:     corev1.NamespaceStatus{Phase: corev1.NamespaceActive},
+		}).Return(nil, nil)
+		// deleted between List and Get: skipped without error
+		m.namespaces.EXPECT().Get("u-gone", metav1.GetOptions{}).Return(nil, apierrors.NewNotFound(corev1.Resource("namespaces"), "u-gone"))
+
+		m.configMaps.EXPECT().Create(completedConfigMap.DeepCopy()).Return(nil, nil)
+
+		require.NoError(t, migrateUserNamespaceSystemAnnotation(m.configMaps, m.users, m.namespaces))
+	})
+
+	t.Run("retries on conflict and re-checks the latest namespace", func(t *testing.T) {
+		m := newMocks(t)
+		m.cmCache.EXPECT().Get(cattleNamespace, migrateUserNamespaceSystemAnnotationConfig).Return(nil, nil)
+		m.users.EXPECT().List(metav1.ListOptions{}).Return(userList("u-conflict"), nil)
+		ns := namespace("u-conflict", nil, corev1.NamespaceActive)
+		m.namespaces.EXPECT().List(metav1.ListOptions{}).Return(&corev1.NamespaceList{Items: []corev1.Namespace{ns}}, nil)
+
+		gomock.InOrder(
+			m.namespaces.EXPECT().Get("u-conflict", metav1.GetOptions{}).Return(ns.DeepCopy(), nil),
+			m.namespaces.EXPECT().Update(gomock.Any()).Return(nil, apierrors.NewConflict(corev1.Resource("namespaces"), "u-conflict", fmt.Errorf("conflict"))),
+			// someone else annotated it in the meantime: no further update
+			m.namespaces.EXPECT().Get("u-conflict", metav1.GetOptions{}).Return(&corev1.Namespace{
+				ObjectMeta: metav1.ObjectMeta{Name: "u-conflict", Annotations: map[string]string{systemNamespaceAnnotation: "true"}},
+			}, nil),
+		)
+		m.configMaps.EXPECT().Create(completedConfigMap.DeepCopy()).Return(nil, nil)
+
+		require.NoError(t, migrateUserNamespaceSystemAnnotation(m.configMaps, m.users, m.namespaces))
+	})
+
+	t.Run("does not record completion when updating a namespace fails", func(t *testing.T) {
+		m := newMocks(t)
+		m.cmCache.EXPECT().Get(cattleNamespace, migrateUserNamespaceSystemAnnotationConfig).Return(nil, nil)
+		m.users.EXPECT().List(metav1.ListOptions{}).Return(userList("u-fail"), nil)
+		ns := namespace("u-fail", nil, corev1.NamespaceActive)
+		m.namespaces.EXPECT().List(metav1.ListOptions{}).Return(&corev1.NamespaceList{Items: []corev1.Namespace{ns}}, nil)
+		m.namespaces.EXPECT().Get("u-fail", metav1.GetOptions{}).Return(ns.DeepCopy(), nil)
+		m.namespaces.EXPECT().Update(gomock.Any()).Return(nil, fmt.Errorf("boom"))
+
+		assert.ErrorContains(t, migrateUserNamespaceSystemAnnotation(m.configMaps, m.users, m.namespaces), "boom")
+	})
 }

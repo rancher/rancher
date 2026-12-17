@@ -42,6 +42,10 @@ const (
 	// compatibility with previous norman lifecycle implementation, now implemented inside OnChange's handler
 	normanLifecycleAnnotation = "lifecycle.cattle.io/create.namespace-auth"
 	normanLifecycleFinalizer  = "controller.cattle.io/namespace-auth"
+
+	// systemProjectLabel marks namespaces that belong to the cluster's System project, so that
+	// consumers without access to management Projects (e.g. downstream Steve) can classify them.
+	systemProjectLabel = "authz.management.cattle.io/system-project"
 )
 
 var projectNSVerbToSuffix = map[string]string{
@@ -49,7 +53,7 @@ var projectNSVerbToSuffix = map[string]string{
 	projectNSEditVerb: "edit",
 }
 var defaultProjectLabels = labels.Set(map[string]string{"authz.management.cattle.io/default-project": "true"})
-var systemProjectLabels = labels.Set(map[string]string{"authz.management.cattle.io/system-project": "true"})
+var systemProjectLabels = labels.Set(map[string]string{systemProjectLabel: "true"})
 var initialProjectToLabels = map[string]labels.Set{
 	project.Default: defaultProjectLabels,
 	project.System:  systemProjectLabels,
@@ -86,7 +90,7 @@ func (n *nsLifecycle) onChange(_ string, obj *v1.Namespace) (*v1.Namespace, erro
 	if obj.Annotations[normanLifecycleAnnotation] != "true" {
 		obj, err = n.onCreate(obj)
 	} else {
-		err = n.syncNS(obj)
+		obj, err = n.onUpdate(obj)
 	}
 	if err != nil {
 		return obj, err
@@ -124,6 +128,9 @@ func (n *nsLifecycle) onCreate(obj *v1.Namespace) (*v1.Namespace, error) {
 	if err := n.assignToInitialProject(obj); err != nil {
 		return nil, err
 	}
+	if _, err := n.syncSystemProjectLabel(obj); err != nil {
+		return nil, err
+	}
 
 	// mark as initialized on success
 	if obj.Annotations == nil {
@@ -136,6 +143,54 @@ func (n *nsLifecycle) onCreate(obj *v1.Namespace) (*v1.Namespace, error) {
 	}
 
 	return obj, nil
+}
+
+func (n *nsLifecycle) onUpdate(obj *v1.Namespace) (*v1.Namespace, error) {
+	if err := n.syncNS(obj); err != nil {
+		return obj, err
+	}
+
+	updated := obj.DeepCopy()
+	changed, err := n.syncSystemProjectLabel(updated)
+	if err != nil || !changed {
+		return obj, err
+	}
+	return n.m.namespaces.Update(updated)
+}
+
+// syncSystemProjectLabel sets the system-project label on ns if it is assigned to this cluster's System project,
+// and removes it otherwise. Namespaces assigned to a project of a different cluster (e.g. the local cluster of a
+// hosted Rancher setup) are left untouched. It reports whether ns was modified.
+// The management.cattle.io/system-namespace annotation is intentionally not set here, as Norman hides such namespaces.
+func (n *nsLifecycle) syncSystemProjectLabel(ns *v1.Namespace) (bool, error) {
+	inSystemProject := false
+	if clusterName, projectName, found := strings.Cut(ns.Annotations[projectIDAnnotation], ":"); found && projectName != "" {
+		if clusterName != n.m.clusterName {
+			return false, nil
+		}
+		systemProjectName, err := n.GetSystemProjectName()
+		if err != nil {
+			return false, fmt.Errorf("syncing system project label on namespace %s: %w", ns.Name, err)
+		}
+		inSystemProject = systemProjectName != "" && projectName == systemProjectName
+	}
+
+	if inSystemProject {
+		if ns.Labels[systemProjectLabel] == "true" {
+			return false, nil
+		}
+		if ns.Labels == nil {
+			ns.Labels = map[string]string{}
+		}
+		ns.Labels[systemProjectLabel] = "true"
+		return true, nil
+	}
+
+	if _, ok := ns.Labels[systemProjectLabel]; !ok {
+		return false, nil
+	}
+	delete(ns.Labels, systemProjectLabel)
+	return true, nil
 }
 
 func (n *nsLifecycle) resourceQuotaInit(obj *v1.Namespace) (*v1.Namespace, error) {
