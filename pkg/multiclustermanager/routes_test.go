@@ -4,6 +4,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/rancher/steve/pkg/auth"
+	"github.com/stretchr/testify/assert"
+	"k8s.io/apiserver/pkg/authentication/user"
+	"k8s.io/apiserver/pkg/endpoints/request"
 )
 
 // TestReadOnlyStripsMethodOverride guards against the unauthenticated
@@ -58,6 +63,69 @@ func TestReadOnlyStripsMethodOverride(t *testing.T) {
 			if gotQuery != tt.wantQuery {
 				t.Fatalf("readOnly() passed query %q to handler, want %q", gotQuery, tt.wantQuery)
 			}
+		})
+	}
+}
+
+func TestNewSAAuthedMiddleware(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name             string
+		saAuthUser       user.Info
+		wantStatus       int
+		wantImpersonated bool
+		wantChallenge    []string
+	}{
+		{
+			name:          "authentication failed",
+			wantStatus:    http.StatusUnauthorized,
+			wantChallenge: []string{"Bearer"},
+		},
+		{
+			name:             "authenticated user",
+			saAuthUser:       &user.DefaultInfo{Name: "u-abcde"},
+			wantStatus:       http.StatusNoContent,
+			wantImpersonated: true,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			saAuth := auth.ToMiddleware(auth.AuthenticatorFunc(
+				func(*http.Request) (user.Info, bool, error) {
+					if test.saAuthUser == nil {
+						return nil, false, assert.AnError
+					}
+					return test.saAuthUser, true, nil
+				}))
+			var impersonationCalled bool
+			impersonation := func(next http.Handler) http.Handler {
+				return http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+					impersonationCalled = true
+					next.ServeHTTP(rw, req)
+				})
+			}
+			accessControl := func(next http.Handler) http.Handler { return next }
+			next := http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+				if _, ok := request.UserFrom(req.Context()); !ok {
+					t.Error("no user in the request context")
+				}
+				rw.WriteHeader(http.StatusNoContent)
+			})
+
+			handler := newSAAuthedMiddleware(saAuth, impersonation, accessControl)(next)
+			req := httptest.NewRequest(http.MethodGet, "/k8s/clusters/c-abcde/api", nil)
+			req.Header.Set("Impersonate-User", "u-other")
+			rw := httptest.NewRecorder()
+
+			handler.ServeHTTP(rw, req)
+
+			assert.Equal(t, test.wantStatus, rw.Code)
+			assert.Equal(t, test.wantImpersonated, impersonationCalled)
+			assert.Equal(t, test.wantChallenge, rw.Header().Values("WWW-Authenticate"))
 		})
 	}
 }

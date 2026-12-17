@@ -43,9 +43,16 @@ machine:
     type: 'deps'
     scope: 'machine'
 
-wins_system_agent:
-  manifest: 'Update wins and system-agent patch versions'
-  pipelineid: 'update-wins-system-agent-version'
+wins:
+  manifest: 'Update Wins patch version'
+  pipelineid: 'update-wins-version'
   commitmessage:
     type: 'deps'
-    scope: 'wins and system-agent'
+    scope: 'wins'
+
+system_agent:
+  manifest: 'Update system-agent patch version'
+  pipelineid: 'update-system-agent-version'
+  commitmessage:
+    type: 'deps'
+    scope: 'system-agent'

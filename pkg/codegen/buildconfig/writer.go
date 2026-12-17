@@ -49,11 +49,15 @@ func (f *GoConstantsWriter) process() error {
 
 	capitalize := cases.Title(language.English, cases.NoLower)
 	var builder strings.Builder
-	for _, k := range keys {
+	for n, k := range keys {
 		v := f.Config[k]
 		// Capitalize the key to make the constant exported in the generated Go file.
 		k = capitalize.String(k)
 		s := fmt.Sprintf("\t%s = %q\n", k, v)
+		if n > 0 {
+			// Add a space between entries, helps to avoid git conflicts
+			s = "\n" + s
+		}
 		builder.WriteString(s)
 	}
 

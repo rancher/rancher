@@ -104,12 +104,7 @@ func router(ctx context.Context, localClusterEnabled bool, scaledContext *config
 	accessControlHandler := rbac.NewAccessControlHandler()
 
 	// Setup middlewares for the service account authenticated routes.
-	saAuthedMW := func(h http.Handler) http.Handler {
-		h = requests.NewAuthenticatedFilter(h)
-		h = accessControlHandler(h)
-		h = saAuth.Chain(impersonatingAuth.ImpersonationMiddleware)(h)
-		return h
-	}
+	saAuthedMW := newSAAuthedMiddleware(saAuth, impersonatingAuth.ImpersonationMiddleware, accessControlHandler)
 	saAuthed := http.NewServeMux()
 	route.HandleSubtree(saAuthed, "/k8s/clusters/{clusterID}", saAuthedMW(k8sProxy))
 	route.HandleSubtree(saAuthed, "/k8s/proxy/{clusterID}", saAuthedMW(k8sProxy))
@@ -216,6 +211,19 @@ func router(ctx context.Context, localClusterEnabled bool, scaledContext *config
 		nextHandler = next
 		return limitingHandler(unauthed)
 	}, nil
+}
+
+// newSAAuthedMiddleware returns the middleware for the downstream proxy routes. Failed
+// authentication is answered with 401 before impersonation runs, because the impersonation
+// middleware answers 403 to a request with an Impersonate-User header that it can't allow. The
+// challenge is Bearer because browsers show a password prompt for Basic.
+func newSAAuthedMiddleware(saAuth, impersonation, accessControl auth.Middleware) auth.Middleware {
+	return func(h http.Handler) http.Handler {
+		h = requests.NewAuthenticatedFilter(h)
+		h = accessControl(h)
+		h = saAuth.Chain(requests.NewAuthenticationRequiredFilter("Bearer")).Chain(impersonation)(h)
+		return h
+	}
 }
 
 // readOnly strips Norman's method-override query params (_method and

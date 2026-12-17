@@ -74,7 +74,7 @@ RUN zypper --installroot /chroot -n in --no-recommends \
     rm -rf /chroot/var/cache/zypp/* /chroot/var/log/zypp/* /chroot/tmp/* /chroot/var/tmp/* /chroot/usr/share/doc/packages/*
 
 
-FROM --platform=$BUILDPLATFORM registry.suse.com/rancher/appco-go:1.27.4 AS go-builder
+FROM --platform=$BUILDPLATFORM registry.suse.com/rancher/appco-go:1.27.5 AS go-builder
 ARG CGO_ENABLED=0
 ENV CGO_ENABLED=$CGO_ENABLED
 ENV GOMODCACHE=/root/.cache/go/modcache
@@ -189,22 +189,22 @@ ENV CATTLE_PARTNER_CHART_DEFAULT_BRANCH=$PARTNER_CHART_DEFAULT_BRANCH
 ENV CATTLE_RKE2_CHART_DEFAULT_BRANCH=$RKE2_CHART_DEFAULT_BRANCH
 # Managed by go generate from build.yaml (machineProvisionImage); do not edit.
 # The CATTLE_MACHINE_CHECKSUM_* lines are NOT generated: updatecli refreshes them on bumps; edit by hand otherwise.
-ENV CATTLE_MACHINE_VERSION=v0.15.0-rancher146
-ENV CATTLE_MACHINE_CHECKSUM_amd64=51079f2a79086de0cbf146c4f55e8067cef4294ab5fd7762c81998ce7565216d
-ENV CATTLE_MACHINE_CHECKSUM_arm64=65de83f41cd5b204dc962261b235cd774057382f951a3a4d929b110020120f28
+ENV CATTLE_MACHINE_VERSION=v0.15.0-rancher147-rc.1
+ENV CATTLE_MACHINE_CHECKSUM_amd64=0ef4f4d2b2ffa9119eec2052f8575b3a7d186da8a70c8db74f0a8d6342916e04
+ENV CATTLE_MACHINE_CHECKSUM_arm64=77a10eec9dfe0ebb1e95f5d5543c20dd4134039f9591f56b9a35ea3bc301d1b3
 ENV CATTLE_K3S_VERSION=v1.37.3+k3s1
 ENV CATTLE_MACHINE_PROVISION_IMAGE=rancher/machine:${CATTLE_MACHINE_VERSION}
 # For displaying Helm version in the UI only.
 ENV CATTLE_HELM_VERSION=v4.3.1
 # make sure the version number is consistent with the one at Line 100 of pkg/data/management/machinedriver_data.go
-ENV DOCKER_MACHINE_HARVESTER_VERSION=v1.1.1
-ENV DOCKER_MACHINE_HARVESTER_CHECKSUM_amd64=719ac4b604f2d75143e6d42e917209ff28db5bff06cb89d700ffd63d581cf341
-ENV DOCKER_MACHINE_HARVESTER_CHECKSUM_arm64=e47daaa358f744f1b456a80a6f0add84b9f3031323abae8afb86739ace426716
+ENV DOCKER_MACHINE_HARVESTER_VERSION=v1.1.4
+ENV DOCKER_MACHINE_HARVESTER_CHECKSUM_amd64=372c4d9796c65ee2e8ff07745aad6aa65528bcca8f47f83877cc9e9e83537526
+ENV DOCKER_MACHINE_HARVESTER_CHECKSUM_arm64=e6eb7d86bed45a8e6f9261ed4bc533457764fecf1c03353ac2611e875a3ac8a6
 ENV CATTLE_KDM_BRANCH=${CATTLE_KDM_BRANCH}
 # Managed by go generate from build.yaml (winsAgentVersion); do not edit.
 # The CATTLE_WINS_AGENT_CHECKSUM* lines are NOT generated: updatecli refreshes them on bumps; edit by hand otherwise.
-ENV CATTLE_WINS_AGENT_VERSION=v0.16.0
-ENV CATTLE_WINS_AGENT_CHECKSUM=33afeef656c745a3c9f9efc96a0690bd80adfaf2260e8ac04b13ba43e9b891a0
+ENV CATTLE_WINS_AGENT_VERSION=v0.16.1
+ENV CATTLE_WINS_AGENT_CHECKSUM=b887192aceaaa46d5bf675f71c981e2ab00bcb0d6675d1a1b9160a8a09e3f774
 ENV CATTLE_WINS_AGENT_CHECKSUM_install=551ab55e30f0fad203bedbee819662e198ba567f76cd0d31f71fc07dc309d45a
 ENV CATTLE_WINS_AGENT_CHECKSUM_uninstall=af543484cfd5c72556dedc677569e3eec5c537b011f9c96ca8974be6090869f7
 ENV CATTLE_WINS_AGENT_INSTALL_SCRIPT=https://raw.githubusercontent.com/rancher/wins/${CATTLE_WINS_AGENT_VERSION}/install.ps1
@@ -215,9 +215,9 @@ ENV CATTLE_CSI_PROXY_AGENT_CHECKSUM=e87a56f9317b73a6cce98a071b8482f27eae07e8bbd3
 # make sure the CATTLE_SYSTEM_AGENT_VERSION is consistent with tests/v2/codecoverage/package/Dockerfile
 # Managed by go generate from build.yaml (systemAgentVersion); do not edit.
 # The CATTLE_SYSTEM_AGENT_CHECKSUM_* lines are NOT generated: updatecli refreshes them on bumps; edit by hand otherwise.
-ENV CATTLE_SYSTEM_AGENT_VERSION=v0.16.0
-ENV CATTLE_SYSTEM_AGENT_CHECKSUM_amd64=586a1ba24e6bc14924c6e81384e6ce4e537819abedd8c76199fb4b5073e90f6c
-ENV CATTLE_SYSTEM_AGENT_CHECKSUM_arm64=b4271a8200381eaffaa24beca4192527334553e49923054c7f976852b92e1a70
+ENV CATTLE_SYSTEM_AGENT_VERSION=v0.17.0-rc.1
+ENV CATTLE_SYSTEM_AGENT_CHECKSUM_amd64=0f371fb632a36125e0a2cdd287878130843c91129910678e95ee7d623caf578a
+ENV CATTLE_SYSTEM_AGENT_CHECKSUM_arm64=e1fe0fd4b508376201bc242ce01988b2595be2c9e52fe3948dd91a094700d273
 ENV CATTLE_SYSTEM_AGENT_CHECKSUM_install=8df0997866ffa6f913751e083fbebdad3e219238ab1fa5e8ab33cca095a6e834
 ENV CATTLE_SYSTEM_AGENT_CHECKSUM_uninstall=ded6af4d28ab396dadf3f7c5871aa06c723275f9d7a4ec2d50d0fad9f52988d3
 ENV CATTLE_SYSTEM_AGENT_DOWNLOAD_PREFIX=https://github.com/rancher/system-agent/releases/download
@@ -226,6 +226,8 @@ ENV CATTLE_SYSTEM_AGENT_INSTALLER_IMAGE=rancher/system-agent-installer-
 # make sure the ENV CATTLE_SYSTEM_AGENT_INSTALL_SCRIPT is consistent with pkg/settings/setting.go to utlize the local version of install script downloaded during build/package
 ENV CATTLE_SYSTEM_AGENT_INSTALL_SCRIPT=${CATTLE_SYSTEM_AGENT_DOWNLOAD_PREFIX}/${CATTLE_SYSTEM_AGENT_VERSION}/install.sh
 ENV CATTLE_SYSTEM_AGENT_UNINSTALL_SCRIPT=${CATTLE_SYSTEM_AGENT_DOWNLOAD_PREFIX}/${CATTLE_SYSTEM_AGENT_VERSION}/system-agent-uninstall.sh
+
+# Managed by go generate from build.yaml (systemUpgradeControllerVersion); do not edit.
 ENV CATTLE_SYSTEM_UPGRADE_CONTROLLER_CHART_VERSION=111.0.2
 
 # AKS,EKS,GKE Operator charts versions

@@ -2,7 +2,7 @@ module github.com/rancher/rancher/gotools/mockery
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 tool github.com/vektra/mockery/v2
 

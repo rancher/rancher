@@ -323,7 +323,11 @@ func (h *handler) reconcileImportedInstall(cluster *apimgmtv3.Cluster) (*apimgmt
 		return cluster, nil
 	}
 
-	result := installer(cluster)
+	pullSecrets, err := h.agentPullSecrets(cluster)
+	if err != nil {
+		return cluster, err
+	}
+	result := installer(cluster, pullSecrets)
 
 	data, err := json.Marshal(result)
 	if err != nil {
@@ -895,7 +899,11 @@ func (h *handler) deleteBeacon(cluster *apimgmtv3.Cluster) (bool, error) {
 
 // applyUninstallPlans renders and applies the imported system-agent uninstall plans downstream.
 func (h *handler) applyUninstallPlans(cluster *apimgmtv3.Cluster, clusterCtx *config.UserContext, rolloutID string) error {
-	result := uninstaller(cluster, rolloutID)
+	pullSecrets, err := h.agentPullSecrets(cluster)
+	if err != nil {
+		return err
+	}
+	result := uninstaller(cluster, rolloutID, pullSecrets)
 
 	applier, err := apply.NewForConfig(&clusterCtx.RESTConfig)
 	if err != nil {
@@ -1165,20 +1173,35 @@ func SystemAgentUpgraderVersion() string {
 	return version
 }
 
+// agentPullSecrets returns the pull secrets the cluster agent deployment is given, computed the same way as for the
+// agent manifest. Imported clusters have no node level registry credentials, so these secrets in cattle-system are
+// the only way the upgrader pods can pull from a private registry.
+func (h *handler) agentPullSecrets(cluster *apimgmtv3.Cluster) ([]corev1.LocalObjectReference, error) {
+	_, pullSecrets, err := pkgcluster.GeneratePrivateRegistryEncodedDockerConfig(cluster, h.secretCache)
+	if err != nil {
+		return nil, fmt.Errorf("failed to determine the agent pull secrets for cluster %s: %w", cluster.Name, err)
+	}
+	var refs []corev1.LocalObjectReference
+	for _, pullSecret := range pullSecrets {
+		refs = append(refs, corev1.LocalObjectReference{Name: pullSecret.Name})
+	}
+	return refs, nil
+}
+
 // installer renders the imported system-agent SUC resources for the enabled state.
-func installer(cluster *apimgmtv3.Cluster) []runtime.Object {
+func installer(cluster *apimgmtv3.Cluster, pullSecrets []corev1.LocalObjectReference) []runtime.Object {
 	env := installPlanEnv(planEnv(cluster))
 	return append([]runtime.Object{
-		linuxUpgradePlan(cluster, env),
-		winsUpgradePlan(cluster, env),
+		linuxUpgradePlan(cluster, env, pullSecrets),
+		winsUpgradePlan(cluster, env, pullSecrets),
 	}, sharedSUCObjects()...)
 }
 
 // uninstaller renders the imported system-agent SUC resources with UNINSTALL=true for teardown.
-func uninstaller(cluster *apimgmtv3.Cluster, rolloutID string) []runtime.Object {
+func uninstaller(cluster *apimgmtv3.Cluster, rolloutID string, pullSecrets []corev1.LocalObjectReference) []runtime.Object {
 	env := uninstallPlanEnv(planEnv(cluster), rolloutID)
-	linuxPlan := linuxUpgradePlan(cluster, env)
-	windowsPlan := winsUpgradePlan(cluster, env)
+	linuxPlan := linuxUpgradePlan(cluster, env, pullSecrets)
+	windowsPlan := winsUpgradePlan(cluster, env, pullSecrets)
 
 	// Uninstall rollout tracking is only needed for the teardown path.
 	linuxPlan.Spec.PostCompleteLabels = map[string]string{systemAgentUpgraderRolloutIDLabel: rolloutID}
@@ -1254,7 +1277,7 @@ func planEnv(cluster *apimgmtv3.Cluster) []corev1.EnvVar {
 	return env
 }
 
-func linuxUpgradePlan(cluster *apimgmtv3.Cluster, env []corev1.EnvVar) *upgradev1.Plan {
+func linuxUpgradePlan(cluster *apimgmtv3.Cluster, env []corev1.EnvVar, pullSecrets []corev1.LocalObjectReference) *upgradev1.Plan {
 	upgradeImage := strings.SplitN(settings.SystemAgentUpgradeImage.Get(), ":", 2)
 	version := SystemAgentUpgraderVersion()
 
@@ -1283,6 +1306,7 @@ func linuxUpgradePlan(cluster *apimgmtv3.Cluster, env []corev1.EnvVar) *upgradev
 				},
 			},
 			ServiceAccountName: SystemAgentUpgraderServiceAccountName,
+			ImagePullSecrets:   pullSecrets,
 			// envFrom is still the source of CATTLE_ vars in plan, however secrets will trigger an update when changed.
 			Secrets: []upgradev1.SecretSpec{
 				{
@@ -1340,7 +1364,7 @@ func sharedSUCObjects() []runtime.Object {
 	}
 }
 
-func winsUpgradePlan(cluster *apimgmtv3.Cluster, env []corev1.EnvVar) *upgradev1.Plan {
+func winsUpgradePlan(cluster *apimgmtv3.Cluster, env []corev1.EnvVar, pullSecrets []corev1.LocalObjectReference) *upgradev1.Plan {
 	winsUpgradeImage := strings.SplitN(settings.WinsAgentUpgradeImage.Get(), ":", 2)
 	winsVersion := "latest"
 	if len(winsUpgradeImage) == 2 {
@@ -1375,6 +1399,7 @@ func winsUpgradePlan(cluster *apimgmtv3.Cluster, env []corev1.EnvVar) *upgradev1
 				},
 			},
 			ServiceAccountName: SystemAgentUpgraderServiceAccountName,
+			ImagePullSecrets:   pullSecrets,
 			Upgrade: &upgradev1.ContainerSpec{
 				Image: image.ResolveWithCluster(winsUpgradeImage[0], cluster),
 				Env:   env,

@@ -57,8 +57,19 @@ func NewServiceAccountAuth(
 	}
 }
 
-// Authenticate the request using the downstream service account's JWT.
+// Authenticate the request using the downstream service account's JWT. It returns
+// ErrMustAuthenticate when the request is not authenticated, so that the request user stays
+// "system:cattle:error" and the request is answered with 401 instead of being treated as
+// "system:unauthenticated".
 func (t *ServiceAccountAuth) Authenticate(req *http.Request) (user.Info, bool, error) {
+	info, authenticated, err := t.authenticate(req)
+	if err == nil && !authenticated {
+		return info, false, ErrMustAuthenticate
+	}
+	return info, authenticated, err
+}
+
+func (t *ServiceAccountAuth) authenticate(req *http.Request) (user.Info, bool, error) {
 	// Basic checks to see if we even need to proceed
 	info, hasAuth := request.UserFrom(req.Context())
 	if info.GetName() != "system:cattle:error" {

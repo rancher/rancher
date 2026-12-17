@@ -1,6 +1,7 @@
 package systemagent
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -142,7 +143,7 @@ func TestInstallerRender(t *testing.T) {
 		},
 	}
 
-	plans := renderedPlans(installer(cluster))
+	plans := renderedPlans(installer(cluster, nil))
 	if len(plans) != 2 {
 		t.Fatalf("expected 2 rendered plans, got %d", len(plans))
 	}
@@ -202,7 +203,7 @@ func TestUninstallerRender(t *testing.T) {
 	}
 
 	const rolloutID = "rollout-id-1"
-	plans := renderedPlans(uninstaller(cluster, rolloutID))
+	plans := renderedPlans(uninstaller(cluster, rolloutID, nil))
 	if len(plans) != 2 {
 		t.Fatalf("expected 2 rendered plans, got %d", len(plans))
 	}
@@ -262,7 +263,7 @@ func TestUninstallerIncludesSharedSUCObjects(t *testing.T) {
 		Name: "c-m-abc",
 	}
 
-	objs := uninstaller(cluster, "rollout-id-1")
+	objs := uninstaller(cluster, "rollout-id-1", nil)
 
 	hasServiceAccount := false
 	hasClusterRole := false
@@ -882,6 +883,18 @@ func (f *fakeSecretCache) List(string, labels.Selector) ([]*corev1.Secret, error
 	return f.items, f.err
 }
 
+func (f *fakeSecretCache) Get(namespace, name string) (*corev1.Secret, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	for _, item := range f.items {
+		if item.Namespace == namespace && item.Name == name {
+			return item, nil
+		}
+	}
+	return nil, apierrors.NewNotFound(schema.GroupResource{Resource: "secrets"}, name)
+}
+
 type fakeSecretClient struct {
 	corecontrollers.SecretClient
 	deleted []namespacedName
@@ -954,4 +967,113 @@ type fakeRoleBindingCache struct {
 
 func (f *fakeRoleBindingCache) List(string, labels.Selector) ([]*rbacv1.RoleBinding, error) {
 	return f.items, f.err
+}
+
+func TestPlansCarryImagePullSecrets(t *testing.T) {
+	t.Parallel()
+
+	cluster := &apimgmtv3.Cluster{Name: "c-m-abc"}
+	pullSecrets := []corev1.LocalObjectReference{{Name: "regcred-rancher-managed-pull-secret"}}
+
+	rendered := map[string][]runtime.Object{
+		"install":   installer(cluster, pullSecrets),
+		"uninstall": uninstaller(cluster, "rollout-id-1", pullSecrets),
+	}
+	for mode, objs := range rendered {
+		plans := renderedPlans(objs)
+		if len(plans) != 2 {
+			t.Fatalf("expected 2 rendered %s plans, got %d", mode, len(plans))
+		}
+		for _, plan := range plans {
+			if !reflect.DeepEqual(plan.Spec.ImagePullSecrets, pullSecrets) {
+				t.Fatalf("expected %s plan %s to carry image pull secrets %v, got %v", mode, plan.Name, pullSecrets, plan.Spec.ImagePullSecrets)
+			}
+		}
+	}
+}
+
+func TestAgentPullSecrets(t *testing.T) {
+	t.Parallel()
+
+	registryCredential := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "fleet-default", Name: "regcred"},
+		Type:       corev1.SecretTypeDockerConfigJson,
+		Data: map[string][]byte{
+			corev1.DockerConfigJsonKey: []byte(`{"auths":{"registry.example.com":{"auth":"dXNlcjpwYXNz"}}}`),
+		},
+	}
+
+	tests := []struct {
+		name    string
+		cluster *apimgmtv3.Cluster
+		secrets []*corev1.Secret
+		want    []corev1.LocalObjectReference
+		wantErr bool
+	}{
+		{
+			name: "imported cluster with its own registry gets the agent's pull secret",
+			cluster: &apimgmtv3.Cluster{
+				Name: "c-abcde",
+				Spec: apimgmtv3.ClusterSpec{
+					FleetWorkspaceName: "fleet-default",
+					ImportedConfig: &apimgmtv3.ImportedConfig{
+						PrivateRegistryURL:         "registry.example.com",
+						PrivateRegistryPullSecrets: []string{"regcred"},
+					},
+				},
+			},
+			secrets: []*corev1.Secret{registryCredential},
+			want:    []corev1.LocalObjectReference{{Name: "regcred-rancher-managed-pull-secret"}},
+		},
+		{
+			name: "pull secret without an entry for the registry is skipped",
+			cluster: &apimgmtv3.Cluster{
+				Name: "c-abcde",
+				Spec: apimgmtv3.ClusterSpec{
+					FleetWorkspaceName: "fleet-default",
+					ImportedConfig: &apimgmtv3.ImportedConfig{
+						PrivateRegistryURL:         "other.example.com",
+						PrivateRegistryPullSecrets: []string{"regcred"},
+					},
+				},
+			},
+			secrets: []*corev1.Secret{registryCredential},
+		},
+		{
+			name: "missing pull secret is an error",
+			cluster: &apimgmtv3.Cluster{
+				Name: "c-abcde",
+				Spec: apimgmtv3.ClusterSpec{
+					FleetWorkspaceName: "fleet-default",
+					ImportedConfig: &apimgmtv3.ImportedConfig{
+						PrivateRegistryURL:         "registry.example.com",
+						PrivateRegistryPullSecrets: []string{"regcred"},
+					},
+				},
+			},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			h := &handler{secretCache: &fakeSecretCache{items: tt.secrets}}
+
+			got, err := h.agentPullSecrets(tt.cluster)
+
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("expected an error, got pull secrets %v", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("expected pull secrets %v, got %v", tt.want, got)
+			}
+		})
+	}
 }
