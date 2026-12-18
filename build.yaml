@@ -25,7 +25,7 @@ defaultKubeAPIAuthImage: rancher/kube-api-auth:v0.16.1
 # The updatecli bump pipelines refresh them; when bumping by hand, update them too or the image build fails.
 machineProvisionImage: rancher/machine:v0.15.0-rancher146.1
 
-systemAgentVersion: v0.16.2-rc.2
+systemAgentVersion: v0.16.2-rc.3
 
 winsAgentVersion: v0.16.1
 
