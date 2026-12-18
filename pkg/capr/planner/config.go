@@ -41,6 +41,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -318,6 +319,30 @@ func (h *helmChartConfig) DeepCopyObject() runtime.Object {
 	panic("unsupported")
 }
 
+func additionalManifestChartConfigNames(additionalManifest string) map[string]struct{} {
+	result := map[string]struct{}{}
+	if strings.TrimSpace(additionalManifest) == "" {
+		return result
+	}
+
+	objects, err := yaml.ToObjects(strings.NewReader(additionalManifest))
+	if err != nil {
+		logrus.Debugf("failed to parse additional manifest while checking for HelmChartConfig conflicts: %v", err)
+		return result
+	}
+
+	for _, obj := range objects {
+		u, ok := obj.(*unstructured.Unstructured)
+		if !ok {
+			continue
+		}
+		if u.GetKind() == "HelmChartConfig" && u.GetNamespace() == metav1.NamespaceSystem {
+			result[u.GetName()] = struct{}{}
+		}
+	}
+	return result
+}
+
 func (p *Planner) addChartConfigs(nodePlan plan.NodePlan, controlPlane *rkev1.RKEControlPlane, entry *planEntry) (plan.NodePlan, error) {
 	if isOnlyWorker(entry) {
 		return nodePlan, nil
@@ -328,8 +353,13 @@ func (p *Planner) addChartConfigs(nodePlan plan.NodePlan, controlPlane *rkev1.RK
 		return nodePlan, err
 	}
 
+	additionalManifestChartConfigs := additionalManifestChartConfigNames(controlPlane.Spec.AdditionalManifest)
 	var chartConfigs []runtime.Object
 	for _, chart := range capr.SortedKeys(chartValues) {
+		if _, ok := additionalManifestChartConfigs[chart]; ok {
+			logrus.Debugf("rkecluster %s/%s: skipping generated HelmChartConfig for %s because it is defined in the additional manifest", controlPlane.Namespace, controlPlane.Name, chart)
+			continue
+		}
 		valuesMap := convert.ToMapInterface(chartValues[chart])
 		if valuesMap == nil {
 			valuesMap = map[string]any{}
