@@ -33,6 +33,9 @@ var (
 	GroupMembershipRefreshRequestResourceName = "groupmembershiprefreshrequests"
 	KubeconfigResourceName                    = "kubeconfigs"
 	PasswordChangeRequestResourceName         = "passwordchangerequests"
+	SelfClusterResourceName                   = "selfclusters"
+	SelfNamespaceResourceName                 = "selfnamespaces"
+	SelfProjectResourceName                   = "selfprojects"
 	SelfUserResourceName                      = "selfusers"
 	TokenResourceName                         = "tokens"
 	UserActivityResourceName                  = "useractivities"
@@ -65,6 +68,12 @@ func addKnownTypes(scheme *runtime.Scheme) error {
 		&KubeconfigList{},
 		&PasswordChangeRequest{},
 		&PasswordChangeRequestList{},
+		&SelfCluster{},
+		&SelfClusterList{},
+		&SelfNamespace{},
+		&SelfNamespaceList{},
+		&SelfProject{},
+		&SelfProjectList{},
 		&SelfUser{},
 		&SelfUserList{},
 		&Token{},

@@ -79,6 +79,57 @@ func NewPasswordChangeRequest(namespace, name string, obj PasswordChangeRequest)
 
 // +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
 
+// SelfClusterList is a list of SelfCluster resources
+type SelfClusterList struct {
+	metav1.TypeMeta `json:",inline"`
+	metav1.ListMeta `json:"metadata"`
+
+	Items []SelfCluster `json:"items"`
+}
+
+func NewSelfCluster(namespace, name string, obj SelfCluster) *SelfCluster {
+	obj.APIVersion, obj.Kind = SchemeGroupVersion.WithKind("SelfCluster").ToAPIVersionAndKind()
+	obj.Name = name
+	obj.Namespace = namespace
+	return &obj
+}
+
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+
+// SelfNamespaceList is a list of SelfNamespace resources
+type SelfNamespaceList struct {
+	metav1.TypeMeta `json:",inline"`
+	metav1.ListMeta `json:"metadata"`
+
+	Items []SelfNamespace `json:"items"`
+}
+
+func NewSelfNamespace(namespace, name string, obj SelfNamespace) *SelfNamespace {
+	obj.APIVersion, obj.Kind = SchemeGroupVersion.WithKind("SelfNamespace").ToAPIVersionAndKind()
+	obj.Name = name
+	obj.Namespace = namespace
+	return &obj
+}
+
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+
+// SelfProjectList is a list of SelfProject resources
+type SelfProjectList struct {
+	metav1.TypeMeta `json:",inline"`
+	metav1.ListMeta `json:"metadata"`
+
+	Items []SelfProject `json:"items"`
+}
+
+func NewSelfProject(namespace, name string, obj SelfProject) *SelfProject {
+	obj.APIVersion, obj.Kind = SchemeGroupVersion.WithKind("SelfProject").ToAPIVersionAndKind()
+	obj.Name = name
+	obj.Namespace = namespace
+	return &obj
+}
+
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+
 // SelfUserList is a list of SelfUser resources
 type SelfUserList struct {
 	metav1.TypeMeta `json:",inline"`

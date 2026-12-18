@@ -38,6 +38,8 @@ type Options struct {
 	HTTPSListenPort     int
 	Debug               bool
 	Trace               bool
+	// ClusterManager, if set, receives the cluster manager once it is created.
+	ClusterManager *clustermanager.Holder
 }
 
 type mcm struct {
@@ -98,6 +100,9 @@ func newMCM(ctx context.Context, wranglerContext *wrangler.Context, cfg *Options
 	scaledContext, clusterManager, _, err := BuildScaledContext(ctx, wranglerContext, cfg)
 	if err != nil {
 		return nil, err
+	}
+	if cfg.ClusterManager != nil {
+		cfg.ClusterManager.Set(clusterManager)
 	}
 
 	router, err := router(ctx, cfg.LocalClusterEnabled, scaledContext, clusterManager)

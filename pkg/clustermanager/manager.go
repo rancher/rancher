@@ -25,6 +25,7 @@ import (
 	"github.com/rancher/rancher/pkg/settings"
 	"github.com/rancher/rancher/pkg/types/config"
 	"github.com/rancher/steve/pkg/accesscontrol"
+	wranglercorev1 "github.com/rancher/wrangler/v3/pkg/generated/controllers/core/v1"
 	"github.com/rancher/wrangler/v3/pkg/ratelimit"
 	"github.com/sirupsen/logrus"
 	"golang.org/x/sync/semaphore"
@@ -121,7 +122,11 @@ type record struct {
 	cluster    *config.UserContext
 	// accessControl is set while the controllers start and read by requests; use getAccessControl and
 	// setAccessControl.
-	accessControl   types.AccessControl
+	accessControl types.AccessControl
+	// accessSetLookup and namespaces are the cluster's steve access store and Namespace cache. They
+	// are set while the controllers start; read them under the record's lock.
+	accessSetLookup accesscontrol.AccessSetLookup
+	namespaces      wranglercorev1.NamespaceCache
 	started         bool
 	owner           bool
 	phase           ControllersPhase
@@ -140,6 +145,13 @@ func (r *record) setAccessControl(accessControl types.AccessControl) {
 	r.Lock()
 	defer r.Unlock()
 	r.accessControl = accessControl
+}
+
+func (r *record) setDownstream(accessSetLookup accesscontrol.AccessSetLookup, namespaces wranglercorev1.NamespaceCache) {
+	r.Lock()
+	defer r.Unlock()
+	r.accessSetLookup = accessSetLookup
+	r.namespaces = namespaces
 }
 
 func NewManager(httpsPort int, context *config.ScaledContext, asl accesscontrol.AccessSetLookup) *Manager {
@@ -518,7 +530,9 @@ func (m *Manager) doStart(rec *record, clusterOwner bool) (exit error) {
 		defer close(done)
 
 		logrus.Debugf("[clustermanager] creating AccessControl for cluster %v", rec.cluster.ClusterName)
-		rec.setAccessControl(rbac.NewAccessControl(transaction, rec.cluster.ClusterName, rec.cluster.RBACw))
+		accessSetLookup := accesscontrol.NewAccessStore(transaction, true, rec.cluster.RBACw)
+		rec.setAccessControl(rbac.NewAccessControlWithASL(rec.cluster.ClusterName, accessSetLookup))
+		rec.setDownstream(accessSetLookup, rec.cluster.Corew.Namespace().Cache())
 
 		err := rec.cluster.Start(rec.ctx)
 		if err == nil {
