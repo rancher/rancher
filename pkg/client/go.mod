@@ -4,7 +4,7 @@ go 1.26.12
 
 require (
 	github.com/rancher/norman v0.9.14
-	k8s.io/apimachinery v0.36.7
+	k8s.io/apimachinery v0.36.8
 )
 
 require (
