@@ -87,6 +87,7 @@ import (
 
 const (
 	encryptionConfigUpdate        = "provisioner.cattle.io/encrypt-migrated"
+	defaultSQLCacheKeepCount      = 100
 	defaultSQLCacheMaxEventsCount = 1000
 )
 
@@ -443,15 +444,25 @@ func getSQLCacheGCValues(wranglerContext *wrangler.Context) (time.Duration, int)
 		}
 	}
 
-	keepCount, _ := strconv.Atoi(settings.SQLCacheGCKeepCount.Default)
+	keepCount, err := strconv.Atoi(settings.SQLCacheGCKeepCount.Default)
+	if err != nil || keepCount <= 0 {
+		logrus.Warnf("Invalid default GC keep count %q (will use %d)", settings.SQLCacheGCKeepCount.Default, defaultSQLCacheKeepCount)
+		keepCount = defaultSQLCacheKeepCount
+	}
 	gcKeepCountSetting, err := wranglerContext.Mgmt.Setting().Get(settings.SQLCacheGCKeepCount.Name, metav1.GetOptions{})
 	if err != nil {
 		logrus.Warnf("Unable to fetch %s setting (will use default): %v", settings.SQLCacheGCKeepCount.Name, err)
 	} else if gcKeepCountSetting.Value != "" {
 		count, err := strconv.Atoi(gcKeepCountSetting.Value)
-		if err != nil {
+		switch {
+		case err != nil:
 			logrus.Warnf("Invalid GC keep count %q: %v", gcKeepCountSetting.Value, err)
-		} else {
+		case count <= 0:
+			logrus.Warnf("Invalid GC keep count %q: must be positive (will use default %d)", gcKeepCountSetting.Value, keepCount)
+		case count > defaultSQLCacheMaxEventsCount:
+			logrus.Warnf("GC keep count %d exceeds the maximum %d (will use the maximum)", count, defaultSQLCacheMaxEventsCount)
+			keepCount = defaultSQLCacheMaxEventsCount
+		default:
 			keepCount = count
 		}
 	}
