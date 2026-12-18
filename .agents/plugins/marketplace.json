@@ -1,0 +1,20 @@
+{
+  "name": "rancher",
+  "interface": {
+    "displayName": "Rancher"
+  },
+  "plugins": [
+    {
+      "name": "rancher",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "DevOps"
+    }
+  ]
+}

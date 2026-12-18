@@ -1,0 +1,21 @@
+{
+  "name": "rancher",
+  "version": "0.1.0",
+  "description": "Agent skills for Rancher Manager: install and operate clusters, use the Rancher CLI safely, and contribute to the rancher/rancher codebase.",
+  "author": {
+    "name": "Rancher Labs",
+    "url": "https://github.com/rancher"
+  },
+  "homepage": "https://www.rancher.com",
+  "repository": "https://github.com/rancher/rancher",
+  "license": "Apache-2.0",
+  "keywords": [
+    "rancher",
+    "kubernetes",
+    "helm",
+    "cluster-management",
+    "devops",
+    "agent-skills"
+  ],
+  "icon": "./.claude-plugin/logo.png"
+}
