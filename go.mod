@@ -180,7 +180,7 @@ require (
 	oras.land/oras-go/v2 v2.7.1
 	sigs.k8s.io/aws-iam-authenticator v0.7.25
 	sigs.k8s.io/cluster-api v1.14.4
-	sigs.k8s.io/cluster-api/api v1.14.4
+	sigs.k8s.io/cluster-api/api v1.15.0
 	sigs.k8s.io/controller-runtime v0.25.3
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2
 	sigs.k8s.io/yaml v1.6.0
@@ -410,7 +410,7 @@ require (
 	gopkg.in/warnings.v0 v0.1.2 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
-	k8s.io/cluster-bootstrap v0.37.0 // indirect
+	k8s.io/cluster-bootstrap v0.37.3 // indirect
 	k8s.io/code-generator v0.37.4 // indirect
 	k8s.io/component-base v0.37.4 // indirect
 	k8s.io/component-helpers v0.37.4 // indirect
