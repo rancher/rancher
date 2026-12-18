@@ -33,14 +33,7 @@ auditLog:
 
   # Image for collecting rancher audit logs.
   # Important: update build.yaml when this default image needs to be changed, then run `go generate`.
-  image:
-    # Optional: Image-specific registry override
-    # registry: ""
-    repository: "rancher/mirrored-bci-micro"
-    tag: 16.0-23.2
-    # Optional: Image-specific pullPolicy Override
-    # options: Always, Never, IfNotPresent
-    pullPolicy: "IfNotPresent"
+  # image: {} # deprecated
 
 # Timeout for rancher controllers to complete a cache sync. Larger clusters may need to increase this value.
 # cacheSyncTimeout: 5m

@@ -150,8 +150,6 @@ func setRequiredImages(osType OSType, imagesSet map[string]map[string]struct{}) 
 		addSourceToImage(imagesSet, buildconfig.DefaultSccOperatorImage, imageSourceCore)
 		addSourceToImage(imagesSet, buildconfig.DefaultShellVersion, imageSourceCore)
 		addSourceToImage(imagesSet, settings.MachineProvisionImage.Get(), imageSourceCore)
-		// Used by Audit Log feature - sourced from build.yaml
-		addSourceToImage(imagesSet, buildconfig.ChartAuditLogImage, imageSourceCore)
 		// kube-api-auth is required for ACE.
 		addSourceToImage(imagesSet, buildconfig.DefaultKubeAPIAuthImage, imageSourceSystem)
 	}

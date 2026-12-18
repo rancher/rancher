@@ -74,7 +74,6 @@ var chartImages = []chartImage{
 	{Name: "rancher", Ref: fmt.Sprintf("%s:%s", rancherServerImage(), appVersionPlaceholder)}, // deployment.yaml
 	{Name: "rancher-assets", Key: "defaultAssetsImage"},                                       // deployment.yaml, init container and env
 	{Name: "shell", Key: "defaultShellVersion"},                                               // pre-upgrade and post-delete hook jobs
-	{Name: "mirrored-bci-micro", Key: "chartAuditLogImage"},                                   // deployment.yaml, audit log sidecar
 	{Name: "kube-api-auth", Key: "defaultKubeAPIAuthImage"},
 	{Name: "rancher-agent", Ref: "rancher/rancher-agent:" + appVersionPlaceholder}, // runtime, tagged like rancher
 	{Name: "system-agent", Repository: "rancher/system-agent", VersionKey: "systemAgentVersion"},

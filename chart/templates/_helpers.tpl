@@ -182,13 +182,6 @@ add below linux tolerations to workloads could be scheduled to those linux nodes
 {{ coalesce $inputRegistry $systemDefault "" }}
 {{- end -}}
 
-{{/*
-    Select correct auditLog image
-*/}}
-{{ define "auditLog.image" -}}
-  {{- .Values.auditLog.image.repository -}}:{{- .Values.auditLog.image.tag -}}
-{{ end -}}
-
 {{- define "rancher.certmanager.notes" -}}
 {{- if or (eq .Values.ingress.tls.source "rancher") (eq .Values.ingress.tls.source "letsEncrypt") -}}
 {{- $requiredVersion := "1.15.0" -}}

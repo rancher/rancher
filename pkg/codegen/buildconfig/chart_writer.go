@@ -113,19 +113,6 @@ func (w *ChartValuesWriter) collectReplacements(root *yaml.Node, replacements ma
 	}
 	chart := root.Content[0]
 
-	// Update audit log image from chartAuditLogImage
-	if auditLogImage, ok := w.Config["chartAuditLogImage"]; ok {
-		parts := strings.SplitN(auditLogImage, ":", 2)
-		if len(parts) == 2 {
-			if err := w.recordReplacement(chart, []string{"auditLog", "image", "repository"}, parts[0], replacements); err != nil {
-				return fmt.Errorf("failed to set auditLog.image.repository: %w", err)
-			}
-			if err := w.recordReplacement(chart, []string{"auditLog", "image", "tag"}, parts[1], replacements); err != nil {
-				return fmt.Errorf("failed to set auditLog.image.tag: %w", err)
-			}
-		}
-	}
-
 	// Update hooks images from defaultShellVersion
 	if shellVersion, ok := w.Config["defaultShellVersion"]; ok {
 		parts := strings.SplitN(shellVersion, ":", 2)

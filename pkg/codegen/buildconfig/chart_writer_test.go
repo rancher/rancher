@@ -14,16 +14,13 @@ func TestChartValuesWriterRun(t *testing.T) {
 	t.Parallel()
 
 	cfg := map[string]string{
-		"chartAuditLogImage":  "rancher/mirrored-bci-micro:16.0-23.2",
 		"defaultAssetsImage":  "rancher/rancher-charts:v0.1.0-rc.1",
 		"defaultShellVersion": "rancher/shell:v0.8.0-rc.2",
 	}
 
 	chartInput := `auditLog:
   enabled: false
-  image:
-    repository: "rancher/old-audit"
-    tag: old-tag
+  # image: {} # deprecated
 
 assetsImage:
   repository: rancher/old-charts
@@ -43,9 +40,7 @@ preUpgrade:
 
 	expected := `auditLog:
   enabled: false
-  image:
-    repository: "rancher/mirrored-bci-micro"
-    tag: 16.0-23.2
+  # image: {} # deprecated
 
 assetsImage:
   repository: rancher/rancher-charts
@@ -144,14 +139,13 @@ func TestChartValuesWriterPreservesQuoting(t *testing.T) {
 	t.Parallel()
 
 	cfg := map[string]string{
-		"chartAuditLogImage": "rancher/audit:latest",
+    "defaultAssetsImage":  "rancher/rancher-charts:latest",
+
 	}
 
-	chartInput := `auditLog:
-  image:
+	chartInput := `assetsImage:
     repository: "rancher/old"
-    tag: old-unquoted
-`
+    tag: old-unquoted`
 
 	chart := bytes.NewBufferString(chartInput)
 	out := new(bytes.Buffer)
@@ -165,7 +159,7 @@ func TestChartValuesWriterPreservesQuoting(t *testing.T) {
 
 	got := out.String()
 	// Repository should stay quoted, tag should stay unquoted
-	require.Contains(t, got, `repository: "rancher/audit"`)
+	require.Contains(t, got, `repository: "rancher/rancher-charts"`)
 	require.Contains(t, got, "tag: latest\n")
 	require.NotContains(t, got, `tag: "latest"`)
 }
@@ -212,9 +206,7 @@ func TestChartValuesWriterPartialConfig(t *testing.T) {
 	}
 
 	chartInput := `auditLog:
-  image:
-    repository: rancher/audit
-    tag: old
+  # image: {} # deprecated
 
 postDelete:
   image:
@@ -228,9 +220,7 @@ preUpgrade:
 `
 
 	expected := `auditLog:
-  image:
-    repository: rancher/audit
-    tag: old
+  # image: {} # deprecated
 
 postDelete:
   image:
@@ -318,9 +308,8 @@ func TestChartValuesWriterFailsWithMissingPath(t *testing.T) {
 	}
 
 	// Chart missing the postDelete section entirely
-	chartInput := `auditLog:
-  image:
-    repository: rancher/audit
+	chartInput := `assetsImage:
+    repository: rancher/rancher-charts
     tag: old
 `
 

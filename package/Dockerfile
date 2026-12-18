@@ -46,6 +46,7 @@ RUN [ "$(grep '^VERSION=' /etc/os-release)" = "$(grep '^VERSION=' /chroot/etc/os
 # Packages used in both images
 RUN zypper refresh && \
     # Early install coreutils-single (smaller size), otherwise coreutils will be transitively installed
+    # `coreutils-single` installs `tail` (among other tools), which is needed by the audit-log sidecar container
     zypper --installroot /chroot -n in --no-recommends coreutils-single && \
     zypper --installroot /chroot -n in --no-recommends \
       catatonit curl util-linux ca-certificates findutils xz gzip tar gawk vim-small \
