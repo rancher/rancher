@@ -6,8 +6,8 @@ on:
         type: choice
         description: "New KDM branch value"
         options:
-          - dev-v2.16
-          - release-v2.16
+          - dev-v2.17
+          - release-v2.17
 
 permissions: {}
 
