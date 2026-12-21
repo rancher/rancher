@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	provisioningv1api "github.com/rancher/rancher/pkg/apis/provisioning.cattle.io/v1"
 	rkev1 "github.com/rancher/rancher/pkg/apis/rke.cattle.io/v1"
 	"github.com/rancher/rancher/pkg/capr"
@@ -1095,16 +1096,50 @@ func Test_Provisioning_SetB_Single_Node_Drain_Unhealthy_Replacement(t *testing.T
 			ml.Items[0].DeletionTimestamp.IsZero() && conditions.IsTrue(&ml.Items[0], capi.MachineNodeReadyCondition)
 	}, 15*time.Minute, 2*time.Second, "cluster did not converge to the recovered replacement")
 
-	// Verify the old downstream Node is also removed.
-	require.Eventually(t, func() bool {
-		_, err := clusterClients.Core.Node().Get(firstNodeName, metav1.GetOptions{})
-		return apierror.IsNotFound(err)
-	}, 10*time.Minute, 2*time.Second, "initial downstream node was not removed")
+	// Check removal and replacement readiness against the same downstream snapshot.
+	require.NotEqual(t, firstNodeName, secondNodeName, "replacement reused the initial node name")
+	nodesConverged := assert.EventuallyWithT(t, func(collect *assert.CollectT) {
+		requestCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		nodes, err := clusterClients.K8s.CoreV1().Nodes().List(requestCtx, metav1.ListOptions{})
+		require.NoError(collect, err, "failed to list downstream nodes")
 
-	secondNode, err := clusterClients.Core.Node().Get(secondNodeName, metav1.GetOptions{})
-	require.NoError(t, err)
-	require.True(t, nodeReady(secondNode), "replacement downstream node is not Ready")
-	require.False(t, secondNode.Spec.Unschedulable, "replacement downstream node is cordoned")
+		if len(nodes.Items) != 1 {
+			collect.Errorf("expected only replacement node %s, found %d nodes", secondNodeName, len(nodes.Items))
+			for i := range nodes.Items {
+				node := &nodes.Items[i]
+				collect.Errorf("node %s: ready=%t cordoned=%t deletionTimestamp=%v",
+					node.Name, nodeReady(node), node.Spec.Unschedulable, node.DeletionTimestamp)
+			}
+			return
+		}
+		node := &nodes.Items[0]
+		assert.Equal(collect, secondNodeName, node.Name, "unexpected remaining node")
+		assert.True(collect, node.DeletionTimestamp.IsZero(), "node %s is being deleted", node.Name)
+		assert.True(collect, nodeReady(node), "node %s is not Ready", node.Name)
+		assert.False(collect, node.Spec.Unschedulable, "node %s is cordoned", node.Name)
+	}, 10*time.Minute, 2*time.Second, "downstream nodes did not converge after replacement")
+
+	if !nodesConverged {
+		if timeout := firstMachine.Spec.Deletion.NodeDeletionTimeoutSeconds; timeout != nil {
+			t.Logf("initial machine %s: nodeDeletionTimeoutSeconds=%d", firstMachine.Name, *timeout)
+		}
+		mgmtCluster, err := clients.Mgmt.Cluster().Get(c.Status.ClusterName, metav1.GetOptions{})
+		if err != nil {
+			t.Logf("could not check cluster agent connectivity: %v", err)
+		} else {
+			t.Logf("management cluster Connected=%s", v3.ClusterConditionConnected.GetStatus(mgmtCluster))
+		}
+		events, err := clients.Core.Event().List(firstMachine.Namespace, metav1.ListOptions{
+			FieldSelector: "involvedObject.uid=" + string(firstMachine.UID) + ",reason=FailedDeleteNode",
+		})
+		if err != nil {
+			t.Logf("could not list FailedDeleteNode events: %v", err)
+		} else {
+			t.Logf("initial machine FailedDeleteNode events: %d", len(events.Items))
+		}
+		t.FailNow()
+	}
 
 	// Verify the provisioning Cluster returns to its fully ready state.
 	_, err = cluster.WaitForCreate(clients, c)
