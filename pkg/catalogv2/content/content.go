@@ -61,7 +61,6 @@ type Manager struct {
 	configMaps   corecontrollers.ConfigMapCache      // clientset cache for ConfigMaps.
 	secrets      corecontrollers.SecretCache         // clientset cache for Secrets.
 	clusterRepos catalogcontrollers.ClusterRepoCache // clientset cache for ClusterRepo custom resources.
-	discovery    discovery.DiscoveryInterface        // An interface to the Kubernetes Discovery API. Provides information about the Kubernetes API server.
 	IndexCache   map[string]indexCache               // cache for Helm repository index files. Used to store and retrieve index files for faster access.
 	lock         sync.RWMutex                        // read-write mutex used to ensure that some Manager's operations are thread-safe.
 	chartCache   cache.CAS                           // Content-addressable storage cache for chart archives keyed by sha256 digest.
@@ -84,7 +83,7 @@ type repoDef struct {
 
 // NewManager creates a new pointer for Manager struct
 func NewManager(
-	discovery discovery.DiscoveryInterface,
+	_ discovery.DiscoveryInterface,
 	configMaps corecontrollers.ConfigMapCache,
 	secrets corecontrollers.SecretCache,
 	clusterRepos catalogcontrollers.ClusterRepoCache) (*Manager, error) {
@@ -93,7 +92,6 @@ func NewManager(
 		return nil, err
 	}
 	return &Manager{
-		discovery:    discovery,
 		configMaps:   configMaps,
 		secrets:      secrets,
 		clusterRepos: clusterRepos,
@@ -108,7 +106,8 @@ func (c *Manager) SetChartCache(chartCache cache.CAS) {
 }
 
 // Index (thread-safe) retrieves the Helm repository information for a specific namespace and name.
-// By default, it uses rancher version and the local cluster's k8s version to filter available versions in the returned index file;
+// By default, it filters available versions by the rancher version only; a chart may target a cluster
+// with a different Kubernetes version than the local cluster.
 // If skipFilter is true, it will return the entire unfiltered index file;
 // if a valid targetK8sVersion is provided, it will filter versions based on rancher version and the target k8s version.
 func (c *Manager) Index(namespace, name, targetK8sVersion string, skipFilter bool) (*repo.IndexFile, error) {
@@ -124,11 +123,6 @@ func (c *Manager) Index(namespace, name, targetK8sVersion string, skipFilter boo
 	var k8sVersion *semver.Version
 	if targetK8sVersion != "" {
 		k8sVersion, err = semver.NewVersion(targetK8sVersion)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		k8sVersion, err = c.k8sVersion()
 		if err != nil {
 			return nil, err
 		}
@@ -432,15 +426,6 @@ func (c *Manager) readBytes(cm *corev1.ConfigMap) ([]byte, error) {
 	return bytes, nil
 }
 
-// k8sVersion returns the Kubernetes version as a semver.Version struct.
-func (c *Manager) k8sVersion() (*semver.Version, error) {
-	info, err := c.discovery.ServerVersion()
-	if err != nil {
-		return nil, err
-	}
-	return semver.NewVersion(info.GitVersion)
-}
-
 // deepCopyIndex returns a new pointer of IndexFile that was deep copied
 func deepCopyIndex(src *repo.IndexFile) *repo.IndexFile {
 	deepcopy := repo.IndexFile{
@@ -512,24 +497,26 @@ func (c *Manager) filterReleases(index *repo.IndexFile, k8sVersion *semver.Versi
 					logrus.Errorf("failed to parse constraint version %s: %v", constraintStr, err)
 				}
 			}
-			if constraintStr, ok := version.Annotations["catalog.cattle.io/kube-version"]; ok {
-				if constraint, err := semver.NewConstraint(constraintStr); err == nil {
-					if !constraint.Check(k8sVersion) {
-						continue
+			if k8sVersion != nil {
+				if constraintStr, ok := version.Annotations["catalog.cattle.io/kube-version"]; ok {
+					if constraint, err := semver.NewConstraint(constraintStr); err == nil {
+						if !constraint.Check(k8sVersion) {
+							continue
+						}
+					} else {
+						logrus.Errorf("failed to parse constraint kube-version %s from annotation: %v", constraintStr, err)
 					}
-				} else {
-					logrus.Errorf("failed to parse constraint kube-version %s from annotation: %v", constraintStr, err)
 				}
-			}
-			if version.KubeVersion != "" {
-				if constraint, err := semver.NewConstraint(version.KubeVersion); err == nil {
-					if !constraint.Check(k8sVersion) {
-						continue
+				if version.KubeVersion != "" {
+					if constraint, err := semver.NewConstraint(version.KubeVersion); err == nil {
+						if !constraint.Check(k8sVersion) {
+							continue
+						}
+					} else {
+						logrus.Errorf("failed to parse constraint for kubeversion %s: %v", version.KubeVersion, err)
 					}
-				} else {
-					logrus.Errorf("failed to parse constraint for kubeversion %s: %v", version.KubeVersion, err)
-				}
 
+				}
 			}
 			newVersions = append(newVersions, version)
 		}

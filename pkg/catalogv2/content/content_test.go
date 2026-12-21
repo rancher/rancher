@@ -2,8 +2,10 @@ package content
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -929,4 +931,76 @@ func TestManager_Chart_CacheMissAndPopulate(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, content, data2)
 	assert.Equal(t, int32(1), atomic.LoadInt32(&remoteCalls), "remote server should not be called again")
+}
+
+func TestManager_Index_DoesNotFilterByLocalK8sVersionWithoutTarget(t *testing.T) {
+	origServerVersion := settings.ServerVersion.Get()
+	origSkipFilter := settings.SkipHelmIndexFiltering.Get()
+	t.Cleanup(func() {
+		_ = settings.ServerVersion.Set(origServerVersion)
+		_ = settings.SkipHelmIndexFiltering.Set(origSkipFilter)
+	})
+	require.NoError(t, settings.ServerVersion.Set("v2.16.0"))
+	require.NoError(t, settings.SkipHelmIndexFiltering.Set("false"))
+
+	indexFile := &repo.IndexFile{
+		APIVersion: "v1",
+		Entries: map[string]repo.ChartVersions{
+			"longhorn": {
+				{
+					Metadata: &chart.Metadata{
+						Name:    "longhorn",
+						Version: "111.1.0+up1.12.2",
+						Annotations: map[string]string{
+							"catalog.cattle.io/rancher-version": ">= 2.16.0-0 < 2.17.0-0",
+							"catalog.cattle.io/kube-version":    ">= 1.34.0-0 < 1.37.0-0",
+						},
+					},
+					URLs: []string{"oci://registry.example.com/rancher/catalog/longhorn:111.1.0_up1.12.2"},
+				},
+			},
+		},
+	}
+
+	buf := &bytes.Buffer{}
+	gz := gzip.NewWriter(buf)
+	require.NoError(t, json.NewEncoder(gz).Encode(indexFile))
+	require.NoError(t, gz.Close())
+
+	cm := &corev1.ConfigMap{
+		ResourceVersion: "1",
+		OwnerReferences: []metav1.OwnerReference{{UID: "repo-uid"}},
+		BinaryData:      map[string][]byte{"content": buf.Bytes()},
+	}
+	cr := &v1.ClusterRepo{
+		Name: "rancher-charts",
+		UID:  "repo-uid",
+		Status: v1.RepoStatus{
+			IndexConfigMapNamespace: "cattle-system",
+			IndexConfigMapName:      "rancher-charts-index",
+		},
+	}
+
+	fakeDiscovery := fake.NewSimpleClientset().Discovery().(*fakediscovery.FakeDiscovery)
+	fakeDiscovery.FakedServerVersion = &version.Info{GitVersion: "v1.37.2+rke2r2"}
+
+	m, err := NewManager(fakeDiscovery, fakeConfigMapCache{cm: cm}, nil, fakeClusterRepoCache{repo: cr})
+	require.NoError(t, err)
+
+	// Apps & Marketplace does not send a target Kubernetes version. The chart supports the
+	// Rancher release, so it must remain available instead of being hidden by the management
+	// cluster's Kubernetes version (1.37 in Rancher 2.16).
+	index, err := m.Index("", "rancher-charts", "", false)
+	require.NoError(t, err)
+	require.Contains(t, index.Entries, "longhorn")
+	assert.Len(t, index.Entries["longhorn"], 1)
+
+	// An explicit target Kubernetes version still filters versions that do not support it.
+	index, err = m.Index("", "rancher-charts", "v1.37.2+rke2r2", false)
+	require.NoError(t, err)
+	assert.NotContains(t, index.Entries, "longhorn")
+
+	index, err = m.Index("", "rancher-charts", "v1.36.6+rke2r2", false)
+	require.NoError(t, err)
+	require.Contains(t, index.Entries, "longhorn")
 }
