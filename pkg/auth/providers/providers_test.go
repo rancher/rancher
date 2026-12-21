@@ -588,9 +588,8 @@ func (p *fakeKnownPrincipalProvider) GetKnownPrincipal(principalID string, _ acc
 }
 
 // TestGetPrincipalOfOtherConfig verifies that principals of other AuthConfigs
-// are refused by the token's provider, unless MultiAuthProviderCross is
-// enabled. Then they are looked up in Rancher's own users by the local
-// provider, and never by the provider of their AuthConfig.
+// are looked up in Rancher's own users by the local provider, and never by
+// the provider of their AuthConfig.
 func TestGetPrincipalOfOtherConfig(t *testing.T) {
 	t.Setenv("RANCHER_VERSION_TYPE", "prime")
 	previous := features.MultiAuthProviderCross.Enabled()
@@ -631,27 +630,50 @@ func TestGetPrincipalOfOtherConfig(t *testing.T) {
 		return okta, lp
 	}
 
-	t.Run("disabled: a principal of another config is refused by the token's provider", func(t *testing.T) {
+	t.Run("disabled: a principal of another config is a known user", func(t *testing.T) {
 		features.MultiAuthProviderCross.Set(false)
-		okta, lp := setup(t)
-		okta.EXPECT().GetPrincipal(bob.Name, oktaToken).Return(apiv3.Principal{}, errNotIssued)
+		_, lp := setup(t)
 
-		// The local provider mock expects no GetPrincipal call: the principal
-		// isn't local, so there is no fallback to it.
-		_, err := GetPrincipal(bob.Name, oktaToken)
-		assert.ErrorIs(t, err, errNotIssued)
-		assert.Empty(t, lp.calls)
+		// The okta provider mock expects no calls: the principal is resolved
+		// in Rancher's users even when the cross-provider search flag is off.
+		got, err := GetPrincipal(bob.Name, oktaToken)
+		require.NoError(t, err)
+		assert.Equal(t, bob, got)
+		assert.Equal(t, []string{bob.Name}, lp.calls)
 	})
 
-	t.Run("disabled: a principal of a config named like local doesn't fall back to the local provider", func(t *testing.T) {
+	t.Run("disabled: a principal of a config named like local is a known user", func(t *testing.T) {
 		features.MultiAuthProviderCross.Set(false)
-		okta, lp := setup(t)
-		okta.EXPECT().GetPrincipal(frank.Name, oktaToken).Return(apiv3.Principal{}, errNotIssued)
+		_, lp := setup(t)
 
-		// The local provider mock expects no GetPrincipal call.
-		_, err := GetPrincipal(frank.Name, oktaToken)
-		assert.ErrorIs(t, err, errNotIssued)
-		assert.Empty(t, lp.calls)
+		// The okta provider mock expects no calls.
+		got, err := GetPrincipal(frank.Name, oktaToken)
+		require.NoError(t, err)
+		assert.Equal(t, frank, got)
+		assert.Equal(t, []string{frank.Name}, lp.calls)
+	})
+
+	t.Run("disabled on a non-prime build: a local token resolves an external principal", func(t *testing.T) {
+		t.Setenv("RANCHER_VERSION_TYPE", "")
+		features.MultiAuthProviderCross.Set(false)
+		ctrl := gomock.NewController(t)
+		okta := mocks.NewMockAuthProvider(ctrl)
+		githubUser := apiv3.Principal{ObjectMeta: metav1.ObjectMeta{Name: "github_user://42"}, DisplayName: "Octocat"}
+		lp := &fakeKnownPrincipalProvider{
+			MockAuthProvider: mocks.NewMockAuthProvider(ctrl),
+			known:            map[string]apiv3.Principal{githubUser.Name: githubUser},
+		}
+		SetProviders(map[string]common.AuthProvider{"okta": okta, local.Name: lp})
+		t.Cleanup(func() { SetProviders(nil) })
+
+		localToken := &apiv3.Token{UserPrincipal: apiv3.Principal{ObjectMeta: metav1.ObjectMeta{Name: "local://u-admin"}}}
+
+		// The okta provider mock expects no calls, and neither does the local
+		// provider's GetPrincipal: the binding's principal is already known.
+		got, err := GetPrincipal(githubUser.Name, localToken)
+		require.NoError(t, err)
+		assert.Equal(t, githubUser, got)
+		assert.Equal(t, []string{githubUser.Name}, lp.calls)
 	})
 
 	t.Run("enabled: a principal of a config named like local is a known user", func(t *testing.T) {
