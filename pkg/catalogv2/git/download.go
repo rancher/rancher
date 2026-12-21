@@ -11,10 +11,15 @@ import (
 // Ensure the repository is checked out at the provided commit reference.
 // Cloning/fetching and cleaning a dirty state is performed if necessary.
 // If the working tree has not been restored yet, it is first restored to the local HEAD.
-func Ensure(secret *corev1.Secret, namespace, name, gitURL, commit string, insecureSkipTLS bool, caBundle []byte) error {
+func Ensure(secret *corev1.Secret, namespace, name, gitURL, commit string, insecureSkipTLS bool, caBundle []byte, branch ...string) error {
 	git, err := gitForRepo(secret, namespace, name, gitURL, insecureSkipTLS, caBundle)
 	if err != nil {
 		return fmt.Errorf("ensure failure: %w", err)
+	}
+
+	gitBranch := ""
+	if len(branch) > 0 {
+		gitBranch = branch[0]
 	}
 
 	// A repository shipped with its working tree is ready to be served as is, and has to be reported as
@@ -52,7 +57,7 @@ func Ensure(secret *corev1.Secret, namespace, name, gitURL, commit string, insec
 		return nil
 	}
 
-	if err := git.fetchAndReset(commit); err != nil {
+	if err := git.fetchAndReset(commit, gitBranch); err != nil {
 		return fmt.Errorf("ensure failure: %w", err)
 	}
 	return nil
