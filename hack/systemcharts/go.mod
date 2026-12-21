@@ -1,6 +1,6 @@
 module systemcharts
 
-go 1.27
+go 1.27.5
 
 require (
 	helm.sh/helm/v4 v4.3.2
