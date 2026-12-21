@@ -19,7 +19,7 @@ const (
 
 	DefaultSccOperatorImage = "rancher/scc-operator:v0.5.5"
 
-	DefaultShellVersion = "rancher/shell:v0.9.2"
+	DefaultShellVersion = "rancher/shell:v0.9.3-rc.1"
 
 	EksOperatorVersion = "111.0.1+up1.16.1"
 

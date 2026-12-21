@@ -13,7 +13,7 @@ rke2ChartDefaultBranch: main
 # Container tags
 chartAuditLogImage: rancher/mirrored-bci-micro:16.0-23.2
 
-defaultShellVersion: rancher/shell:v0.9.2
+defaultShellVersion: rancher/shell:v0.9.3-rc.1
 
 defaultSccOperatorImage: rancher/scc-operator:v0.5.5
 
