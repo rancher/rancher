@@ -210,11 +210,14 @@ func (h *handler) OnChange(cp *rkev1.RKEControlPlane, status rkev1.RKEControlPla
 			h.controlPlanes.EnqueueAfter(cp.Namespace, cp.Name, 5*time.Second)
 			return status, err
 		}
-		// An actual error occurred, so set the Ready and Reconciled conditions to this error and return
+		// An actual error occurred, so set the Ready and Reconciled conditions to this error.
+		// Return a nil error so the status handler persists these conditions instead of
+		// reverting the status; re-enqueue explicitly to retry the failed processing.
 		logrus.Errorf("[planner] rkecluster %s/%s: error during plan processing: %v", cp.Namespace, cp.Name, err)
 		capr.Ready.SetError(&status, "", err)
 		capr.Reconciled.SetError(&status, "", err)
-		return status, err
+		h.controlPlanes.EnqueueAfter(cp.Namespace, cp.Name, 5*time.Second)
+		return status, nil
 	}
 	// No error encountered during planner.Process
 	logrus.Debugf("[planner] rkecluster %s/%s: reconciliation complete", cp.Namespace, cp.Name)
