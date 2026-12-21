@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -319,8 +320,9 @@ func (g *gitGo) Update(branch string) (string, error) {
 	return g.currentCommit()
 }
 
-// fetchAndReset fetches a specific ref and resets to it
-func (g *gitGo) fetchAndReset(rev string) error {
+// fetchAndReset fetches a specific ref and resets to it. When rev is a commit hash, the optional
+// branch scopes the fetch to that branch instead of fetching every remote branch.
+func (g *gitGo) fetchAndReset(rev string, branch ...string) error {
 	repo, err := gogit.PlainOpen(g.Directory)
 	if err != nil {
 		return err
@@ -337,7 +339,7 @@ func (g *gitGo) fetchAndReset(rev string) error {
 	}
 
 	// If rev is a commit hash, we can't fetch it directly (servers don't allow it)
-	// Instead, fetch the default branch with deeper history to try to find the commit
+	// Instead, fetch the branch it belongs to with deeper history to try to find the commit
 	if isCommitHash {
 		// Check if commit already exists locally
 		hash := plumbing.NewHash(rev)
@@ -347,7 +349,20 @@ func (g *gitGo) fetchAndReset(rev string) error {
 		}
 
 		// Commit not found locally - fetch with deeper history
-		// We fetch the default branch (no refspec = all refs) with depth to find the commit
+		// Scope the fetch to the relevant branch when known; without a refspec go-git fetches all branches.
+		branchName := ""
+		if len(branch) > 0 {
+			branchName = branch[0]
+		}
+		if branchName == "" {
+			branchName = inferFetchBranch(repo)
+		}
+		branchName = strings.TrimPrefix(branchName, "refs/heads/")
+		if branchName != "" {
+			fetchOpts.RefSpecs = []config.RefSpec{
+				config.RefSpec(fmt.Sprintf("+refs/heads/%s:refs/remotes/origin/%s", branchName, branchName)),
+			}
+		}
 		fetchOpts.Depth = 100 // Reasonable default for finding recent commits
 	} else if rev != "" {
 		// Branch/tag name - fetch it specifically
@@ -408,7 +423,7 @@ func (g *gitGo) doFetchWithVerify(repo *gogit.Repository, fetchOpts *gogit.Fetch
 	}
 
 	// First fetch attempt
-	err := repo.Fetch(fetchOpts)
+	err := g.fetch(repo, fetchOpts)
 	if err != nil && !errors.Is(err, gogit.NoErrAlreadyUpToDate) {
 		return fmt.Errorf("fetch: %w", err)
 	}
@@ -444,7 +459,7 @@ func (g *gitGo) doFetchWithVerify(repo *gogit.Repository, fetchOpts *gogit.Fetch
 		// Recovery fetch with much larger depth
 		retry := *fetchOpts
 		retry.Depth = 1 << 20 // force the server to stop withholding objects
-		err := repo.Fetch(&retry)
+		err := g.fetch(repo, &retry)
 		if err != nil && !errors.Is(err, gogit.NoErrAlreadyUpToDate) {
 			return fmt.Errorf("recovery fetch: %w", err)
 		}
@@ -459,6 +474,84 @@ func (g *gitGo) doFetchWithVerify(repo *gogit.Repository, fetchOpts *gogit.Fetch
 	}
 
 	return nil
+}
+
+// fetch runs a go-git fetch and removes temporary pack files left behind by a failed transfer.
+// go-git does not clean up tmp_pack_* files when the pack stream is interrupted (for example by
+// the HTTP client timeout), which would otherwise accumulate in the catalog directory until the
+// node runs out of ephemeral storage.
+func (g *gitGo) fetch(repo *gogit.Repository, opts *gogit.FetchOptions) error {
+	err := repo.Fetch(opts)
+	if err != nil && !errors.Is(err, gogit.NoErrAlreadyUpToDate) {
+		g.cleanupTempPackFiles()
+	}
+	return err
+}
+
+// cleanupTempPackFiles removes temporary pack files left in the repository pack directory.
+func (g *gitGo) cleanupTempPackFiles() {
+	packDir := filepath.Join(g.Directory, ".git", "objects", "pack")
+	entries, err := os.ReadDir(packDir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasPrefix(entry.Name(), "tmp_pack_") {
+			continue
+		}
+		path := filepath.Join(packDir, entry.Name())
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			logrus.Warnf("failed to remove temporary git pack file %s: %v", path, err)
+		}
+	}
+}
+
+// inferFetchBranch tries to determine the relevant branch from the local repository when the
+// caller did not provide one. A single-branch remote configuration is preferred, followed by a
+// symbolic HEAD and finally a sole local or remote-tracking branch.
+func inferFetchBranch(repo *gogit.Repository) string {
+	if ref, err := repo.Storer.Reference(plumbing.HEAD); err == nil && ref.Type() == plumbing.SymbolicReference {
+		if target := ref.Target().String(); strings.HasPrefix(target, "refs/heads/") {
+			return strings.TrimPrefix(target, "refs/heads/")
+		}
+	}
+
+	if cfg, err := repo.Config(); err == nil {
+		if remote, ok := cfg.Remotes["origin"]; ok {
+			for _, spec := range remote.Fetch {
+				if spec.IsWildcard() {
+					continue
+				}
+				if src := spec.Src(); strings.HasPrefix(src, "refs/heads/") {
+					return strings.TrimPrefix(src, "refs/heads/")
+				}
+			}
+		}
+	}
+
+	var local, remote string
+	localCount, remoteCount := 0, 0
+	if refs, err := repo.References(); err == nil {
+		_ = refs.ForEach(func(ref *plumbing.Reference) error {
+			name := ref.Name().String()
+			switch {
+			case strings.HasPrefix(name, "refs/heads/"):
+				local = strings.TrimPrefix(name, "refs/heads/")
+				localCount++
+			case strings.HasPrefix(name, "refs/remotes/origin/"):
+				remote = strings.TrimPrefix(name, "refs/remotes/origin/")
+				remoteCount++
+			}
+			return nil
+		})
+	}
+	if localCount == 1 {
+		return local
+	}
+	if remoteCount == 1 {
+		return remote
+	}
+	return ""
 }
 
 // hasCompleteTree reports whether commit and every blob reachable from its

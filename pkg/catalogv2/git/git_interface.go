@@ -43,10 +43,11 @@ type gitClient interface {
 	// Network: HTTP check for SHA, fetch if changed
 	Update(branch string) (string, error)
 
-	// fetchAndReset fetches a specific ref and resets to it
+	// fetchAndReset fetches a specific ref and resets to it. For a commit hash, an optional
+	// branch name scopes the fetch to that branch instead of all remote branches.
 	// Multi-step: fetch + reset
 	// Network: fetches from remote
-	fetchAndReset(rev string) error
+	fetchAndReset(rev string, branch ...string) error
 }
 
 // commonGitFields contains shared state for all git implementations
