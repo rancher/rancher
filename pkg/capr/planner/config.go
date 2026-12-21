@@ -189,6 +189,9 @@ func addRoleConfig(config map[string]any, controlPlane *rkev1.RKEControlPlane, e
 	return joinServer
 }
 
+// getKDMReleaseData is a variable so that tests can replace it.
+var getKDMReleaseData = capr.GetKDMReleaseData
+
 // addRKE2Prime adds the "prime" server argument to the config map if the following conditions are met:
 // 1. The cluster is RKE2 (not K3S)
 // 2. The node is a server node (not worker-only)
@@ -221,7 +224,7 @@ func addRKE2Prime(config map[string]any, controlPlane *rkev1.RKEControlPlane, en
 	}
 
 	// Verify this RKE2 version supports the prime arg via KDM release data
-	release := capr.GetKDMReleaseData(context.TODO(), controlPlane)
+	release := getKDMReleaseData(context.TODO(), controlPlane)
 	if release == nil {
 		return
 	}
