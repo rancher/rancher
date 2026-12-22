@@ -283,6 +283,11 @@ startupProbe:
   periodSeconds: 10
   failureThreshold: 12
 
+# Node selector for the Rancher deployment pods.
+# nodeSelector:
+#   key: value
+nodeSelector: {}
+
 # Additional taints to tolerate
 extraTolerations: {}
 

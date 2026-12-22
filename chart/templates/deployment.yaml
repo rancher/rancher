@@ -66,6 +66,10 @@ spec:
               {{- if .Values.extraNodeSelectorTerms }}
               {{- toYaml .Values.extraNodeSelectorTerms | nindent 16 }}
               {{- end }}
+{{- if .Values.nodeSelector }}
+      nodeSelector:
+{{ toYaml .Values.nodeSelector | indent 8 }}
+{{- end }}
       tolerations: {{ include "linux-node-tolerations" . | nindent 8 }}
       {{- if .Values.extraTolerations }}
       {{- toYaml .Values.extraTolerations | nindent 8 }}
