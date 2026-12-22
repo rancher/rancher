@@ -13,3 +13,8 @@ func Has(name, version string) bool {
 func Get(name, version string) (io.ReadCloser, bool) {
 	return nil, false
 }
+
+// LocalVersion returns "", false when embedded charts are not compiled into the binary.
+func LocalVersion(name string) (string, bool) {
+	return "", false
+}

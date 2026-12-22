@@ -90,6 +90,9 @@ type desiredKey struct {
 	minVersion           string
 	exactVersion         string
 	installImageOverride string
+	// embedded is set for charts that do not come from a repository: they are read from the embedded chart set only,
+	// and their release does not get a cluster-repo-name label.
+	embedded bool
 }
 
 // desiredValues has exported members for reflect.DeepEqual
@@ -307,7 +310,7 @@ func getIntervalOrDefault(interval string) time.Duration {
 }
 
 func (m *Manager) installChart(key desiredKey, values desiredValues) error {
-	err := m.install(key.namespace, key.chartName, key.releaseName, key.minVersion, key.exactVersion, values.Values, values.TakeOwnership, key.installImageOverride)
+	err := m.install(key.namespace, key.chartName, key.releaseName, key.minVersion, key.exactVersion, values.Values, values.TakeOwnership, key.installImageOverride, key.embedded)
 	if errors.Is(err, repo.ErrNoChartName) || apierrors.IsNotFound(err) {
 		logrus.Errorf("Failed to find system chart %s, will retry: %v", key.chartName, err)
 	} else if err != nil {
@@ -361,7 +364,11 @@ func (m *Manager) Ensure(namespace, chartName, releaseName, minVersion, exactVer
 			TakeOwnership: takeOwnership,
 		},
 	}
-	key := releaseKey{namespace: namespace, releaseName: releaseName}
+	return m.ensure(chart)
+}
+
+func (m *Manager) ensure(chart desired) error {
+	key := releaseKey{namespace: chart.key.namespace, releaseName: chart.key.releaseName}
 
 	m.desiredMu.Lock()
 	defer m.desiredMu.Unlock()
@@ -373,6 +380,27 @@ func (m *Manager) Ensure(namespace, chartName, releaseName, minVersion, exactVer
 	m.desiredCharts[key] = chart
 	m.queueFor(key).Add(key)
 	return nil
+}
+
+// EnsureEmbedded is like Ensure, for a chart that is built from this repository and embedded in the binary. It is not
+// read from any ClusterRepo, so its install does not depend on rancher-charts, and its release is not labeled as
+// coming from a repository. version must be the exact version of the embedded chart.
+func (m *Manager) EnsureEmbedded(namespace, chartName, releaseName, version string, values map[string]any, takeOwnership bool, installImageOverride string) error {
+	chart := desired{
+		key: desiredKey{
+			namespace:            namespace,
+			chartName:            chartName,
+			releaseName:          releaseName,
+			exactVersion:         version,
+			installImageOverride: installImageOverride,
+			embedded:             true,
+		},
+		values: desiredValues{
+			Values:        values,
+			TakeOwnership: takeOwnership,
+		},
+	}
+	return m.ensure(chart)
 }
 
 func (m *Manager) Remove(namespace, releaseName string) {
@@ -390,7 +418,7 @@ func (m *Manager) Remove(namespace, releaseName string) {
 // If no version is provided, it will try to install the latest version available.
 // If a release with the version to be installed is already installed, or is pending install, upgrade or rollback, this
 // does nothing.
-func (m *Manager) install(namespace, chartName, releaseName, minVersion, exactVersion string, values map[string]any, takeOwnership bool, installImageOverride string) error {
+func (m *Manager) install(namespace, chartName, releaseName, minVersion, exactVersion string, values map[string]any, takeOwnership bool, installImageOverride string, fromEmbedded bool) error {
 	if releaseName == "" {
 		releaseName = chartName
 	}
@@ -411,7 +439,12 @@ func (m *Manager) install(namespace, chartName, releaseName, minVersion, exactVe
 
 	// The operations client later uses the content manager to retrieve the actual chart again, with specific name and version.
 	// Embedded charts support must be split between a existence check here, and the actual read in the `Chart()` method.
-	if embedded.Has(chartName, v) {
+	if fromEmbedded {
+		// No index lookup at all: the chart is not in any repository.
+		if !embedded.Has(chartName, v) {
+			return fmt.Errorf("chart %s version %s is not in the embedded system charts: %w", chartName, v, repo.ErrNoChartName)
+		}
+	} else if embedded.Has(chartName, v) {
 		logrus.Debugf("[systemManager] found chart %s in embedded system charts, index lookup skipped", chartName)
 	} else {
 		index, err := m.content.Index("", "rancher-charts", "", true)
@@ -486,7 +519,11 @@ func (m *Manager) install(namespace, chartName, releaseName, minVersion, exactVe
 		return err
 	}
 
-	op, err := m.operation.Upgrade(m.ctx, installUser, "", "rancher-charts", bytes.NewBuffer(upgrade), installImageOverride)
+	source := "rancher-charts"
+	if fromEmbedded {
+		source = embedded.SourceName
+	}
+	op, err := m.operation.Upgrade(m.ctx, installUser, "", source, bytes.NewBuffer(upgrade), installImageOverride)
 	if err != nil {
 		return err
 	}

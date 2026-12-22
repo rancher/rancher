@@ -53,6 +53,20 @@ func (mr *MockManagerMockRecorder) Ensure(namespace, chartName, releaseName, min
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Ensure", reflect.TypeOf((*MockManager)(nil).Ensure), namespace, chartName, releaseName, minVersion, exactVersion, values, takeOwnership, installImageOverride)
 }
 
+// EnsureEmbedded mocks base method.
+func (m *MockManager) EnsureEmbedded(namespace, chartName, releaseName, version string, values map[string]any, takeOwnership bool, installImageOverride string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EnsureEmbedded", namespace, chartName, releaseName, version, values, takeOwnership, installImageOverride)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// EnsureEmbedded indicates an expected call of EnsureEmbedded.
+func (mr *MockManagerMockRecorder) EnsureEmbedded(namespace, chartName, releaseName, version, values, takeOwnership, installImageOverride any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnsureEmbedded", reflect.TypeOf((*MockManager)(nil).EnsureEmbedded), namespace, chartName, releaseName, version, values, takeOwnership, installImageOverride)
+}
+
 // Remove mocks base method.
 func (m *MockManager) Remove(namespace, releaseName string) {
 	m.ctrl.T.Helper()

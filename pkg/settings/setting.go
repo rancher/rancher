@@ -311,6 +311,11 @@ var (
 	// or debug purposes.
 	PartnerChartDefaultURL = NewSetting("partner-chart-default-url", "https://git.rancher.io/")
 
+	// RancherWebhookImage is the image of the rancher-webhook that is built from this repository and that Rancher installs
+	// on the local cluster, as "<repository>:<tag>". When empty, the image from the chart is used: rancher/rancher-webhook
+	// tagged with the appVersion of the chart, which is the version of Rancher. Set by CATTLE_RANCHER_WEBHOOK_IMAGE.
+	RancherWebhookImage = NewSetting("rancher-webhook-image", "")
+
 	// RancherWebhookVersion is the exact version of the webhook that Rancher will install.
 	RancherWebhookVersion = NewSetting("rancher-webhook-version", buildconfig.WebhookVersion)
 

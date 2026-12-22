@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/rancher/rancher/pkg/catalogv2/system/embedded"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -711,5 +712,16 @@ func Test_extractUserPullSecrets(t *testing.T) {
 			assert.Equal(t, tt.wantUserEntries, gotEntries)
 			assert.Equal(t, tt.wantManagedFound, gotManaged)
 		})
+	}
+}
+
+func Test_clusterRepoNameLabelArg(t *testing.T) {
+	// repositories label the release with their name
+	if got := clusterRepoNameLabelArg("rancher-charts"); got != "catalog.cattle.io/cluster-repo-name=rancher-charts" {
+		t.Errorf("unexpected label %q", got)
+	}
+	// the embedded source strips a label carried over from an earlier release
+	if got := clusterRepoNameLabelArg(embedded.SourceName); got != "catalog.cattle.io/cluster-repo-name=null" {
+		t.Errorf("unexpected label %q", got)
 	}
 }

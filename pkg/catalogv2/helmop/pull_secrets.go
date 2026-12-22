@@ -9,6 +9,7 @@ import (
 
 	"github.com/rancher/apiserver/pkg/types"
 	catalog "github.com/rancher/rancher/pkg/apis/catalog.cattle.io/v1"
+	"github.com/rancher/rancher/pkg/catalogv2/system/embedded"
 	"github.com/rancher/rancher/pkg/cluster"
 	namespaces "github.com/rancher/rancher/pkg/namespace"
 	"github.com/rancher/wrangler/v3/pkg/name"
@@ -39,14 +40,25 @@ func (s *Operations) createNamespaceAndPullSecrets(ctx context.Context, status c
 	}
 
 	apiRequest := types.GetAPIContext(ctx)
-	if clusterRepoName != "rancher-charts" || (apiRequest != nil && apiRequest.Query.Get("skipPullSecrets") == "true") {
+	if apiRequest != nil && apiRequest.Query.Get("skipPullSecrets") == "true" {
 		return nil
 	}
 
-	repo, err := s.clusterReposCache.Get(clusterRepoName)
-	if err != nil {
-		log.Errorf("[helmop] createNamespaceAndPullSecrets: failed to get cluster repo %q from cache: %v", clusterRepoName, err)
-		return err
+	var defaultPullSecrets []catalog.SecretReference
+	switch {
+	case embedded.IsSource(clusterRepoName):
+		// Not a repository: the registry settings are the source of truth, the same ones that are mirrored into
+		// the rancher-charts ClusterRepo.
+		defaultPullSecrets = registryPullSecrets()
+	case clusterRepoName == "rancher-charts":
+		repo, err := s.clusterReposCache.Get(clusterRepoName)
+		if err != nil {
+			log.Errorf("[helmop] createNamespaceAndPullSecrets: failed to get cluster repo %q from cache: %v", clusterRepoName, err)
+			return err
+		}
+		defaultPullSecrets = repo.Spec.DefaultImagePullSecrets
+	default:
+		return nil
 	}
 
 	for i := range cmds {
@@ -69,7 +81,7 @@ func (s *Operations) createNamespaceAndPullSecrets(ctx context.Context, status c
 			continue
 		}
 
-		currentManagedSecrets := buildManagedSecretNames(cmds[i].ReleaseName, repo.Spec.DefaultImagePullSecrets)
+		currentManagedSecrets := buildManagedSecretNames(cmds[i].ReleaseName, defaultPullSecrets)
 		existingManagedSecrets, err := s.listExistingManagedSecretNames(ns.Name, cmds[i].ReleaseName)
 		if err != nil {
 			return err
@@ -86,7 +98,7 @@ func (s *Operations) createNamespaceAndPullSecrets(ctx context.Context, status c
 		}
 
 		// Create, update, or delete managed secret names in the charts release namespace.
-		pullSecrets, err := s.managePullSecrets(repo, s.configuredSystemDefaultRegistry(values), ns.Name, cmds[i].ReleaseName, existingManagedSecrets)
+		pullSecrets, err := s.managePullSecrets(defaultPullSecrets, s.configuredSystemDefaultRegistry(values), ns.Name, cmds[i].ReleaseName, existingManagedSecrets)
 		if err != nil {
 			return err
 		}
@@ -100,6 +112,20 @@ func (s *Operations) createNamespaceAndPullSecrets(ctx context.Context, status c
 	}
 
 	return nil
+}
+
+// registryPullSecrets returns the pull secrets configured for the global system default registry, as references in the
+// form the rancher-charts ClusterRepo stores them in (see pkg/data/dashboard/repo.go).
+func registryPullSecrets() []catalog.SecretReference {
+	registry, _ := cluster.GetPrivateRegistry(nil)
+	if registry == nil {
+		return nil
+	}
+	refs := make([]catalog.SecretReference, 0, len(registry.PullSecrets))
+	for _, ps := range registry.PullSecrets {
+		refs = append(refs, catalog.SecretReference{Name: ps.Name, Namespace: namespaces.System})
+	}
+	return refs
 }
 
 func (s *Operations) configuredSystemDefaultRegistry(values map[string]any) string {
@@ -269,8 +295,8 @@ func extractUserPullSecrets(secretList []any, managedSecrets map[string]struct{}
 	return userEntries, hasManagedEntry
 }
 
-func (s *Operations) managePullSecrets(repo *catalog.ClusterRepo, systemDefaultRegistry string, namespace string, releaseName string, existingManagedNames []string) ([]string, error) {
-	if systemDefaultRegistry == "" || len(repo.Spec.DefaultImagePullSecrets) == 0 {
+func (s *Operations) managePullSecrets(defaultPullSecrets []catalog.SecretReference, systemDefaultRegistry string, namespace string, releaseName string, existingManagedNames []string) ([]string, error) {
+	if systemDefaultRegistry == "" || len(defaultPullSecrets) == 0 {
 		if err := s.deleteStaleHelmOpSecrets([]string{}, existingManagedNames, namespace, releaseName); err != nil {
 			return nil, err
 		}
@@ -278,7 +304,7 @@ func (s *Operations) managePullSecrets(repo *catalog.ClusterRepo, systemDefaultR
 	}
 
 	var secretNames []string
-	for _, secret := range repo.Spec.DefaultImagePullSecrets {
+	for _, secret := range defaultPullSecrets {
 		pullSec, err := s.secretCache.Get(namespaces.System, secret.Name)
 		if err != nil {
 			log.Errorf("[helmop] managePullSecrets: failed to get source secret %q from namespace %q: %v", secret.Name, namespaces.System, err)
