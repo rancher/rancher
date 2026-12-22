@@ -520,3 +520,71 @@ func TestRelatedFeatures(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, keys)
 }
+
+func TestEnsureChart_Embedded(t *testing.T) {
+	mocks := newTestMocks(t)
+	_ = settings.SystemDefaultRegistry.Set("")
+	originalImage := settings.RancherWebhookImage.Get()
+	_ = settings.RancherWebhookImage.Set("registry.example.com:5000/rancher/rancher-webhook:v2.17.0")
+	t.Cleanup(func() { _ = settings.RancherWebhookImage.Set(originalImage) })
+	features.MCM.Set(true)
+	features.MCMAgent.Set(false)
+
+	mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(nil, apierrors.NewNotFound(schema.GroupResource{}, "x")).AnyTimes()
+	mocks.clusterCache.EXPECT().Get("local").Return(localCluster, nil).Times(2)
+	mocks.clusters.EXPECT().UpdateStatus(gomock.Any()).Return(localCluster, nil).Times(1)
+
+	// the version comes from the embedded chart, not from the rancher-webhook-version setting, and Ensure
+	// (rancher-charts) is never called: gomock fails on the unexpected call.
+	mocks.manager.EXPECT().EnsureEmbedded(
+		namespace.System, chart.WebhookChartName, chart.WebhookChartName, "2.17.0",
+		gomock.Cond(func(v map[string]interface{}) bool {
+			image, _ := v["image"].(map[string]interface{})
+			return image["repository"] == "registry.example.com:5000/rancher/rancher-webhook" && image["tag"] == "v2.17.0"
+		}),
+		true, "",
+	).Return(nil)
+
+	h := mocks.Handler()
+	h.embeddedVersion = "2.17.0"
+	_, err := h.onLocalCluster("", localCluster)
+	require.NoError(t, err)
+}
+
+func TestOnLocalCluster_IgnoresOtherClusters(t *testing.T) {
+	mocks := newTestMocks(t)
+	h := mocks.Handler()
+	h.embeddedVersion = "2.17.0"
+
+	// no expectations: any call fails the test
+	_, err := h.onLocalCluster("", &v3.Cluster{ObjectMeta: metav1.ObjectMeta{Name: "c-m-1234"}})
+	require.NoError(t, err)
+	_, err = h.onLocalCluster("", nil)
+	require.NoError(t, err)
+}
+
+func TestSplitImage(t *testing.T) {
+	for in, want := range map[string][2]string{
+		"rancher/rancher-webhook:v2.17.0":                    {"rancher/rancher-webhook", "v2.17.0"},
+		"registry:5000/rancher/rancher-webhook:v2.17.0-head": {"registry:5000/rancher/rancher-webhook", "v2.17.0-head"},
+		"registry:5000/rancher/rancher-webhook":              {"registry:5000/rancher/rancher-webhook", ""},
+		"rancher/rancher-webhook":                            {"rancher/rancher-webhook", ""},
+	} {
+		repo, tag := splitImage(in)
+		require.Equal(t, want, [2]string{repo, tag}, in)
+	}
+}
+
+func TestRelatedLocal(t *testing.T) {
+	keys, err := relatedSettingsLocal("", "", &v3.Setting{ObjectMeta: metav1.ObjectMeta{Name: settings.RancherWebhookImage.Name}})
+	require.NoError(t, err)
+	require.Equal(t, []relatedresource.Key{{Name: "local"}}, keys)
+
+	keys, err = relatedSettingsLocal("", "", &v3.Setting{ObjectMeta: metav1.ObjectMeta{Name: "unrelated"}})
+	require.NoError(t, err)
+	require.Empty(t, keys)
+
+	keys, err = relatedFeaturesLocal("", "", &v3.Feature{ObjectMeta: metav1.ObjectMeta{Name: "mcm"}})
+	require.NoError(t, err)
+	require.Equal(t, []relatedresource.Key{{Name: "local"}}, keys)
+}
