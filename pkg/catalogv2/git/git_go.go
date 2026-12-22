@@ -18,13 +18,16 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-git/go-billy/v5/osfs"
 	gogit "github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
+	"github.com/go-git/go-git/v5/plumbing/cache"
 	"github.com/go-git/go-git/v5/plumbing/transport"
 	"github.com/go-git/go-git/v5/plumbing/transport/client"
 	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
 	gitssh "github.com/go-git/go-git/v5/plumbing/transport/ssh"
+	"github.com/go-git/go-git/v5/storage/filesystem"
 	"github.com/pkg/errors"
 	"github.com/rancher/rancher/pkg/catalogv2/roundtripper"
 	"github.com/sirupsen/logrus"
@@ -312,23 +315,25 @@ func (g *gitGo) Update(branch string) (string, error) {
 		return commit, err
 	}
 
-	if err := g.fetchAndReset(branch); err != nil {
+	if err := g.fetchAndReset(branch, ""); err != nil {
 		return "", err
 	}
 
 	return g.currentCommit()
 }
 
-// fetchAndReset fetches a specific ref and resets to it
-func (g *gitGo) fetchAndReset(rev string) error {
-	repo, err := gogit.PlainOpen(g.Directory)
+// fetchAndReset fetches branch and resets to commit, or the branch tip when commit is empty.
+func (g *gitGo) fetchAndReset(branch, commit string) error {
+	fs := &fetchFS{Filesystem: osfs.New(filepath.Join(g.Directory, ".git"))}
+	repo, err := gogit.Open(filesystem.NewStorage(fs, cache.NewObjectLRUDefault()), nil)
 	if err != nil {
 		return err
 	}
 
-	// Determine if rev is a commit hash or a branch/tag
-	isCommitHash := len(rev) == 40 && isHexString(rev)
-
+	rev := commit
+	if rev == "" {
+		rev = branch
+	}
 	fetchOpts := &gogit.FetchOptions{
 		RemoteName: "origin",
 		Auth:       g.auth,
@@ -336,19 +341,21 @@ func (g *gitGo) fetchAndReset(rev string) error {
 		// Depth will be set by doFetchWithVerify
 	}
 
-	// If rev is a commit hash, we can't fetch it directly (servers don't allow it)
-	// Instead, fetch the default branch with deeper history to try to find the commit
-	if isCommitHash {
-		// Check if commit already exists locally
-		hash := plumbing.NewHash(rev)
-		if _, err := repo.CommitObject(hash); err == nil {
-			// Commit exists locally, just reset to it
+	if len(rev) == 40 && isHexString(rev) {
+		if _, err := repo.CommitObject(plumbing.NewHash(rev)); err == nil {
 			return g.reset(rev)
 		}
 
-		// Commit not found locally - fetch with deeper history
-		// We fetch the default branch (no refspec = all refs) with depth to find the commit
-		fetchOpts.Depth = 100 // Reasonable default for finding recent commits
+		// Servers may reject a direct fetch by SHA. Fetch the branch recorded with
+		// the commit instead of every branch matched by origin's default refspec.
+		if branch != "" {
+			src := plumbing.NewBranchReferenceName(branch)
+			if err := src.Validate(); err != nil {
+				return fmt.Errorf("invalid branch %q: %w", branch, err)
+			}
+			dst := plumbing.NewRemoteReferenceName("origin", branch)
+			fetchOpts.RefSpecs = []config.RefSpec{config.RefSpec(fmt.Sprintf("+%s:%s", src, dst))}
+		}
 	} else if rev != "" {
 		// Branch/tag name - fetch it specifically
 		fetchOpts.RefSpecs = []config.RefSpec{
@@ -365,14 +372,10 @@ func (g *gitGo) fetchAndReset(rev string) error {
 		customClient := githttp.NewClient(g.customHTTPClient)
 		client.InstallProtocol("https", customClient)
 		defer client.InstallProtocol("https", githttp.DefaultClient)
-
-		if err := g.doFetchWithVerify(repo, fetchOpts, rev); err != nil {
-			return err
-		}
-	} else {
-		if err := g.doFetchWithVerify(repo, fetchOpts, rev); err != nil {
-			return err
-		}
+	}
+	if err := g.doFetchWithVerify(repo, fetchOpts, rev); err != nil {
+		fs.cleanupPack()
+		return err
 	}
 
 	// After fetch, reset to the branch we just fetched

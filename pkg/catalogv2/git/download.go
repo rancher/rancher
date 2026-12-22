@@ -9,9 +9,10 @@ import (
 )
 
 // Ensure the repository is checked out at the provided commit reference.
-// Cloning/fetching and cleaning a dirty state is performed if necessary.
+// When the commit is missing, branch limits the fetch to its history.
+// An empty branch uses the remote's configured fetch refspecs.
 // If the working tree has not been restored yet, it is first restored to the local HEAD.
-func Ensure(secret *corev1.Secret, namespace, name, gitURL, commit string, insecureSkipTLS bool, caBundle []byte) error {
+func Ensure(secret *corev1.Secret, namespace, name, gitURL, branch, commit string, insecureSkipTLS bool, caBundle []byte) error {
 	git, err := gitForRepo(secret, namespace, name, gitURL, insecureSkipTLS, caBundle)
 	if err != nil {
 		return fmt.Errorf("ensure failure: %w", err)
@@ -52,7 +53,7 @@ func Ensure(secret *corev1.Secret, namespace, name, gitURL, commit string, insec
 		return nil
 	}
 
-	if err := git.fetchAndReset(commit); err != nil {
+	if err := git.fetchAndReset(branch, commit); err != nil {
 		return fmt.Errorf("ensure failure: %w", err)
 	}
 	return nil
