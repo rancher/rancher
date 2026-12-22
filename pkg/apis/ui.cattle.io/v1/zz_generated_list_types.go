@@ -29,7 +29,7 @@ import (
 // NavLinkList is a list of NavLink resources
 type NavLinkList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []NavLink `json:"items"`
 }
@@ -46,7 +46,7 @@ func NewNavLink(namespace, name string, obj NavLink) *NavLink {
 // TableConfigurationList is a list of TableConfiguration resources
 type TableConfigurationList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []TableConfiguration `json:"items"`
 }

@@ -6,6 +6,7 @@ const (
 	SecurityContextFieldAppArmorProfile          = "appArmorProfile"
 	SecurityContextFieldCapAdd                   = "capAdd"
 	SecurityContextFieldCapDrop                  = "capDrop"
+	SecurityContextFieldCgroupOptions            = "cgroupOptions"
 	SecurityContextFieldPrivileged               = "privileged"
 	SecurityContextFieldProcMount                = "procMount"
 	SecurityContextFieldReadOnly                 = "readOnly"
@@ -21,6 +22,7 @@ type SecurityContext struct {
 	AppArmorProfile          *AppArmorProfile               `json:"appArmorProfile,omitempty" yaml:"appArmorProfile,omitempty"`
 	CapAdd                   []string                       `json:"capAdd,omitempty" yaml:"capAdd,omitempty"`
 	CapDrop                  []string                       `json:"capDrop,omitempty" yaml:"capDrop,omitempty"`
+	CgroupOptions            *CgroupOptions                 `json:"cgroupOptions,omitempty" yaml:"cgroupOptions,omitempty"`
 	Privileged               *bool                          `json:"privileged,omitempty" yaml:"privileged,omitempty"`
 	ProcMount                string                         `json:"procMount,omitempty" yaml:"procMount,omitempty"`
 	ReadOnly                 *bool                          `json:"readOnly,omitempty" yaml:"readOnly,omitempty"`

@@ -18,10 +18,6 @@ limitations under the License.
 
 package v1
 
-import (
-	genericcondition "github.com/rancher/wrangler/v3/pkg/genericcondition"
-)
-
 // PlanStatusApplyConfiguration represents a declarative configuration of the PlanStatus type for use
 // with apply.
 //
@@ -30,7 +26,7 @@ type PlanStatusApplyConfiguration struct {
 	// `LatestResolved` indicates that the latest version as per the spec has been determined.
 	// `Validated` indicates that the plan spec has been validated.
 	// `Complete` indicates that the latest version of the plan has completed on all selected nodes. If any Jobs for the Plan fail to complete, this condition will remain false, and the reason and message will reflect the source of the error.
-	Conditions []genericcondition.GenericCondition `json:"conditions,omitempty"`
+	Conditions []PlanConditionApplyConfiguration `json:"conditions,omitempty"`
 	// The latest version, as resolved from .spec.version, or the channel server.
 	LatestVersion *string `json:"latestVersion,omitempty"`
 	// The hash of the most recently applied plan .spec.
@@ -48,9 +44,12 @@ func PlanStatus() *PlanStatusApplyConfiguration {
 // WithConditions adds the given value to the Conditions field in the declarative configuration
 // and returns the receiver, so that objects can be build by chaining "With" function invocations.
 // If called multiple times, values provided by each call will be appended to the Conditions field.
-func (b *PlanStatusApplyConfiguration) WithConditions(values ...genericcondition.GenericCondition) *PlanStatusApplyConfiguration {
+func (b *PlanStatusApplyConfiguration) WithConditions(values ...*PlanConditionApplyConfiguration) *PlanStatusApplyConfiguration {
 	for i := range values {
-		b.Conditions = append(b.Conditions, values[i])
+		if values[i] == nil {
+			panic("nil value passed to WithConditions")
+		}
+		b.Conditions = append(b.Conditions, *values[i])
 	}
 	return b
 }

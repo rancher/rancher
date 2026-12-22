@@ -53,12 +53,11 @@ RUN zypper refresh && \
       ca-certificates-mozilla `# the -prebuilt package in the base image is not sufficient, as we are running update-ca-certificates in the entrypoint` && \
     zypper ar -f https://rpm.rancher.io/pkgs/prime pkgs && \
     rpm --root /chroot --import https://raw.githubusercontent.com/rancher/rancher/refs/heads/main/rancher-rpm-pkgs.key && \
-    zypper --installroot /chroot -n in -r pkgs kubectl-1.37
+    zypper --installroot /chroot -n in -r pkgs kubectl-1.38
 
 # The symbolic link target has no /chroot prefix.
 # TODO: remove `kubectl` usage from Go code
-RUN ln -s /usr/bin/kubectl-1.37 /chroot/usr/bin/kubectl
-
+RUN ln -s /usr/bin/kubectl-1.38 /chroot/usr/bin/kubectl
 
 FROM chroot-builder AS chroot-builder-server
 RUN zypper --installroot /chroot -n in --no-recommends \

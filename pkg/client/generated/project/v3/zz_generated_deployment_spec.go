@@ -28,6 +28,7 @@ const (
 	DeploymentSpecFieldObjectMeta                    = "metadata"
 	DeploymentSpecFieldOverhead                      = "overhead"
 	DeploymentSpecFieldPaused                        = "paused"
+	DeploymentSpecFieldPodNetwork                    = "podNetwork"
 	DeploymentSpecFieldPreemptionPolicy              = "preemptionPolicy"
 	DeploymentSpecFieldReadinessGates                = "readinessGates"
 	DeploymentSpecFieldResourceClaims                = "resourceClaims"
@@ -83,6 +84,7 @@ type DeploymentSpec struct {
 	ObjectMeta                    *ObjectMeta                    `json:"metadata,omitempty" yaml:"metadata,omitempty"`
 	Overhead                      map[string]string              `json:"overhead,omitempty" yaml:"overhead,omitempty"`
 	Paused                        bool                           `json:"paused,omitempty" yaml:"paused,omitempty"`
+	PodNetwork                    string                         `json:"podNetwork,omitempty" yaml:"podNetwork,omitempty"`
 	PreemptionPolicy              string                         `json:"preemptionPolicy,omitempty" yaml:"preemptionPolicy,omitempty"`
 	ReadinessGates                []PodReadinessGate             `json:"readinessGates,omitempty" yaml:"readinessGates,omitempty"`
 	ResourceClaims                []PodResourceClaim             `json:"resourceClaims,omitempty" yaml:"resourceClaims,omitempty"`

@@ -43,6 +43,7 @@ const (
 	JobFieldOverhead                      = "overhead"
 	JobFieldOwnerReferences               = "ownerReferences"
 	JobFieldPodFailurePolicy              = "podFailurePolicy"
+	JobFieldPodNetwork                    = "podNetwork"
 	JobFieldPodReplacementPolicy          = "podReplacementPolicy"
 	JobFieldPreemptionPolicy              = "preemptionPolicy"
 	JobFieldProjectID                     = "projectId"
@@ -123,6 +124,7 @@ type Job struct {
 	Overhead                      map[string]string              `json:"overhead,omitempty" yaml:"overhead,omitempty"`
 	OwnerReferences               []OwnerReference               `json:"ownerReferences,omitempty" yaml:"ownerReferences,omitempty"`
 	PodFailurePolicy              *PodFailurePolicy              `json:"podFailurePolicy,omitempty" yaml:"podFailurePolicy,omitempty"`
+	PodNetwork                    string                         `json:"podNetwork,omitempty" yaml:"podNetwork,omitempty"`
 	PodReplacementPolicy          string                         `json:"podReplacementPolicy,omitempty" yaml:"podReplacementPolicy,omitempty"`
 	PreemptionPolicy              string                         `json:"preemptionPolicy,omitempty" yaml:"preemptionPolicy,omitempty"`
 	ProjectID                     string                         `json:"projectId,omitempty" yaml:"projectId,omitempty"`

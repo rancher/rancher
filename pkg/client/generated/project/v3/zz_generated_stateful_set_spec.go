@@ -34,6 +34,7 @@ const (
 	StatefulSetSpecFieldOrdinals                             = "ordinals"
 	StatefulSetSpecFieldOverhead                             = "overhead"
 	StatefulSetSpecFieldPersistentVolumeClaimRetentionPolicy = "persistentVolumeClaimRetentionPolicy"
+	StatefulSetSpecFieldPodNetwork                           = "podNetwork"
 	StatefulSetSpecFieldPreemptionPolicy                     = "preemptionPolicy"
 	StatefulSetSpecFieldReadinessGates                       = "readinessGates"
 	StatefulSetSpecFieldResourceClaims                       = "resourceClaims"
@@ -92,6 +93,7 @@ type StatefulSetSpec struct {
 	Ordinals                             *StatefulSetOrdinals                             `json:"ordinals,omitempty" yaml:"ordinals,omitempty"`
 	Overhead                             map[string]string                                `json:"overhead,omitempty" yaml:"overhead,omitempty"`
 	PersistentVolumeClaimRetentionPolicy *StatefulSetPersistentVolumeClaimRetentionPolicy `json:"persistentVolumeClaimRetentionPolicy,omitempty" yaml:"persistentVolumeClaimRetentionPolicy,omitempty"`
+	PodNetwork                           string                                           `json:"podNetwork,omitempty" yaml:"podNetwork,omitempty"`
 	PreemptionPolicy                     string                                           `json:"preemptionPolicy,omitempty" yaml:"preemptionPolicy,omitempty"`
 	ReadinessGates                       []PodReadinessGate                               `json:"readinessGates,omitempty" yaml:"readinessGates,omitempty"`
 	ResourceClaims                       []PodResourceClaim                               `json:"resourceClaims,omitempty" yaml:"resourceClaims,omitempty"`

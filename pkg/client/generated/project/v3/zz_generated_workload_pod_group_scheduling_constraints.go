@@ -6,5 +6,5 @@ const (
 )
 
 type WorkloadPodGroupSchedulingConstraints struct {
-	Topology []TopologyConstraint `json:"topology,omitempty" yaml:"topology,omitempty"`
+	Topology []WorkloadTopologyConstraint `json:"topology,omitempty" yaml:"topology,omitempty"`
 }

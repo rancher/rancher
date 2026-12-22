@@ -254,6 +254,8 @@ func ForKind(kind schema.GroupVersionKind) interface{} {
 		return &applyconfigurationupgradecattleiov1.DrainSpecApplyConfiguration{}
 	case upgradecattleiov1.SchemeGroupVersion.WithKind("Plan"):
 		return &applyconfigurationupgradecattleiov1.PlanApplyConfiguration{}
+	case upgradecattleiov1.SchemeGroupVersion.WithKind("PlanCondition"):
+		return &applyconfigurationupgradecattleiov1.PlanConditionApplyConfiguration{}
 	case upgradecattleiov1.SchemeGroupVersion.WithKind("PlanSpec"):
 		return &applyconfigurationupgradecattleiov1.PlanSpecApplyConfiguration{}
 	case upgradecattleiov1.SchemeGroupVersion.WithKind("PlanStatus"):

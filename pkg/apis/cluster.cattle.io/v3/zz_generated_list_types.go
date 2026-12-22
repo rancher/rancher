@@ -29,7 +29,7 @@ import (
 // ClusterAuthTokenList is a list of ClusterAuthToken resources
 type ClusterAuthTokenList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ClusterAuthToken `json:"items"`
 }
@@ -46,7 +46,7 @@ func NewClusterAuthToken(namespace, name string, obj ClusterAuthToken) *ClusterA
 // ClusterUserAttributeList is a list of ClusterUserAttribute resources
 type ClusterUserAttributeList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ClusterUserAttribute `json:"items"`
 }
