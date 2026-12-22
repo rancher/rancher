@@ -62,8 +62,11 @@ func (r *Retriever) GeneratePreBootstrapClusterAgentManifest(controlPlane *rkev1
 		return nil, fmt.Errorf("failed to get token for CRT %s/%s: %w", registrationToken.Namespace, registrationToken.Name, err)
 	}
 
-	// passing in nil for taints since prebootstrapping involves specific taints to uninitialized nodes
-	data, err := systemtemplate.ForCluster(mgmtCluster, token, nil, r.secretCache)
+	taints, err := capr.BootstrapTaints(r.secretCache, controlPlane.Namespace, controlPlane.Spec.ClusterName)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get pre-bootstrap taints: %w", err)
+	}
+	data, err := systemtemplate.ForCluster(mgmtCluster, token, taints, r.secretCache)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate pre-bootstrap cluster-agent manifest: %w", err)
 	}
