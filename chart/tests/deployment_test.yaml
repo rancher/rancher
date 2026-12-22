@@ -560,6 +560,21 @@ tests:
           operator: In
           values:
             - us-north
+- it: should not set nodeSelector by default
+  asserts:
+    - notExists:
+        path: spec.template.spec.nodeSelector
+- it: sets nodeSelector
+  set:
+    nodeSelector:
+      kubernetes.io/os: linux
+      node-role.kubernetes.io/rancher: "true"
+  asserts:
+    - equal:
+        path: spec.template.spec.nodeSelector
+        value:
+          kubernetes.io/os: linux
+          node-role.kubernetes.io/rancher: "true"
 - it: allows `resources` to be defined on Rancher pod
   set:
     resources:
