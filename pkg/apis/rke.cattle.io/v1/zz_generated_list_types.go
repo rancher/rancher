@@ -29,7 +29,7 @@ import (
 // CustomMachineList is a list of CustomMachine resources
 type CustomMachineList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []CustomMachine `json:"items"`
 }
@@ -46,7 +46,7 @@ func NewCustomMachine(namespace, name string, obj CustomMachine) *CustomMachine 
 // ETCDSnapshotList is a list of ETCDSnapshot resources
 type ETCDSnapshotList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ETCDSnapshot `json:"items"`
 }
@@ -63,7 +63,7 @@ func NewETCDSnapshot(namespace, name string, obj ETCDSnapshot) *ETCDSnapshot {
 // RKEBootstrapList is a list of RKEBootstrap resources
 type RKEBootstrapList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []RKEBootstrap `json:"items"`
 }
@@ -80,7 +80,7 @@ func NewRKEBootstrap(namespace, name string, obj RKEBootstrap) *RKEBootstrap {
 // RKEBootstrapTemplateList is a list of RKEBootstrapTemplate resources
 type RKEBootstrapTemplateList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []RKEBootstrapTemplate `json:"items"`
 }
@@ -97,7 +97,7 @@ func NewRKEBootstrapTemplate(namespace, name string, obj RKEBootstrapTemplate) *
 // RKEClusterList is a list of RKECluster resources
 type RKEClusterList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []RKECluster `json:"items"`
 }
@@ -114,7 +114,7 @@ func NewRKECluster(namespace, name string, obj RKECluster) *RKECluster {
 // RKEControlPlaneList is a list of RKEControlPlane resources
 type RKEControlPlaneList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []RKEControlPlane `json:"items"`
 }

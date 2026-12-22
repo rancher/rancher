@@ -39,6 +39,7 @@ const (
 	DeploymentFieldOverhead                      = "overhead"
 	DeploymentFieldOwnerReferences               = "ownerReferences"
 	DeploymentFieldPaused                        = "paused"
+	DeploymentFieldPodNetwork                    = "podNetwork"
 	DeploymentFieldPreemptionPolicy              = "preemptionPolicy"
 	DeploymentFieldProjectID                     = "projectId"
 	DeploymentFieldPublicEndpoints               = "publicEndpoints"
@@ -112,6 +113,7 @@ type Deployment struct {
 	Overhead                      map[string]string              `json:"overhead,omitempty" yaml:"overhead,omitempty"`
 	OwnerReferences               []OwnerReference               `json:"ownerReferences,omitempty" yaml:"ownerReferences,omitempty"`
 	Paused                        bool                           `json:"paused,omitempty" yaml:"paused,omitempty"`
+	PodNetwork                    string                         `json:"podNetwork,omitempty" yaml:"podNetwork,omitempty"`
 	PreemptionPolicy              string                         `json:"preemptionPolicy,omitempty" yaml:"preemptionPolicy,omitempty"`
 	ProjectID                     string                         `json:"projectId,omitempty" yaml:"projectId,omitempty"`
 	PublicEndpoints               []PublicEndpoint               `json:"publicEndpoints,omitempty" yaml:"publicEndpoints,omitempty"`

@@ -30,7 +30,7 @@ import (
 // SecretRequestList is a list of SecretRequest resources
 type SecretRequestList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []SecretRequest `json:"items"`
 }

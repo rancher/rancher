@@ -6,6 +6,7 @@ const (
 	EphemeralContainerFieldCommand                  = "command"
 	EphemeralContainerFieldEnv                      = "env"
 	EphemeralContainerFieldEnvFrom                  = "envFrom"
+	EphemeralContainerFieldHostCgroupNamespace      = "hostCgroupNamespace"
 	EphemeralContainerFieldImage                    = "image"
 	EphemeralContainerFieldImagePullPolicy          = "imagePullPolicy"
 	EphemeralContainerFieldLifecycle                = "lifecycle"
@@ -35,6 +36,7 @@ type EphemeralContainer struct {
 	Command                  []string                `json:"command,omitempty" yaml:"command,omitempty"`
 	Env                      []EnvVar                `json:"env,omitempty" yaml:"env,omitempty"`
 	EnvFrom                  []EnvFromSource         `json:"envFrom,omitempty" yaml:"envFrom,omitempty"`
+	HostCgroupNamespace      *bool                   `json:"hostCgroupNamespace,omitempty" yaml:"hostCgroupNamespace,omitempty"`
 	Image                    string                  `json:"image,omitempty" yaml:"image,omitempty"`
 	ImagePullPolicy          string                  `json:"imagePullPolicy,omitempty" yaml:"imagePullPolicy,omitempty"`
 	Lifecycle                *Lifecycle              `json:"lifecycle,omitempty" yaml:"lifecycle,omitempty"`

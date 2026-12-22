@@ -471,6 +471,7 @@ func deploymentTypes(schemas *types.Schemas) *types.Schemas {
 					"progressDeadlineSeconds",
 					"maxUnavailable",
 					"maxSurge",
+					"scheduling",
 				},
 				To: "deploymentConfig",
 			},

@@ -31,7 +31,7 @@ import (
 // GroupMembershipRefreshRequestList is a list of GroupMembershipRefreshRequest resources
 type GroupMembershipRefreshRequestList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []GroupMembershipRefreshRequest `json:"items"`
 }
@@ -48,7 +48,7 @@ func NewGroupMembershipRefreshRequest(namespace, name string, obj GroupMembershi
 // KubeconfigList is a list of Kubeconfig resources
 type KubeconfigList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []Kubeconfig `json:"items"`
 }
@@ -65,7 +65,7 @@ func NewKubeconfig(namespace, name string, obj Kubeconfig) *Kubeconfig {
 // PasswordChangeRequestList is a list of PasswordChangeRequest resources
 type PasswordChangeRequestList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []PasswordChangeRequest `json:"items"`
 }
@@ -82,7 +82,7 @@ func NewPasswordChangeRequest(namespace, name string, obj PasswordChangeRequest)
 // SelfUserList is a list of SelfUser resources
 type SelfUserList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []SelfUser `json:"items"`
 }
@@ -99,7 +99,7 @@ func NewSelfUser(namespace, name string, obj SelfUser) *SelfUser {
 // TokenList is a list of Token resources
 type TokenList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []Token `json:"items"`
 }
@@ -116,7 +116,7 @@ func NewToken(namespace, name string, obj Token) *Token {
 // UserActivityList is a list of UserActivity resources
 type UserActivityList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []UserActivity `json:"items"`
 }

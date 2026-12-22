@@ -32,6 +32,7 @@ const (
 	DaemonSetSpecFieldOS                            = "os"
 	DaemonSetSpecFieldObjectMeta                    = "metadata"
 	DaemonSetSpecFieldOverhead                      = "overhead"
+	DaemonSetSpecFieldPodNetwork                    = "podNetwork"
 	DaemonSetSpecFieldPreemptionPolicy              = "preemptionPolicy"
 	DaemonSetSpecFieldReadinessGates                = "readinessGates"
 	DaemonSetSpecFieldResourceClaims                = "resourceClaims"
@@ -86,6 +87,7 @@ type DaemonSetSpec struct {
 	OS                            *PodOS                         `json:"os,omitempty" yaml:"os,omitempty"`
 	ObjectMeta                    *ObjectMeta                    `json:"metadata,omitempty" yaml:"metadata,omitempty"`
 	Overhead                      map[string]string              `json:"overhead,omitempty" yaml:"overhead,omitempty"`
+	PodNetwork                    string                         `json:"podNetwork,omitempty" yaml:"podNetwork,omitempty"`
 	PreemptionPolicy              string                         `json:"preemptionPolicy,omitempty" yaml:"preemptionPolicy,omitempty"`
 	ReadinessGates                []PodReadinessGate             `json:"readinessGates,omitempty" yaml:"readinessGates,omitempty"`
 	ResourceClaims                []PodResourceClaim             `json:"resourceClaims,omitempty" yaml:"resourceClaims,omitempty"`

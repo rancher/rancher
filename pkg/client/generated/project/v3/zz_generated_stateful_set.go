@@ -42,6 +42,7 @@ const (
 	StatefulSetFieldOverhead                             = "overhead"
 	StatefulSetFieldOwnerReferences                      = "ownerReferences"
 	StatefulSetFieldPersistentVolumeClaimRetentionPolicy = "persistentVolumeClaimRetentionPolicy"
+	StatefulSetFieldPodNetwork                           = "podNetwork"
 	StatefulSetFieldPreemptionPolicy                     = "preemptionPolicy"
 	StatefulSetFieldProjectID                            = "projectId"
 	StatefulSetFieldPublicEndpoints                      = "publicEndpoints"
@@ -118,6 +119,7 @@ type StatefulSet struct {
 	Overhead                             map[string]string                                `json:"overhead,omitempty" yaml:"overhead,omitempty"`
 	OwnerReferences                      []OwnerReference                                 `json:"ownerReferences,omitempty" yaml:"ownerReferences,omitempty"`
 	PersistentVolumeClaimRetentionPolicy *StatefulSetPersistentVolumeClaimRetentionPolicy `json:"persistentVolumeClaimRetentionPolicy,omitempty" yaml:"persistentVolumeClaimRetentionPolicy,omitempty"`
+	PodNetwork                           string                                           `json:"podNetwork,omitempty" yaml:"podNetwork,omitempty"`
 	PreemptionPolicy                     string                                           `json:"preemptionPolicy,omitempty" yaml:"preemptionPolicy,omitempty"`
 	ProjectID                            string                                           `json:"projectId,omitempty" yaml:"projectId,omitempty"`
 	PublicEndpoints                      []PublicEndpoint                                 `json:"publicEndpoints,omitempty" yaml:"publicEndpoints,omitempty"`

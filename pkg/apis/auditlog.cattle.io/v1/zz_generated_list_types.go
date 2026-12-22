@@ -29,7 +29,7 @@ import (
 // AuditPolicyList is a list of AuditPolicy resources
 type AuditPolicyList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []AuditPolicy `json:"items"`
 }

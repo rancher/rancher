@@ -43,6 +43,7 @@ type ClusterInterface interface {
 	// Add a +genclient:noStatus comment above the type to avoid generating UpdateStatus().
 	UpdateStatus(ctx context.Context, cluster *provisioningcattleiov1.Cluster, opts metav1.UpdateOptions) (*provisioningcattleiov1.Cluster, error)
 	Delete(ctx context.Context, name string, opts metav1.DeleteOptions) error
+	DeleteWithResult(ctx context.Context, name string, opts metav1.DeleteOptions) (metav1.APIResult, error)
 	DeleteCollection(ctx context.Context, opts metav1.DeleteOptions, listOpts metav1.ListOptions) error
 	Get(ctx context.Context, name string, opts metav1.GetOptions) (*provisioningcattleiov1.Cluster, error)
 	List(ctx context.Context, opts metav1.ListOptions) (*provisioningcattleiov1.ClusterList, error)

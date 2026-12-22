@@ -57,6 +57,7 @@ const (
 	WorkloadFieldPaused                               = "paused"
 	WorkloadFieldPersistentVolumeClaimRetentionPolicy = "persistentVolumeClaimRetentionPolicy"
 	WorkloadFieldPodFailurePolicy                     = "podFailurePolicy"
+	WorkloadFieldPodNetwork                           = "podNetwork"
 	WorkloadFieldPodReplacementPolicy                 = "podReplacementPolicy"
 	WorkloadFieldPreemptionPolicy                     = "preemptionPolicy"
 	WorkloadFieldProjectID                            = "projectId"
@@ -157,6 +158,7 @@ type Workload struct {
 	Paused                               bool                                             `json:"paused,omitempty" yaml:"paused,omitempty"`
 	PersistentVolumeClaimRetentionPolicy *StatefulSetPersistentVolumeClaimRetentionPolicy `json:"persistentVolumeClaimRetentionPolicy,omitempty" yaml:"persistentVolumeClaimRetentionPolicy,omitempty"`
 	PodFailurePolicy                     *PodFailurePolicy                                `json:"podFailurePolicy,omitempty" yaml:"podFailurePolicy,omitempty"`
+	PodNetwork                           string                                           `json:"podNetwork,omitempty" yaml:"podNetwork,omitempty"`
 	PodReplacementPolicy                 string                                           `json:"podReplacementPolicy,omitempty" yaml:"podReplacementPolicy,omitempty"`
 	PreemptionPolicy                     string                                           `json:"preemptionPolicy,omitempty" yaml:"preemptionPolicy,omitempty"`
 	ProjectID                            string                                           `json:"projectId,omitempty" yaml:"projectId,omitempty"`
