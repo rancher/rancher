@@ -50,9 +50,19 @@ docker buildx build \
     --target agent \
     -t ${AGENT_IMAGE} .
 
+docker buildx build \
+    --build-arg VERSION=${TAG} \
+    --build-arg ARCH=${ARCH} \
+    --file ./package/Dockerfile \
+    --load \
+    --platform ${BUILD_PLATFORM} \
+    --target webhook \
+    -t ${WEBHOOK_IMAGE} .
+
 mkdir -p ./dist
 echo ${IMAGE} > ./dist/images
 echo ${AGENT_IMAGE} >> ./dist/images
+echo ${WEBHOOK_IMAGE} >> ./dist/images
 echo Built ${IMAGE} #${AGENT_IMAGE}
 echo
 
@@ -63,7 +73,7 @@ if [ ! -d $CHART_REPO_DIR ]; then
 fi
 if [ ${ARCH} == amd64 ]; then
     # Move this out of ARCH check for local dev on non-amd64 hardware.
-    TAG=$TAG REPO=${REPO} CGO_ENABLED=0 go run ../pkg/image/export/main.go $SYSTEM_CHART_REPO_DIR $CHART_REPO_DIR $IMAGE $AGENT_IMAGE $SYSTEM_AGENT_UPGRADE_IMAGE $WINS_AGENT_UPGRADE_IMAGE $CLUSTER_API_CONTROLLER_IMAGE
+    TAG=$TAG REPO=${REPO} CGO_ENABLED=0 go run ../pkg/image/export/main.go $SYSTEM_CHART_REPO_DIR $CHART_REPO_DIR $IMAGE $AGENT_IMAGE $WEBHOOK_IMAGE $SYSTEM_AGENT_UPGRADE_IMAGE $WINS_AGENT_UPGRADE_IMAGE $CLUSTER_API_CONTROLLER_IMAGE
 fi
 
 # Create components file used for pre-release notes

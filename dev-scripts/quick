@@ -128,6 +128,21 @@ if [ -z "$TARGET" ] || [ "$TARGET" = "server" ]; then
     --file ./package/Dockerfile .
 fi
 
+# The server installs the webhook from the image with the same tag, like the agent image: a dev build of the server needs
+# it pushed to a registry the cluster can pull from.
+if [ -z "$TARGET" ] || [ "$TARGET" = "server" ] || [ "$TARGET" = "webhook" ]; then
+  docker buildx build \
+    "${BUILD_ARGS[@]}" \
+    --tag "${REPO}"/rancher-webhook:"${TAG}" \
+    --platform="${OS}/${ARCH}" \
+    --target webhook \
+    --file ./package/Dockerfile .
+
+  if [ "$PUSH" = "true" ]; then
+    docker push "${REPO}"/rancher-webhook:"${TAG}" &
+  fi
+fi
+
 # The demo image is the server image with k3s embedded, and an entrypoint that runs it, so that
 # Rancher can run outside of Kubernetes. The server image refuses to start outside of Kubernetes.
 if [ -z "$TARGET" ] || [ "$TARGET" = "demo" ]; then

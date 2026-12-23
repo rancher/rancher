@@ -23,6 +23,8 @@ ARG RKE2_CHART_DEFAULT_BRANCH=main
 # kontainer-driver-metadata branch to be set for specific branch other than dev/master, logic at rancher/rancher/pkg/settings/setting.go
 ARG CATTLE_KDM_BRANCH=dev-v2.17
 ARG VERSION=${VERSION}
+# SPIKE (stage 2): the webhook binary is taken from this published image until cmd/webhook is built from this repository.
+ARG WEBHOOK_BINARY_IMAGE=rancher/rancher-webhook:head
 
 FROM --platform=$BUILDPLATFORM ${GODEP_APISERVER} AS godep-apiserver
 FROM --platform=$BUILDPLATFORM ${GODEP_LASSO} AS godep-lasso
@@ -34,6 +36,7 @@ FROM --platform=$BUILDPLATFORM ${GODEP_WRANGLER} AS godep-wrangler
 
 FROM registry.suse.com/bci/bci-nano:16.0 AS final
 FROM registry.suse.com/bci/bci-base:16.0 AS base-builder
+FROM ${WEBHOOK_BINARY_IMAGE} AS webhook-binary
 
 # Extend bci-nano base image by creating a chroot
 FROM base-builder AS chroot-builder
@@ -366,6 +369,8 @@ ENV CATTLE_BASE_UI_BRAND=$BASE_UI_BRAND
 ENV RANCHER_VERSION_TYPE=$RANCHER_VERSION_TYPE
 ENV CATTLE_SERVER_VERSION=${VERSION}
 ENV CATTLE_AGENT_IMAGE=${IMAGE_REPO}/rancher-agent:${VERSION}
+# The webhook image built with this Rancher, installed on the local cluster (see pkg/controllers/dashboard/webhookchart).
+ENV CATTLE_RANCHER_WEBHOOK_IMAGE=${IMAGE_REPO}/rancher-webhook:${VERSION}
 ENV CATTLE_SERVER_IMAGE=${IMAGE_REPO}/${IMAGE_NAME}
 ENV CATTLE_BASE_CLUSTER_AUTOSCALER_CHART_REPOSITORY=$CATTLE_BASE_CLUSTER_AUTOSCALER_CHART_REPOSITORY
 ENV CATTLE_BASE_CLUSTER_AUTOSCALER_IMAGE=$CATTLE_BASE_CLUSTER_AUTOSCALER_IMAGE
@@ -538,3 +543,12 @@ LABEL "io.artifacthub.package.logo-url"="https://raw.githubusercontent.com/ranch
     "org.opensuse.reference"=${RANCHER_REPO}/rancher-agent:${VERSION}
 
 ENTRYPOINT ["/usr/bin/run.sh"]
+
+
+# Final webhook target: the rancher-webhook image, same layout as the one built from rancher/webhook (bci-nano, static
+# binary, non-root). Own image, own ServiceAccount: the binary is not part of the server or agent image.
+FROM final AS webhook
+# SPIKE: replace with the binary built from ./cmd/webhook in rancher-build once it is imported.
+COPY --from=webhook-binary /usr/bin/webhook /usr/bin/
+USER 1000
+CMD ["webhook"]
