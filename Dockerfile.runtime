@@ -41,7 +41,7 @@ RUN zypper install -y -f docker && rpm -e --nodeps --noscripts containerd
 # prevents `detected dubious ownership in repository` git error due to uid/gid not matching when using bind mounts
 RUN git config -f /etc/gitconfig --add safe.directory /go/src/github.com/rancher/rancher
 
-COPY --from=teja57483/machine:v0.0.3 /usr/local/bin/rancher-machine /usr/bin/rancher-machine
+COPY --from=teja57483/machine:v0.0.3@sha256:14d3b1db8c94be94cafdf40809fa582519a0c2172693a06d157aa63935546a81 /usr/local/bin/rancher-machine /usr/bin/rancher-machine
 
 RUN zypper ar -f https://rpm.rancher.io/pkgs/prime pkgs && \
     rpm --import https://raw.githubusercontent.com/rancher/rancher/refs/heads/main/rancher-rpm-pkgs.key

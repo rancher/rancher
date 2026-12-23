@@ -36,7 +36,7 @@ replace (
 	// below, because Go rejects the same version for two module paths.
 	gopkg.in/yaml.v2 => go.yaml.in/yaml/v2 v2.4.3
 	gopkg.in/yaml.v3 => go.yaml.in/yaml/v3 v3.0.4
-	helm.sh/helm/v4 => /Users/alluteja/Desktop/teja_work/test/helm
+	helm.sh/helm/v4 => github.com/rancher-teja/helm/v4 v4.0.0-20261223153729-954e47fd58a7
 
 	k8s.io/api => k8s.io/api v0.38.0
 	k8s.io/apiextensions-apiserver => k8s.io/apiextensions-apiserver v0.38.0

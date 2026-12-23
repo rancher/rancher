@@ -608,6 +608,8 @@ github.com/rancher-teja/eks-operator v1.15.0-rc.1.0.20261222114507-04ad2d92b04c 
 github.com/rancher-teja/eks-operator v1.15.0-rc.1.0.20261222114507-04ad2d92b04c/go.mod h1:KQMuTVce6ZwGDcvRM2Pg6PdSIlhuZmFHepAcfL4WqG0=
 github.com/rancher-teja/gke-operator v1.15.0-rc.1.0.20261222114443-d25930dfa5a9 h1:BO6qV+BFo4uT8Seaa3fQSnnK4JQo+ok+e+XvKh3ROkc=
 github.com/rancher-teja/gke-operator v1.15.0-rc.1.0.20261222114443-d25930dfa5a9/go.mod h1:asi/BT/0jL3gFvIB5hfcSOTvLF+qX2dN6LK9P2P84lk=
+github.com/rancher-teja/helm/v4 v4.0.0-20261223153729-954e47fd58a7 h1:0TC+46Fk9q5QWcqawTu5aYhvLqqX+mhukvqBOwL2a24=
+github.com/rancher-teja/helm/v4 v4.0.0-20261223153729-954e47fd58a7/go.mod h1:O7dttDEHPbwvC8YgLE9J4VijJENNIeUkD9IiHfVkfgQ=
 github.com/rancher-teja/lasso v0.2.9-0.20261222045753-b60921826b46 h1:IrB4S/eGfDuB69fcatwzDI6RvY2iHJFNSd/pmkrUZuo=
 github.com/rancher-teja/lasso v0.2.9-0.20261222045753-b60921826b46/go.mod h1:NX3NmJjzMw1fq9fEdwIIojD7tYdMdh8OuM0NDz08V9g=
 github.com/rancher-teja/machine v0.15.1-0.20261222055441-702efec31145 h1:dcLHWkVM4XQ/AsRHx06QnHZuy+OgWzY/qinTtwBvIv4=
