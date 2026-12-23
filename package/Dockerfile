@@ -23,8 +23,6 @@ ARG RKE2_CHART_DEFAULT_BRANCH=main
 # kontainer-driver-metadata branch to be set for specific branch other than dev/master, logic at rancher/rancher/pkg/settings/setting.go
 ARG CATTLE_KDM_BRANCH=dev-v2.17
 ARG VERSION=${VERSION}
-# SPIKE (stage 2): the webhook binary is taken from this published image until cmd/webhook is built from this repository.
-ARG WEBHOOK_BINARY_IMAGE=rancher/rancher-webhook:head
 
 FROM --platform=$BUILDPLATFORM ${GODEP_APISERVER} AS godep-apiserver
 FROM --platform=$BUILDPLATFORM ${GODEP_LASSO} AS godep-lasso
@@ -36,7 +34,6 @@ FROM --platform=$BUILDPLATFORM ${GODEP_WRANGLER} AS godep-wrangler
 
 FROM registry.suse.com/bci/bci-nano:16.0 AS final
 FROM registry.suse.com/bci/bci-base:16.0 AS base-builder
-FROM ${WEBHOOK_BINARY_IMAGE} AS webhook-binary
 
 # Extend bci-nano base image by creating a chroot
 FROM base-builder AS chroot-builder
@@ -153,6 +150,25 @@ COPY main.go ./
 COPY --from=systemcharts /systemcharts/*.tgz pkg/catalogv2/system/embedded/
 RUN --mount=type=cache,target=/root/.cache,id=rancher GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags "${TAGS}" -ldflags "-X github.com/rancher/rancher/pkg/version.Version=${VERSION} -X github.com/rancher/rancher/pkg/version.GitCommit=${COMMIT} ${LINKFLAGS}" ${GCFLAGS:+-gcflags "$GCFLAGS"} -o /app/rancher
 RUN --mount=type=cache,target=/root/.cache,id=rancher GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags "${TAGS}" -ldflags "-X main.VERSION=${VERSION} ${LINKFLAGS}" ${GCFLAGS:+-gcflags "$GCFLAGS"} -o /app/agent ./cmd/agent
+
+# webhook-build builds the rancher-webhook binary. It is its own stage so that building the server does not build it, and
+# the other way around. It does not support local replace directives of dependencies (BUILD_SAFE_DIRS) as rancher-build does.
+FROM --platform=$BUILDPLATFORM go-builder AS webhook-build
+WORKDIR /src
+COPY go.mod go.sum ./
+COPY pkg/apis/go.mod pkg/apis/go.sum pkg/apis/
+COPY pkg/client/go.mod pkg/client/go.sum pkg/client/
+COPY pkg/plan/go.mod pkg/plan/go.sum pkg/plan/
+RUN --mount=type=cache,target=/root/.cache,id=rancher go mod download
+ARG VERSION
+ARG COMMIT
+ARG LINKFLAGS="-extldflags -static -s"
+ARG TARGETOS
+ARG TARGETARCH
+COPY cmd/ cmd/
+COPY internal/ internal/
+COPY pkg/ pkg/
+RUN --mount=type=cache,target=/root/.cache,id=rancher CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -ldflags "-X main.Version=${VERSION} -X main.GitCommit=${COMMIT} ${LINKFLAGS}" -o /app/webhook ./cmd/webhook
 
 # Output just the server binary
 FROM scratch AS server-binary
@@ -549,7 +565,6 @@ ENTRYPOINT ["/usr/bin/run.sh"]
 # Final webhook target: the rancher-webhook image, same layout as the one built from rancher/webhook (bci-nano, static
 # binary, non-root). Own image, own ServiceAccount: the binary is not part of the server or agent image.
 FROM final AS webhook
-# SPIKE: replace with the binary built from ./cmd/webhook in rancher-build once it is imported.
-COPY --from=webhook-binary /usr/bin/webhook /usr/bin/
+COPY --from=webhook-build /app/webhook /usr/bin/
 USER 1000
 CMD ["webhook"]
