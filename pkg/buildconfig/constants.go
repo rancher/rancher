@@ -11,7 +11,7 @@ const (
 
 	ClusterAPIControllerImage = "rancher/cluster-api-controller:v1.14.4_turtles.3"
 
-	DefaultAssetsImage = "rancher/rancher-assets:v2.17-20261216T1116Z-dev"
+	DefaultAssetsImage = "rancher/rancher-assets:v2.17-20261223T1115Z-dev"
 
 	DefaultKubeAPIAuthImage = "rancher/kube-api-auth:v0.16.1-rc.0"
 

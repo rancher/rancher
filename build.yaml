@@ -1,7 +1,7 @@
 # NOTE: blank lines between entries are intentional; they help avoid Git conflicts when two different entries are updated
 
 # ClusterRepo asset and branch versions
-defaultAssetsImage: rancher/rancher-assets:v2.17-20261216T1116Z-dev
+defaultAssetsImage: rancher/rancher-assets:v2.17-20261223T1115Z-dev
 chartDefaultBranch: dev-v2.16
 partnerChartDefaultBranch: main
 rke2ChartDefaultBranch: main
@@ -13,12 +13,8 @@ defaultKubeAPIAuthImage: rancher/kube-api-auth:v0.16.1-rc.0
 # NOTE: go generate does not update the *_CHECKSUM* ENV lines next to those versions in package/Dockerfile.
 # The updatecli bump pipelines refresh them; when bumping by hand, update them too or the image build fails.
 machineProvisionImage: rancher/machine:v0.15.0-rancher147-rc.1
-
 systemAgentVersion: v0.17.0-rc.2
-
 winsAgentVersion: v0.16.1
-
-
 # Charts Versions
 aksOperatorVersion: 111.0.1+up1.16.1-rc.2
 aliOperatorVersion: 111.0.0+up1.16.0-rc.3
