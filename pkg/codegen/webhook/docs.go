@@ -1,4 +1,4 @@
-package main
+package webhookgen
 
 import (
 	"bufio"

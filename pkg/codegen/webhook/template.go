@@ -1,4 +1,4 @@
-package main
+package webhookgen
 
 const objectsFromRequestTemplate = `
 package {{ .package }}

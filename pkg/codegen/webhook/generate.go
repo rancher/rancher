@@ -1,4 +1,4 @@
-package main
+package webhookgen
 
 import (
 	"bytes"
@@ -26,9 +26,9 @@ type typeInfo struct {
 	Name, Type, Package string
 }
 
-// generateWebhook generates what the webhook needs on top of the controllers generated for Rancher: the objects of an
+// Generate generates what the webhook needs on top of the controllers generated for Rancher: the objects of an
 // admission request (pkg/generated/objects) and the documentation of its resources (docs/webhook.md).
-func generateWebhook() {
+func Generate() {
 	if err := generateDocs("pkg/webhook/resources", "docs/webhook.md"); err != nil {
 		panic(err)
 	}

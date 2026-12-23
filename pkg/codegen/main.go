@@ -7,6 +7,7 @@ import (
 	fleet "github.com/rancher/fleet/pkg/apis/fleet.cattle.io/v1alpha1"
 	"github.com/rancher/norman/types"
 	"github.com/rancher/rancher/pkg/codegen/generator"
+	webhookgen "github.com/rancher/rancher/pkg/codegen/webhook"
 	clusterSchema "github.com/rancher/rancher/pkg/schemas/cluster.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/schemas/factory"
 	managementSchema "github.com/rancher/rancher/pkg/schemas/management.cattle.io/v3"
@@ -30,7 +31,7 @@ import (
 func main() {
 	os.Unsetenv("GOPATH")
 
-	generateWebhook()
+	webhookgen.Generate()
 
 	controllergen.Run(args.Options{
 		OutputPackage: "github.com/rancher/rancher/pkg/plan/generated",
