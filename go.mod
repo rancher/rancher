@@ -141,7 +141,7 @@ require (
 	github.com/rancher/ali-operator v1.16.0
 	github.com/rancher/apiserver v0.11.0
 	github.com/rancher/channelserver v0.12.1
-	github.com/rancher/cluster-api-provider-rke2 v0.27.1
+	github.com/rancher/cluster-api-provider-rke2 v0.27.4
 	github.com/rancher/dynamiclistener v0.10.2
 	github.com/rancher/eks-operator v1.16.0
 	github.com/rancher/fleet/pkg/apis v0.17.0-rc.1
@@ -185,6 +185,7 @@ require (
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 	helm.sh/helm/v4 v4.3.3
 	k8s.io/api v0.38.0
+	k8s.io/apiextensions-api v0.38.0
 	k8s.io/apiextensions-apiserver v0.38.0
 	k8s.io/apimachinery v0.38.0
 	k8s.io/apiserver v0.38.0
@@ -198,7 +199,7 @@ require (
 	oras.land/oras-go/v2 v2.7.1
 	sigs.k8s.io/aws-iam-authenticator v0.7.25
 	sigs.k8s.io/cluster-api v1.14.4
-	sigs.k8s.io/cluster-api/api v1.15.1
+	sigs.k8s.io/cluster-api/api v1.14.4
 	sigs.k8s.io/controller-runtime v0.25.3
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2
 	sigs.k8s.io/structured-merge-diff/v7 v7.0.1
@@ -419,7 +420,6 @@ require (
 	gopkg.in/warnings.v0 v0.1.2 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
-	k8s.io/apiextensions-api v0.38.0 // indirect
 	k8s.io/cluster-bootstrap v0.38.0 // indirect
 	k8s.io/code-generator v0.38.0 // indirect
 	k8s.io/component-base v0.38.0 // indirect

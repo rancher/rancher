@@ -2,13 +2,12 @@ package hashers
 
 import (
 	"crypto/rand"
+	sha30 "crypto/sha3"
 	"crypto/subtle"
 	"encoding/base64"
 	"fmt"
 	"strconv"
 	"strings"
-
-	"golang.org/x/crypto/sha3"
 )
 
 const (
@@ -34,7 +33,7 @@ func (s Sha3Hasher) CreateHash(secretKey string) (string, error) {
 		return "", fmt.Errorf("unable to read random values for salt: %w", err)
 	}
 	hashInput = append(hashInput, secretKeyBytes...)
-	hash := sha3.Sum512(hashInput)
+	hash := sha30.Sum512(hashInput)
 	encSalt := base64.RawStdEncoding.EncodeToString(hashInput[:saltLength])
 	encKey := base64.RawStdEncoding.EncodeToString(hash[:])
 	return fmt.Sprintf(sha3HashFormat, SHA3Version, sha512variation, encSalt, encKey), nil
@@ -81,7 +80,7 @@ func (s Sha3Hasher) VerifyHash(hash, secretKey string) error {
 		return err
 	}
 	// compare the two
-	hashedSecretKey := sha3.Sum512([]byte(fmt.Sprintf("%s%s", string(decodedSalt), secretKey)))
+	hashedSecretKey := sha30.Sum512([]byte(fmt.Sprintf("%s%s", string(decodedSalt), secretKey)))
 	if subtle.ConstantTimeCompare(decodedKey, hashedSecretKey[:]) == 0 {
 		return fmt.Errorf("secretKey hash does not match")
 	}
