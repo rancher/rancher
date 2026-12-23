@@ -497,7 +497,17 @@ func (m *Manager) install(namespace, chartName, releaseName, minVersion, exactVe
 		}
 	}
 
+	// A release that was installed from rancher-charts carries the repo label over to the new revision, unset it.
+	var unsetRepoLabel bool
+	if fromEmbedded {
+		unsetRepoLabel, err = m.hasRepoLabel(namespace, releaseName)
+		if err != nil {
+			return err
+		}
+	}
+
 	upgrade, err := json.Marshal(types.ChartUpgradeAction{
+		UnsetRepoLabel:         unsetRepoLabel,
 		Timeout:                &metav1.Duration{Duration: timeoutOrDefault()},
 		Wait:                   true,
 		Install:                true,
@@ -529,6 +539,20 @@ func (m *Manager) install(namespace, chartName, releaseName, minVersion, exactVe
 	}
 
 	return m.waitPodDone(op)
+}
+
+// hasRepoLabel reports whether any revision of the release is labeled as coming from a ClusterRepo.
+func (m *Manager) hasRepoLabel(namespace, releaseName string) (bool, error) {
+	releases, err := m.helmClient.ListReleases(namespace, releaseName, action.ListAll)
+	if err != nil {
+		return false, err
+	}
+	for _, r := range releases {
+		if _, ok := r.Labels[catalog.ClusterRepoNameLabel]; ok {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // waitPodDone receives an operation, get its pod and check if it's done and

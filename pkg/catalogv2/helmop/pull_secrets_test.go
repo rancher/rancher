@@ -715,13 +715,11 @@ func Test_extractUserPullSecrets(t *testing.T) {
 	}
 }
 
-func Test_clusterRepoNameLabelArg(t *testing.T) {
+func Test_clusterRepoLabelArgs(t *testing.T) {
 	// repositories label the release with their name
-	if got := clusterRepoNameLabelArg("rancher-charts"); got != "catalog.cattle.io/cluster-repo-name=rancher-charts" {
-		t.Errorf("unexpected label %q", got)
-	}
-	// the embedded source strips a label carried over from an earlier release
-	if got := clusterRepoNameLabelArg(embedded.SourceName); got != "catalog.cattle.io/cluster-repo-name=null" {
-		t.Errorf("unexpected label %q", got)
-	}
+	assert.Equal(t, []map[string]interface{}{{"labels": "catalog.cattle.io/cluster-repo-name=rancher-charts"}}, clusterRepoLabelArgs("rancher-charts", false))
+	// the embedded source has no label of its own...
+	assert.Empty(t, clusterRepoLabelArgs(embedded.SourceName, false))
+	// ...and strips one carried over from an earlier release, only when asked to
+	assert.Equal(t, []map[string]interface{}{{"labels": "catalog.cattle.io/cluster-repo-name=null"}}, clusterRepoLabelArgs(embedded.SourceName, true))
 }

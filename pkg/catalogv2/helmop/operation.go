@@ -428,9 +428,9 @@ func (s *Operations) getUpgradeCommand(repoNamespace, repoName string, body io.R
 		}
 
 		// Add the labels to the command arguments to indicate the chart is from a cluster repo
-		cmd.ArgObjects = append(cmd.ArgObjects, map[string]interface{}{
-			"labels": clusterRepoNameLabelArg(repoName),
-		})
+		for _, arg := range clusterRepoLabelArgs(repoName, upgradeArgs.UnsetRepoLabel) {
+			cmd.ArgObjects = append(cmd.ArgObjects, arg)
+		}
 
 		status.Release = chartUpgrade.ReleaseName
 		commands = append(commands, cmd)
@@ -439,15 +439,19 @@ func (s *Operations) getUpgradeCommand(repoNamespace, repoName string, body io.R
 	return status, commands, nil
 }
 
-// clusterRepoNameLabelArg returns the value of the --labels argument that records the repository a release came from.
-// Charts from the embedded source do not belong to a repository: Helm carries release labels over on upgrade, so a
-// release that was installed from rancher-charts keeps its label unless it is explicitly unset, which "=null" does.
-// On a fresh install it is a no-op.
-func clusterRepoNameLabelArg(repoName string) string {
+// clusterRepoLabelArgs returns the --labels argument that records the repository a release came from, if any.
+// Charts from the embedded source do not belong to a repository and get no label. Helm carries release labels over on
+// upgrade though, so a release that was installed from rancher-charts keeps its label unless it is explicitly unset,
+// which "=null" does. It must only be sent when the label exists: on a fresh install "=null" creates the label with
+// the literal value "null". The caller says so with unset.
+func clusterRepoLabelArgs(repoName string, unset bool) []map[string]interface{} {
 	if embedded.IsSource(repoName) {
-		return catalog.ClusterRepoNameLabel + "=null"
+		if !unset {
+			return nil
+		}
+		return []map[string]interface{}{{"labels": catalog.ClusterRepoNameLabel + "=null"}}
 	}
-	return fmt.Sprintf("%s=%s", catalog.ClusterRepoNameLabel, repoName)
+	return []map[string]interface{}{{"labels": fmt.Sprintf("%s=%s", catalog.ClusterRepoNameLabel, repoName)}}
 }
 
 // Command represents a command that will be run inside a helm operation
@@ -789,9 +793,9 @@ func (s *Operations) getInstallCommand(repoNamespace, repoName string, body io.R
 			})
 		}
 		// Add the labels to the command arguments to indicate the chart is from a cluster repo
-		cmd.ArgObjects = append(cmd.ArgObjects, map[string]interface{}{
-			"labels": clusterRepoNameLabelArg(repoName),
-		})
+		for _, arg := range clusterRepoLabelArgs(repoName, false) {
+			cmd.ArgObjects = append(cmd.ArgObjects, arg)
+		}
 
 		status.Release = chartInstall.ReleaseName
 
