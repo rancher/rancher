@@ -21,14 +21,14 @@ func IsSource(name string) bool {
 	return name == SourceName
 }
 
-type chartKey struct {
+type localKey struct {
 	name    string
 	version string
 }
 
 var (
 	localMu     sync.RWMutex
-	localCharts = map[chartKey][]byte{}
+	localCharts = map[localKey][]byte{}
 	localLatest = map[string]string{}
 )
 
@@ -36,7 +36,7 @@ var (
 func RegisterLocal(name, version string, tgz []byte) {
 	localMu.Lock()
 	defer localMu.Unlock()
-	localCharts[chartKey{name, version}] = tgz
+	localCharts[localKey{name, version}] = tgz
 	localLatest[name] = version
 }
 
@@ -52,7 +52,7 @@ func LocalVersion(name string) (string, bool) {
 // Has reports whether there is an embedded chart matching the given name and version.
 func Has(name, version string) bool {
 	localMu.RLock()
-	_, ok := localCharts[chartKey{name, version}]
+	_, ok := localCharts[localKey{name, version}]
 	localMu.RUnlock()
 	return ok || hasBundled(name, version)
 }
@@ -60,7 +60,7 @@ func Has(name, version string) bool {
 // Get returns a reader for the embedded chart matching the given name and version, or false if not found.
 func Get(name, version string) (io.ReadCloser, bool) {
 	localMu.RLock()
-	tgz, ok := localCharts[chartKey{name, version}]
+	tgz, ok := localCharts[localKey{name, version}]
 	localMu.RUnlock()
 	if ok {
 		return io.NopCloser(bytes.NewReader(tgz)), true
