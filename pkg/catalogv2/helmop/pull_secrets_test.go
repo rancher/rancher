@@ -2,8 +2,10 @@ package helmop
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
+	types2 "github.com/rancher/rancher/pkg/api/steve/catalog/types"
 	"github.com/rancher/rancher/pkg/catalogv2/system/embedded"
 	"github.com/stretchr/testify/assert"
 )
@@ -722,4 +724,22 @@ func Test_clusterRepoLabelArgs(t *testing.T) {
 	assert.Empty(t, clusterRepoLabelArgs(embedded.SourceName, false))
 	// ...and strips one carried over from an earlier release, only when asked to
 	assert.Equal(t, []map[string]interface{}{{"labels": "catalog.cattle.io/cluster-repo-name=null"}}, clusterRepoLabelArgs(embedded.SourceName, true))
+}
+
+// UnsetRepoLabel is a field of the upgrade action that is not a helm flag, it must not reach the helm command line.
+func Test_commandArgsSkipUnsetRepoLabel(t *testing.T) {
+	cmds := Commands{{
+		Operation:   "upgrade",
+		ReleaseName: "rancher-webhook",
+		ChartFile:   "rancher-webhook-1.tgz",
+		ArgObjects: []interface{}{
+			types2.ChartUpgradeAction{UnsetRepoLabel: true, Install: true},
+			map[string]interface{}{"labels": "catalog.cattle.io/cluster-repo-name=null"},
+		},
+	}}
+	args, err := cmds.CommandArgs()
+	assert.NoError(t, err)
+	joined := strings.Join(args, " ")
+	assert.NotContains(t, joined, "unset-repo-label")
+	assert.Contains(t, joined, "--labels=catalog.cattle.io/cluster-repo-name=null")
 }
