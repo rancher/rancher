@@ -36,7 +36,7 @@ replace (
 	// below, because Go rejects the same version for two module paths.
 	gopkg.in/yaml.v2 => go.yaml.in/yaml/v2 v2.4.3
 	gopkg.in/yaml.v3 => go.yaml.in/yaml/v3 v3.0.4
-	helm.sh/helm/v4 => /Users/alluteja/Desktop/teja_work/test/helm
+	helm.sh/helm/v4 => github.com/rancher-teja/helm/v4 v4.0.0-20261223153729-954e47fd58a7
 
 	k8s.io/api => k8s.io/api v0.38.0
 	k8s.io/apiextensions-apiserver => k8s.io/apiextensions-apiserver v0.38.0
@@ -240,9 +240,9 @@ require (
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.18 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.18 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.18 // indirect
-	github.com/aws/aws-sdk-go-v2/service/cloudformation v1.81.2 // indirect
-	github.com/aws/aws-sdk-go-v2/service/ec2 v1.338.2 // indirect
-	github.com/aws/aws-sdk-go-v2/service/iam v1.64.2 // indirect
+	github.com/aws/aws-sdk-go-v2/service/cloudformation v1.88.0 // indirect
+	github.com/aws/aws-sdk-go-v2/service/ec2 v1.353.0 // indirect
+	github.com/aws/aws-sdk-go-v2/service/iam v1.71.0 // indirect
 	github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.30 // indirect
 	github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.18 // indirect
 	github.com/aws/aws-sdk-go-v2/service/signin v1.16.1 // indirect
