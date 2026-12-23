@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 
@@ -22,6 +23,7 @@ import (
 	mgmtcontrollers "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/wrangler"
 	corecontrollers "github.com/rancher/wrangler/v3/pkg/generated/controllers/core/v1"
+	"github.com/rancher/wrangler/v3/pkg/genericcondition"
 	"github.com/rancher/wrangler/v3/pkg/name"
 	"github.com/rancher/wrangler/v3/pkg/relatedresource"
 	corev1 "k8s.io/api/core/v1"
@@ -31,7 +33,8 @@ import (
 )
 
 const (
-	chartByRepo = "chartByRepo"
+	chartByRepo      = "chartByRepo"
+	definedCondition = "Defined"
 )
 
 // chartGetter abstracts chart retrieval so the handler can be unit-tested
@@ -71,7 +74,7 @@ func Register(ctx context.Context, clients *wrangler.Context) error {
 				clients.Mgmt.ManagedChart(),
 				clients.Fleet.Bundle(),
 				clients.Core.Secret()),
-		"Defined",
+		definedCondition,
 		"mcc-bundle",
 		h.OnChange,
 		nil)
@@ -237,6 +240,17 @@ func (h *handler) updateStatus(status v3.ManagedChartStatus, bundle *v1alpha1.Bu
 		return status, err
 	}
 
-	status.BundleStatus = bundle.Status
+	// Deep copy so the status never shares memory with the cached Bundle, and keep Defined, which this controller owns.
+	previous := status.Conditions
+	bundle.Status.DeepCopyInto(&status.BundleStatus)
+	status.Conditions = slices.DeleteFunc(status.Conditions, func(c genericcondition.GenericCondition) bool {
+		return c.Type == definedCondition
+	})
+	for _, c := range previous {
+		if c.Type == definedCondition {
+			status.Conditions = append(status.Conditions, c)
+			break
+		}
+	}
 	return status, nil
 }
