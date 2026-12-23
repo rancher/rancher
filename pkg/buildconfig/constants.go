@@ -25,7 +25,7 @@ const (
 
 	GkeOperatorVersion = "111.0.1+up1.16.1-rc.2"
 
-	MachineProvisionImage = "rancher/machine:v0.15.0-rancher147-rc.1"
+	MachineProvisionImage = "teja57483/machine:v0.0.3"
 
 	PartnerChartDefaultBranch = "main"
 

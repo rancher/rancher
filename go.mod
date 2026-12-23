@@ -36,6 +36,7 @@ replace (
 	// below, because Go rejects the same version for two module paths.
 	gopkg.in/yaml.v2 => go.yaml.in/yaml/v2 v2.4.3
 	gopkg.in/yaml.v3 => go.yaml.in/yaml/v3 v3.0.4
+	helm.sh/helm/v4 => /Users/alluteja/Desktop/teja_work/test/helm
 
 	k8s.io/api => k8s.io/api v0.38.0
 	k8s.io/apiextensions-apiserver => k8s.io/apiextensions-apiserver v0.38.0
@@ -63,6 +64,7 @@ replace (
 	k8s.io/kube-scheduler => k8s.io/kube-scheduler v0.38.0
 	k8s.io/kubectl => k8s.io/kubectl v0.38.0
 	k8s.io/kubelet => k8s.io/kubelet v0.38.0
+
 	k8s.io/kubernetes => k8s.io/kubernetes v1.38.0
 	k8s.io/legacy-cloud-providers => k8s.io/legacy-cloud-providers v0.38.0
 	k8s.io/metrics => k8s.io/metrics v0.38.0
