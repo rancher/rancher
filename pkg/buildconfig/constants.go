@@ -35,7 +35,7 @@ const (
 
 	Rke2ChartDefaultBranch = "main"
 
-	SystemAgentVersion = "v0.16.2-rc.2"
+	SystemAgentVersion = "v0.16.2-rc.4"
 
 	TurtlesVersion = "111.0.1+up0.28.1"
 
