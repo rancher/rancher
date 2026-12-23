@@ -112,8 +112,32 @@ func addRoles(wrangler *wrangler.Context, management *config.ManagementContext) 
 		return "", fmt.Errorf("problem reconciling global roles: %w", err)
 	}
 
+	rb = buildRoleTemplates()
+
+	if err := rb.reconcileRoleTemplates(wrangler.Mgmt.RoleTemplate()); err != nil {
+		return "", fmt.Errorf("problem reconciling role templates: %w", err)
+	}
+
+	if err := ensureHelmProvisioningReaderRole(wrangler); err != nil {
+		return "", fmt.Errorf("problem bootstrapping helm provisioning reader role: %w", err)
+	}
+
+	adminName, err := BootstrapAdmin(wrangler)
+	if err != nil {
+		return "", err
+	}
+
+	err = bootstrapDefaultRoles(management)
+	if err != nil {
+		return "", err
+	}
+
+	return adminName, nil
+}
+
+func buildRoleTemplates() *roleBuilder {
 	// RoleTemplates to be used inside of clusters
-	rb = newRoleBuilder()
+	rb := newRoleBuilder()
 
 	// K8s default roles
 	rb.addRoleTemplate("Kubernetes cluster-admin", "cluster-admin", "cluster", true, true, true)
@@ -272,8 +296,11 @@ func addRoles(wrangler *wrangler.Context, management *config.ManagementContext) 
 		addRule().apiGroups("config.istio.io").resources("apikeys", "authorizations", "checknothings", "circonuses", "deniers", "fluentds", "handlers", "kubernetesenvs", "kuberneteses", "listcheckers", "listentries", "logentries", "memquotas", "metrics", "opas", "prometheuses", "quotas", "quotaspecbindings", "quotaspecs", "rbacs", "reportnothings", "rules", "solarwindses", "stackdrivers", "statsds", "stdios").verbs("get", "list", "watch").
 		addRule().apiGroups("authentication.istio.io").resources("policies").verbs("get", "list", "watch").
 		addRule().apiGroups("rbac.istio.io").resources("rbacconfigs", "serviceroles", "servicerolebindings").verbs("get", "list", "watch").
-		addRule().apiGroups("security.istio.io").resources("authorizationpolicies").verbs("get", "list", "watch").
+		addRule().apiGroups("security.istio.io").resources("authorizationpolicies", "requestauthentications").verbs("get", "list", "watch").
+		addRule().apiGroups("telemetry.istio.io").resources("telemetries").verbs("get", "list", "watch").
+		addRule().apiGroups("gateway.networking.k8s.io").resources("httproutes", "grpcroutes", "tcproutes", "tlsroutes", "udproutes").verbs("get", "list", "watch").
 		addRule().apiGroups("catalog.cattle.io").resources("operations", "releases", "apps").verbs("get", "list", "watch").
+		addRule().apiGroups("traefik.io").resources("ingressroutes", "ingressroutetcps", "ingressrouteudps", "middlewares", "middlewaretcps", "tlsoptions", "tlsstores", "serverstransports", "serverstransporttcps").verbs("get", "list", "watch").
 		// Promoted Rules
 		addRule().apiGroups("ui.cattle.io").resources("navlinks").verbs("get", "list", "watch").
 		addRule().apiGroups("").resources("persistentvolumes").verbs("get", "list", "watch").
@@ -391,25 +418,7 @@ func addRoles(wrangler *wrangler.Context, management *config.ManagementContext) 
 	//	addRule().apiGroups("").resources("events").verbs("get", "list", "watch").
 	//	addRule().apiGroups("management.cattle.io").resources("clusterevents").verbs("get", "list", "watch")
 
-	if err := rb.reconcileRoleTemplates(wrangler.Mgmt.RoleTemplate()); err != nil {
-		return "", fmt.Errorf("problem reconciling role templates: %w", err)
-	}
-
-	if err := ensureHelmProvisioningReaderRole(wrangler); err != nil {
-		return "", fmt.Errorf("problem bootstrapping helm provisioning reader role: %w", err)
-	}
-
-	adminName, err := BootstrapAdmin(wrangler)
-	if err != nil {
-		return "", err
-	}
-
-	err = bootstrapDefaultRoles(management)
-	if err != nil {
-		return "", err
-	}
-
-	return adminName, nil
+	return rb
 }
 
 func addUserRules(role *roleBuilder) *roleBuilder {
