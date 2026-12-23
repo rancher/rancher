@@ -30,6 +30,8 @@ import (
 func main() {
 	os.Unsetenv("GOPATH")
 
+	generateWebhook()
+
 	controllergen.Run(args.Options{
 		OutputPackage: "github.com/rancher/rancher/pkg/plan/generated",
 		Boilerplate:   "scripts/boilerplate.go.txt",
