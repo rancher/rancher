@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	catalog "github.com/rancher/rancher/pkg/apis/catalog.cattle.io/v1"
 	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/controllers/dashboard/chart"
 	chartfake "github.com/rancher/rancher/pkg/controllers/dashboard/chart/fake"
@@ -27,9 +26,7 @@ import (
 )
 
 var (
-	repo = &catalog.ClusterRepo{
-		ObjectMeta: metav1.ObjectMeta{Name: repoName},
-	}
+	testChartVersion = "2.17.0"
 
 	priorityClassName = "rancher-critical"
 	priorityConfig    = &v1.ConfigMap{
@@ -53,7 +50,6 @@ type testMocks struct {
 	configCache  *fake.MockCacheInterface[*v1.ConfigMap]
 	clusterCache *fake.MockNonNamespacedCacheInterface[*v3.Cluster]
 	clusters     *fake.MockNonNamespacedControllerInterface[*v3.Cluster, *v3.ClusterList]
-	clusterRepo  *fake.MockNonNamespacedControllerInterface[*catalog.ClusterRepo, *catalog.ClusterRepoList]
 }
 
 func (m *testMocks) Handler() *handler {
@@ -62,7 +58,7 @@ func (m *testMocks) Handler() *handler {
 		chartsConfig: chart.RancherConfigGetter{ConfigCache: m.configCache},
 		clusterCache: m.clusterCache,
 		clusters:     m.clusters,
-		clusterRepo:  m.clusterRepo,
+		version:      testChartVersion,
 	}
 }
 
@@ -87,31 +83,24 @@ func newTestMocks(t *testing.T) testMocks {
 		configCache:  fake.NewMockCacheInterface[*v1.ConfigMap](ctrl),
 		clusterCache: fake.NewMockNonNamespacedCacheInterface[*v3.Cluster](ctrl),
 		clusters:     fake.NewMockNonNamespacedControllerInterface[*v3.Cluster, *v3.ClusterList](ctrl),
-		clusterRepo:  fake.NewMockNonNamespacedControllerInterface[*catalog.ClusterRepo, *catalog.ClusterRepoList](ctrl),
 	}
 }
 
-func TestOnRepo_IgnoresNonMatchingRepo(t *testing.T) {
+func TestOnCluster_IgnoresOtherClusters(t *testing.T) {
 	mocks := newTestMocks(t)
 	h := mocks.Handler()
 
-	other := &catalog.ClusterRepo{ObjectMeta: metav1.ObjectMeta{Name: "some-other-repo"}}
-	// No expectations set on manager/configCache/clusterCache/clusters — any call fails the test.
-	_, err := h.onRepo("", other)
+	// No expectations set on manager/configCache/clusterCache/clusters: any call fails the test.
+	_, err := h.onCluster("", &v3.Cluster{ObjectMeta: metav1.ObjectMeta{Name: "c-m-1234"}})
 	require.NoError(t, err)
-}
-
-func TestOnRepo_IgnoresNilRepo(t *testing.T) {
-	mocks := newTestMocks(t)
-	h := mocks.Handler()
-
-	_, err := h.onRepo("", nil)
+	_, err = h.onCluster("", nil)
+	require.NoError(t, err)
+	_, err = h.onCluster("", &v3.Cluster{ObjectMeta: metav1.ObjectMeta{Name: "local", DeletionTimestamp: &metav1.Time{Time: time.Now()}}})
 	require.NoError(t, err)
 }
 
 func TestOnRepo_BasicInstall(t *testing.T) {
 	mocks := newTestMocks(t)
-	_ = settings.RancherWebhookVersion.Set("110.0.0+up0.11.0")
 	_ = settings.SystemDefaultRegistry.Set("")
 	features.MCM.Set(true)
 	features.MCMAgent.Set(false)
@@ -137,19 +126,18 @@ func TestOnRepo_BasicInstall(t *testing.T) {
 		"resources":           map[string]interface{}{},
 		"podDisruptionBudget": map[string]interface{}{"enabled": false},
 	}
-	mocks.manager.EXPECT().Ensure(
+	mocks.manager.EXPECT().EnsureEmbedded(
 		namespace.System,
 		chart.WebhookChartName,
 		chart.WebhookChartName,
-		"",
-		"110.0.0+up0.11.0",
+		testChartVersion,
 		expected,
 		true,
 		"",
 	).Return(nil)
 
 	h := mocks.Handler()
-	_, err := h.onRepo("", repo)
+	_, err := h.onCluster("", localCluster)
 	require.NoError(t, err)
 }
 
@@ -165,16 +153,15 @@ func TestOnRepo_RegistryOverride(t *testing.T) {
 	mocks.clusterCache.EXPECT().Get("local").Return(localCluster, nil).Times(2)
 	mocks.clusters.EXPECT().UpdateStatus(gomock.Any()).Return(localCluster, nil).Times(1)
 
-	mocks.manager.EXPECT().Ensure(
+	mocks.manager.EXPECT().EnsureEmbedded(
 		namespace.System,
 		chart.WebhookChartName,
 		chart.WebhookChartName,
-		"",
 		gomock.Any(),
 		gomock.Any(),
 		true,
 		"my.registry.io/"+settings.ShellImage.Get(),
-	).DoAndReturn(func(_, _, _, _, _ string, values map[string]interface{}, _ bool, _ string) error {
+	).DoAndReturn(func(_, _, _, _ string, values map[string]interface{}, _ bool, _ string) error {
 		global, ok := values["global"].(map[string]interface{})
 		require.True(t, ok, "expected global values map")
 		cattle, ok := global["cattle"].(map[string]interface{})
@@ -190,7 +177,7 @@ func TestOnRepo_RegistryOverride(t *testing.T) {
 
 	h := mocks.Handler()
 	h.registryOverride = "my.registry.io"
-	_, err := h.onRepo("", repo)
+	_, err := h.onCluster("", localCluster)
 	require.NoError(t, err)
 }
 
@@ -222,16 +209,16 @@ func TestOnRepo_WebhookDeploymentCustomizationApplied(t *testing.T) {
 		return c, nil
 	}).Times(1)
 
-	mocks.manager.EXPECT().Ensure(
-		namespace.System, chart.WebhookChartName, chart.WebhookChartName, "", gomock.Any(), gomock.Any(), true, "",
-	).DoAndReturn(func(_, _, _, _, _ string, values map[string]interface{}, _ bool, _ string) error {
+	mocks.manager.EXPECT().EnsureEmbedded(
+		namespace.System, chart.WebhookChartName, chart.WebhookChartName, gomock.Any(), gomock.Any(), true, "",
+	).DoAndReturn(func(_, _, _, _ string, values map[string]interface{}, _ bool, _ string) error {
 		require.Equal(t, int32(3), values["replicaCount"],
 			"WebhookDeploymentCustomization.ReplicaCount should override the chart default")
 		return nil
 	})
 
 	h := mocks.Handler()
-	_, err := h.onRepo("", repo)
+	_, err := h.onCluster("", localCluster)
 	require.NoError(t, err)
 }
 
@@ -261,9 +248,9 @@ func TestOnRepo_ConfigMapValuesWinOverWebhookDeploymentCustomization(t *testing.
 	mocks.clusterCache.EXPECT().Get("local").Return(customized, nil).Times(2)
 	mocks.clusters.EXPECT().UpdateStatus(gomock.Any()).Return(customized, nil).Times(1)
 
-	mocks.manager.EXPECT().Ensure(
-		namespace.System, chart.WebhookChartName, chart.WebhookChartName, "", gomock.Any(), gomock.Any(), true, "",
-	).DoAndReturn(func(_, _, _, _, _ string, values map[string]interface{}, _ bool, _ string) error {
+	mocks.manager.EXPECT().EnsureEmbedded(
+		namespace.System, chart.WebhookChartName, chart.WebhookChartName, gomock.Any(), gomock.Any(), true, "",
+	).DoAndReturn(func(_, _, _, _ string, values map[string]interface{}, _ bool, _ string) error {
 		// the rancher-config ConfigMap is merged in last, so it must win over both the chart
 		// default and the WebhookDeploymentCustomization value.
 		require.Equal(t, float64(7), values["replicaCount"])
@@ -271,7 +258,7 @@ func TestOnRepo_ConfigMapValuesWinOverWebhookDeploymentCustomization(t *testing.
 	})
 
 	h := mocks.Handler()
-	_, err := h.onRepo("", repo)
+	_, err := h.onCluster("", localCluster)
 	require.NoError(t, err)
 }
 
@@ -286,16 +273,16 @@ func TestOnRepo_PriorityClassNotFoundIsNotFatal(t *testing.T) {
 	mocks.clusterCache.EXPECT().Get("local").Return(localCluster, nil).Times(2)
 	mocks.clusters.EXPECT().UpdateStatus(gomock.Any()).Return(localCluster, nil).Times(1)
 
-	mocks.manager.EXPECT().Ensure(
-		namespace.System, chart.WebhookChartName, chart.WebhookChartName, "", gomock.Any(), gomock.Any(), true, "",
-	).DoAndReturn(func(_, _, _, _, _ string, values map[string]interface{}, _ bool, _ string) error {
+	mocks.manager.EXPECT().EnsureEmbedded(
+		namespace.System, chart.WebhookChartName, chart.WebhookChartName, gomock.Any(), gomock.Any(), true, "",
+	).DoAndReturn(func(_, _, _, _ string, values map[string]interface{}, _ bool, _ string) error {
 		_, ok := values["priorityClassName"]
 		require.False(t, ok, "priorityClassName should be absent, not zero-valued, when the ConfigMap lookup 404s")
 		return nil
 	})
 
 	h := mocks.Handler()
-	_, err := h.onRepo("", repo)
+	_, err := h.onCluster("", localCluster)
 	require.NoError(t, err)
 }
 
@@ -319,12 +306,12 @@ func TestOnRepo_EnsureErrorIsPropagated(t *testing.T) {
 	mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).
 		Return(priorityConfig, nil).AnyTimes()
 	mocks.clusterCache.EXPECT().Get("local").Return(localCluster, nil).AnyTimes()
-	mocks.manager.EXPECT().Ensure(
-		namespace.System, chart.WebhookChartName, chart.WebhookChartName, "", gomock.Any(), gomock.Any(), true, "",
+	mocks.manager.EXPECT().EnsureEmbedded(
+		namespace.System, chart.WebhookChartName, chart.WebhookChartName, gomock.Any(), gomock.Any(), true, "",
 	).Return(errors.New("ensure failed"))
 
 	h := mocks.Handler()
-	_, err := h.onRepo("", repo)
+	_, err := h.onCluster("", localCluster)
 	require.Error(t, err)
 }
 
@@ -338,13 +325,13 @@ func TestOnRepo_UpdateAppliedCustomizationErrorDoesNotFailInstall(t *testing.T) 
 	mocks.clusterCache.EXPECT().Get("local").Return(localCluster, nil).Times(2)
 	mocks.clusters.EXPECT().UpdateStatus(gomock.Any()).
 		Return(nil, errors.New("boom")).Times(1)
-	mocks.manager.EXPECT().Ensure(
-		namespace.System, chart.WebhookChartName, chart.WebhookChartName, "", gomock.Any(), gomock.Any(), true, "",
+	mocks.manager.EXPECT().EnsureEmbedded(
+		namespace.System, chart.WebhookChartName, chart.WebhookChartName, gomock.Any(), gomock.Any(), true, "",
 	).Return(nil)
 
 	h := mocks.Handler()
 	// Status update failure is logged, not returned — chart install already succeeded.
-	_, err := h.onRepo("", repo)
+	_, err := h.onCluster("", localCluster)
 	require.NoError(t, err)
 }
 
@@ -405,9 +392,9 @@ func TestOnRepo_ImagePullSecrets(t *testing.T) {
 			mocks.clusterCache.EXPECT().Get("local").Return(localCluster, nil).Times(2)
 			mocks.clusters.EXPECT().UpdateStatus(gomock.Any()).Return(localCluster, nil).Times(1)
 
-			mocks.manager.EXPECT().Ensure(
-				namespace.System, chart.WebhookChartName, chart.WebhookChartName, "", gomock.Any(), gomock.Any(), true, gomock.Any(),
-			).DoAndReturn(func(_, _, _, _, _ string, values map[string]interface{}, _ bool, _ string) error {
+			mocks.manager.EXPECT().EnsureEmbedded(
+				namespace.System, chart.WebhookChartName, chart.WebhookChartName, gomock.Any(), gomock.Any(), true, gomock.Any(),
+			).DoAndReturn(func(_, _, _, _ string, values map[string]interface{}, _ bool, _ string) error {
 				global, ok := values["global"].(map[string]interface{})
 				require.True(t, ok, "expected global values map")
 				cattle, ok := global["cattle"].(map[string]interface{})
@@ -420,69 +407,28 @@ func TestOnRepo_ImagePullSecrets(t *testing.T) {
 
 			h := mocks.Handler()
 			h.registryOverride = tt.registryOverride
-			_, err := h.onRepo("", repo)
+			_, err := h.onCluster("", localCluster)
 			require.NoError(t, err)
 		})
 	}
 }
 
-func TestOnCluster_EnqueuesOnWebhookCustomizationDrift(t *testing.T) {
-	tests := []struct {
-		name        string
-		cluster     *v3.Cluster
-		wantEnqueue bool
-	}{
-		{name: "nil cluster", cluster: nil, wantEnqueue: false},
-		{
-			name: "non-local cluster ignored",
-			cluster: &v3.Cluster{
-				ObjectMeta: metav1.ObjectMeta{Name: "downstream-1"},
-				Spec: v3.ClusterSpec{ClusterSpecBase: v3.ClusterSpecBase{
-					WebhookDeploymentCustomization: &v3.WebhookDeploymentCustomization{},
-				}},
-			},
-			wantEnqueue: false,
-		},
-		{
-			name: "deleted local cluster ignored",
-			cluster: &v3.Cluster{
-				ObjectMeta: metav1.ObjectMeta{Name: "local", DeletionTimestamp: &metav1.Time{Time: time.Now()}},
-				Spec: v3.ClusterSpec{ClusterSpecBase: v3.ClusterSpecBase{
-					WebhookDeploymentCustomization: &v3.WebhookDeploymentCustomization{},
-				}},
-			},
-			wantEnqueue: false,
-		},
-		{
-			name: "local cluster with no drift",
-			cluster: &v3.Cluster{
-				ObjectMeta: metav1.ObjectMeta{Name: "local"},
-			},
-			wantEnqueue: false,
-		},
-		{
-			name: "local cluster with spec/status drift",
-			cluster: &v3.Cluster{
-				ObjectMeta: metav1.ObjectMeta{Name: "local"},
-				Spec: v3.ClusterSpec{ClusterSpecBase: v3.ClusterSpecBase{
-					WebhookDeploymentCustomization: &v3.WebhookDeploymentCustomization{},
-				}},
-			},
-			wantEnqueue: true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			mocks := newTestMocks(t)
-			if tt.wantEnqueue {
-				mocks.clusterRepo.EXPECT().EnqueueAfter(repoName, 2*time.Second).Times(1)
-			}
-			h := mocks.Handler()
-			_, err := h.onCluster("", tt.cluster)
-			require.NoError(t, err)
+func TestOnCluster_Install_RegistryOverrideKeepsImageOutOfValuesOtherwise(t *testing.T) {
+	// Without a registry override the image is not part of the values Rancher passes: it is in the chart. Values of
+	// this version would otherwise stay in the release when rolling back to an older Rancher.
+	mocks := newTestMocks(t)
+	_ = settings.SystemDefaultRegistry.Set("")
+	features.MCMAgent.Set(false)
+	mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(nil, apierrors.NewNotFound(schema.GroupResource{}, "x")).AnyTimes()
+	mocks.clusterCache.EXPECT().Get("local").Return(localCluster, nil).Times(2)
+	mocks.clusters.EXPECT().UpdateStatus(gomock.Any()).Return(localCluster, nil).Times(1)
+	mocks.manager.EXPECT().EnsureEmbedded(namespace.System, chart.WebhookChartName, chart.WebhookChartName, testChartVersion, gomock.Any(), true, "").
+		DoAndReturn(func(_, _, _, _ string, values map[string]interface{}, _ bool, _ string) error {
+			require.NotContains(t, values, "image")
+			return nil
 		})
-	}
+	_, err := mocks.Handler().onCluster("", localCluster)
+	require.NoError(t, err)
 }
 
 func TestRelatedSettings(t *testing.T) {
@@ -491,19 +437,17 @@ func TestRelatedSettings(t *testing.T) {
 		obj     runtime.Object
 		wantKey bool
 	}{
-		{name: "watched setting: rancher-webhook-version", obj: &v3.Setting{ObjectMeta: metav1.ObjectMeta{Name: settings.RancherWebhookVersion.Name}}, wantKey: true},
 		{name: "watched setting: system-default-registry", obj: &v3.Setting{ObjectMeta: metav1.ObjectMeta{Name: settings.SystemDefaultRegistry.Name}}, wantKey: true},
 		{name: "watched setting: system-default-registry-pull-secrets", obj: &v3.Setting{ObjectMeta: metav1.ObjectMeta{Name: settings.SystemDefaultRegistryPullSecrets.Name}}, wantKey: true},
 		{name: "unwatched setting", obj: &v3.Setting{ObjectMeta: metav1.ObjectMeta{Name: "some-other-setting"}}, wantKey: false},
 		{name: "non-setting object", obj: &v3.Cluster{ObjectMeta: metav1.ObjectMeta{Name: "local"}}, wantKey: false},
 	}
-	wantKeys := []relatedresource.Key{{Name: repoName}}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			keys, err := relatedSettings("", "", tt.obj)
 			require.NoError(t, err)
 			if tt.wantKey {
-				require.Equal(t, wantKeys, keys)
+				require.Equal(t, []relatedresource.Key{{Name: "local"}}, keys)
 			} else {
 				require.Nil(t, keys)
 			}
@@ -514,77 +458,9 @@ func TestRelatedSettings(t *testing.T) {
 func TestRelatedFeatures(t *testing.T) {
 	keys, err := relatedFeatures("", "", &v3.Feature{ObjectMeta: metav1.ObjectMeta{Name: "mcm"}})
 	require.NoError(t, err)
-	require.Equal(t, []relatedresource.Key{{Name: repoName}}, keys)
+	require.Equal(t, []relatedresource.Key{{Name: "local"}}, keys)
 
 	keys, err = relatedFeatures("", "", &v3.Cluster{ObjectMeta: metav1.ObjectMeta{Name: "local"}})
 	require.NoError(t, err)
 	require.Nil(t, keys)
-}
-
-func TestEnsureChart_Embedded(t *testing.T) {
-	mocks := newTestMocks(t)
-	_ = settings.SystemDefaultRegistry.Set("")
-	originalImage := settings.RancherWebhookImage.Get()
-	_ = settings.RancherWebhookImage.Set("registry.example.com:5000/rancher/rancher-webhook:v2.17.0")
-	t.Cleanup(func() { _ = settings.RancherWebhookImage.Set(originalImage) })
-	features.MCM.Set(true)
-	features.MCMAgent.Set(false)
-
-	mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(nil, apierrors.NewNotFound(schema.GroupResource{}, "x")).AnyTimes()
-	mocks.clusterCache.EXPECT().Get("local").Return(localCluster, nil).Times(2)
-	mocks.clusters.EXPECT().UpdateStatus(gomock.Any()).Return(localCluster, nil).Times(1)
-
-	// the version comes from the embedded chart, not from the rancher-webhook-version setting, and Ensure
-	// (rancher-charts) is never called: gomock fails on the unexpected call.
-	mocks.manager.EXPECT().EnsureEmbedded(
-		namespace.System, chart.WebhookChartName, chart.WebhookChartName, "2.17.0",
-		gomock.Cond(func(v map[string]interface{}) bool {
-			image, _ := v["image"].(map[string]interface{})
-			return image["repository"] == "registry.example.com:5000/rancher/rancher-webhook" && image["tag"] == "v2.17.0"
-		}),
-		true, "",
-	).Return(nil)
-
-	h := mocks.Handler()
-	h.embeddedVersion = "2.17.0"
-	_, err := h.onLocalCluster("", localCluster)
-	require.NoError(t, err)
-}
-
-func TestOnLocalCluster_IgnoresOtherClusters(t *testing.T) {
-	mocks := newTestMocks(t)
-	h := mocks.Handler()
-	h.embeddedVersion = "2.17.0"
-
-	// no expectations: any call fails the test
-	_, err := h.onLocalCluster("", &v3.Cluster{ObjectMeta: metav1.ObjectMeta{Name: "c-m-1234"}})
-	require.NoError(t, err)
-	_, err = h.onLocalCluster("", nil)
-	require.NoError(t, err)
-}
-
-func TestSplitImage(t *testing.T) {
-	for in, want := range map[string][2]string{
-		"rancher/rancher-webhook:v2.17.0":                    {"rancher/rancher-webhook", "v2.17.0"},
-		"registry:5000/rancher/rancher-webhook:v2.17.0-head": {"registry:5000/rancher/rancher-webhook", "v2.17.0-head"},
-		"registry:5000/rancher/rancher-webhook":              {"registry:5000/rancher/rancher-webhook", ""},
-		"rancher/rancher-webhook":                            {"rancher/rancher-webhook", ""},
-	} {
-		repo, tag := splitImage(in)
-		require.Equal(t, want, [2]string{repo, tag}, in)
-	}
-}
-
-func TestRelatedLocal(t *testing.T) {
-	keys, err := relatedSettingsLocal("", "", &v3.Setting{ObjectMeta: metav1.ObjectMeta{Name: settings.RancherWebhookImage.Name}})
-	require.NoError(t, err)
-	require.Equal(t, []relatedresource.Key{{Name: "local"}}, keys)
-
-	keys, err = relatedSettingsLocal("", "", &v3.Setting{ObjectMeta: metav1.ObjectMeta{Name: "unrelated"}})
-	require.NoError(t, err)
-	require.Empty(t, keys)
-
-	keys, err = relatedFeaturesLocal("", "", &v3.Feature{ObjectMeta: metav1.ObjectMeta{Name: "mcm"}})
-	require.NoError(t, err)
-	require.Equal(t, []relatedresource.Key{{Name: "local"}}, keys)
 }

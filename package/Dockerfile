@@ -104,12 +104,9 @@ COPY --from=images /src/k3s-airgap-images.tar /k3s-airgap-images.tar
 # Download system charts for embedding
 FROM --platform=$BUILDPLATFORM go-builder AS systemcharts
 ARG TARGETARCH
-ARG VERSION
 WORKDIR /src
 COPY hack/systemcharts/* build.yaml /src/
-# Charts that live in this repository are packaged with version/appVersion taken from the Rancher version.
-COPY pkg/webhook/chart /src/charts/rancher-webhook
-RUN --mount=type=cache,target=/root/.cache,id=rancher go run . --build-yaml build.yaml --output-dir /systemcharts --version "${VERSION}" --local-chart /src/charts/rancher-webhook
+RUN --mount=type=cache,target=/root/.cache,id=rancher go run ./main.go --build-yaml build.yaml --output-dir /systemcharts
 
 # rancher-build is an intermediate target to build Rancher's go binaries.
 # go mod dependencies are early loaded, to optimize caching

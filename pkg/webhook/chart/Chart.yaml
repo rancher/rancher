@@ -15,4 +15,4 @@ annotations:
   catalog.cattle.io/managed: "true"
   helm.sh/images: |
     - name: rancher-webhook
-      image: rancher/rancher-webhook:%APP_VERSION%
+      image: %IMAGE%

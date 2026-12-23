@@ -24,19 +24,7 @@ import (
 var (
 	buildYamlPath = flag.String("build-yaml", "", "path to build yaml")
 	outputDir     = flag.String("output-dir", "", "path to output directory")
-	version       = flag.String("version", "", "Rancher version (image tag), used for charts built from this repository, see --local-chart")
-	localCharts   stringList
 )
-
-// stringList is a repeatable string flag.
-type stringList []string
-
-func (l *stringList) String() string     { return strings.Join(*l, ",") }
-func (l *stringList) Set(v string) error { *l = append(*l, v); return nil }
-
-func init() {
-	flag.Var(&localCharts, "local-chart", "directory of a chart that lives in this repository, to embed too. Chart.yaml must carry the 0.0.0-VERSION and %APP_VERSION% placeholders, substituted from --version. Can be repeated")
-}
 
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -54,10 +42,6 @@ func run(ctx context.Context) error {
 	}
 	if *outputDir == "" {
 		return fmt.Errorf("--output-dir flag is required")
-	}
-
-	if len(localCharts) > 0 && *version == "" {
-		return fmt.Errorf("--version flag is required with --local-chart")
 	}
 
 	buildInfo, err := loadBuildYaml(*buildYamlPath)
@@ -105,14 +89,6 @@ func run(ctx context.Context) error {
 		if err := downloadChart(chartDownloader, chartsBranch, chart.URLs[0], *outputDir); err != nil {
 			return fmt.Errorf("downloading chart %s-%s: %w", chart.Name, chart.Version, err)
 		}
-	}
-
-	for _, dir := range localCharts {
-		p, err := packageLocalChart(dir, *version, *outputDir)
-		if err != nil {
-			return fmt.Errorf("packaging local chart %s: %w", dir, err)
-		}
-		fmt.Printf("local chart packaged to %s...\n", p)
 	}
 
 	return nil

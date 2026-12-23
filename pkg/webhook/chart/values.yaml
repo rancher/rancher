@@ -1,6 +1,6 @@
 image:
   repository: rancher/rancher-webhook
-  # tag defaults to the appVersion of the chart, which is the image tag of this Rancher build
+  # repository and tag are replaced when Rancher packages the chart, by the image of this Rancher build
   tag: ""
   imagePullPolicy: IfNotPresent
 
