@@ -335,7 +335,7 @@ func installer(cluster *provv1.Cluster, secretName string) []runtime.Object {
 			},
 			Upgrade: &upgradev1.ContainerSpec{
 				Image: image.ResolveWithCluster(upgradeImage[0], cluster),
-				Env:   env,
+				Envs:  env,
 				EnvFrom: []corev1.EnvFromSource{{
 					SecretRef: &corev1.SecretEnvSource{
 						Name: secretName,
@@ -440,7 +440,7 @@ func winsUpgradePlan(cluster *provv1.Cluster, env []corev1.EnvVar, secretName st
 			ServiceAccountName: SystemAgentUpgrader,
 			Upgrade: &upgradev1.ContainerSpec{
 				Image: image.ResolveWithCluster(winsUpgradeImage[0], cluster),
-				Env:   env,
+				Envs:  env,
 				SecurityContext: &corev1.SecurityContext{
 					WindowsOptions: &corev1.WindowsSecurityContextOptions{
 						HostProcess:   new(true),

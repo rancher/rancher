@@ -946,13 +946,23 @@ func (h *handler) uninstallComplete(clusterCtx *config.UserContext, rolloutID st
 	return true, "", nil
 }
 
+// planCondition returns the plan condition of the given type, if present.
+func planCondition(plan *upgradev1.Plan, condType upgradev1.PlanConditionType) (upgradev1.PlanCondition, bool) {
+	for _, c := range plan.Status.Conditions {
+		if c.Type == condType {
+			return c, true
+		}
+	}
+	return upgradev1.PlanCondition{}, false
+}
+
 func uninstallPlanReady(plan *upgradev1.Plan, rolloutID string, nodes []corev1.Node) (bool, string) {
-	uninstallValue, uninstallCount := envVarValue(plan.Spec.Upgrade.Env, "UNINSTALL")
+	uninstallValue, uninstallCount := envVarValue(plan.Spec.Upgrade.Envs, "UNINSTALL")
 	if uninstallCount != 1 || uninstallValue != "true" {
 		return false, "UNINSTALL=true env not observed exactly once"
 	}
 
-	runIDValue, runIDCount := envVarValue(plan.Spec.Upgrade.Env, systemAgentUpgraderRunIDEnvName)
+	runIDValue, runIDCount := envVarValue(plan.Spec.Upgrade.Envs, systemAgentUpgraderRunIDEnvName)
 	if runIDCount != 1 || runIDValue != rolloutID {
 		return false, fmt.Sprintf("%s=%s env not observed exactly once", systemAgentUpgraderRunIDEnvName, rolloutID)
 	}
@@ -978,10 +988,11 @@ func uninstallPlanReady(plan *upgradev1.Plan, rolloutID string, nodes []corev1.N
 		}
 	}
 
-	if !upgradev1.PlanComplete.IsTrue(plan) {
-		msg := upgradev1.PlanComplete.GetMessage(plan)
+	completeCond, completeFound := planCondition(plan, upgradev1.PlanComplete)
+	if !completeFound || completeCond.Status != corev1.ConditionTrue {
+		msg := completeCond.Message
 		if msg == "" {
-			msg = upgradev1.PlanComplete.GetReason(plan)
+			msg = completeCond.Reason
 		}
 		if msg == "" {
 			msg = "plan not complete yet"
@@ -1315,7 +1326,7 @@ func linuxUpgradePlan(cluster *apimgmtv3.Cluster, env []corev1.EnvVar, pullSecre
 			},
 			Upgrade: &upgradev1.ContainerSpec{
 				Image: image.ResolveWithCluster(upgradeImage[0], cluster),
-				Env:   env,
+				Envs:  env,
 				EnvFrom: []corev1.EnvFromSource{{
 					SecretRef: &corev1.SecretEnvSource{
 						LocalObjectReference: corev1.LocalObjectReference{
@@ -1402,7 +1413,7 @@ func winsUpgradePlan(cluster *apimgmtv3.Cluster, env []corev1.EnvVar, pullSecret
 			ImagePullSecrets:   pullSecrets,
 			Upgrade: &upgradev1.ContainerSpec{
 				Image: image.ResolveWithCluster(winsUpgradeImage[0], cluster),
-				Env:   env,
+				Envs:  env,
 				SecurityContext: &corev1.SecurityContext{
 					WindowsOptions: &corev1.WindowsSecurityContextOptions{
 						HostProcess:   ptr.To(true),
