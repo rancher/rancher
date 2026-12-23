@@ -108,9 +108,10 @@ WORKDIR /src
 COPY hack/systemcharts/* build.yaml /src/
 RUN --mount=type=cache,target=/root/.cache,id=rancher go run ./main.go --build-yaml build.yaml --output-dir /systemcharts
 
-# rancher-build is an intermediate target to build Rancher's go binaries.
-# go mod dependencies are early loaded, to optimize caching
-FROM --platform=$BUILDPLATFORM go-builder AS rancher-build
+# rancher-deps is the base of the stages that build Go binaries from this repository (rancher-build, webhook-build). It
+# has the local replace directives of dependencies (godep-*) and the downloaded go mod dependencies, loaded early to
+# optimize caching.
+FROM --platform=$BUILDPLATFORM go-builder AS rancher-deps
 ARG BUILD_WORKDIR
 WORKDIR ${BUILD_WORKDIR}
 ARG GODEP_APISERVER_PATH
@@ -136,6 +137,8 @@ RUN --mount=type=cache,target=/root/.cache,id=rancher go mod download
 RUN --mount=type=cache,target=/root/.cache,id=rancher cd pkg/apis && go mod download
 RUN --mount=type=cache,target=/root/.cache,id=rancher cd pkg/client && go mod download
 
+# rancher-build is an intermediate target to build Rancher's go binaries.
+FROM rancher-deps AS rancher-build
 ARG VERSION
 ARG COMMIT
 ARG TAGS="embedded_systemcharts"
@@ -152,23 +155,18 @@ RUN --mount=type=cache,target=/root/.cache,id=rancher GOOS=$TARGETOS GOARCH=$TAR
 RUN --mount=type=cache,target=/root/.cache,id=rancher GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags "${TAGS}" -ldflags "-X main.VERSION=${VERSION} ${LINKFLAGS}" ${GCFLAGS:+-gcflags "$GCFLAGS"} -o /app/agent ./cmd/agent
 
 # webhook-build builds the rancher-webhook binary. It is its own stage so that building the server does not build it, and
-# the other way around. It does not support local replace directives of dependencies (BUILD_SAFE_DIRS) as rancher-build does.
-FROM --platform=$BUILDPLATFORM go-builder AS webhook-build
-WORKDIR /src
-COPY go.mod go.sum ./
-COPY pkg/apis/go.mod pkg/apis/go.sum pkg/apis/
-COPY pkg/client/go.mod pkg/client/go.sum pkg/client/
-COPY pkg/plan/go.mod pkg/plan/go.sum pkg/plan/
-RUN --mount=type=cache,target=/root/.cache,id=rancher go mod download
+# the other way around. Like rancher-build, it supports local replace directives of dependencies.
+FROM rancher-deps AS webhook-build
 ARG VERSION
 ARG COMMIT
 ARG LINKFLAGS="-extldflags -static -s"
+ARG GCFLAGS
 ARG TARGETOS
 ARG TARGETARCH
 COPY cmd/ cmd/
 COPY internal/ internal/
 COPY pkg/ pkg/
-RUN --mount=type=cache,target=/root/.cache,id=rancher CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -ldflags "-X main.Version=${VERSION} -X main.GitCommit=${COMMIT} ${LINKFLAGS}" -o /app/webhook ./cmd/webhook
+RUN --mount=type=cache,target=/root/.cache,id=rancher CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -ldflags "-X main.Version=${VERSION} -X main.GitCommit=${COMMIT} ${LINKFLAGS}" ${GCFLAGS:+-gcflags "$GCFLAGS"} -o /app/webhook ./cmd/webhook
 
 # Output just the server binary
 FROM scratch AS server-binary
