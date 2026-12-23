@@ -553,6 +553,7 @@ func (c Command) renderArgs() ([]string, error) {
 	delete(dataMap, "projectId")
 	delete(dataMap, "operationTolerations")
 	delete(dataMap, "automaticCPTolerations")
+	delete(dataMap, "unsetRepoLabel")
 	if v, ok := dataMap["disableOpenAPIValidation"]; ok {
 		delete(dataMap, "disableOpenAPIValidation")
 		dataMap["disableOpenapiValidation"] = v
