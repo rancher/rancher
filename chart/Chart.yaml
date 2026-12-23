@@ -33,4 +33,4 @@ annotations:
       image: rancher/wins:v0.16.1
       os: windows
     - name: machine
-      image: rancher/machine:v0.15.0-rancher147-rc.1
+      image: teja57483/machine:v0.0.3
