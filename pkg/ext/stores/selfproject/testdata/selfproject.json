@@ -1,0 +1,32 @@
+{
+  "kind": "SelfProject",
+  "apiVersion": "ext.cattle.io/v1",
+  "metadata": {
+    "name": "p-full",
+    "namespace": "c-full",
+    "uid": "uid-p-full",
+    "resourceVersion": "43",
+    "creationTimestamp": "2026-11-02T10:00:00Z",
+    "labels": {
+      "authz.management.cattle.io/default-project": "true"
+    }
+  },
+  "spec": {
+    "displayName": "Default",
+    "description": "Default project",
+    "clusterName": "c-full"
+  },
+  "status": {
+    "backingNamespace": "p-full",
+    "conditions": [
+      {
+        "type": "BackingNamespaceCreated",
+        "status": "True"
+      }
+    ],
+    "summary": {
+      "state": "active",
+      "message": "Resource is current"
+    }
+  }
+}

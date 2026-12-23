@@ -27,6 +27,7 @@ import (
 	"github.com/rancher/rancher/pkg/auth/providers/local/pbkdf2"
 	"github.com/rancher/rancher/pkg/auth/providers/scim"
 	"github.com/rancher/rancher/pkg/auth/requests"
+	"github.com/rancher/rancher/pkg/clustermanager"
 	"github.com/rancher/rancher/pkg/clusterrouter"
 	auditlogcontroller "github.com/rancher/rancher/pkg/controllers/auditlog/auditpolicy"
 	"github.com/rancher/rancher/pkg/controllers/dashboard"
@@ -41,6 +42,7 @@ import (
 	dashboardcrds "github.com/rancher/rancher/pkg/crds/dashboard"
 	dashboarddata "github.com/rancher/rancher/pkg/data/dashboard"
 	"github.com/rancher/rancher/pkg/ext"
+	extstores "github.com/rancher/rancher/pkg/ext/stores"
 	"github.com/rancher/rancher/pkg/features"
 	"github.com/rancher/rancher/pkg/generated/controllers/auditlog.cattle.io"
 	mgmntv3 "github.com/rancher/rancher/pkg/generated/norman/management.cattle.io/v3"
@@ -190,7 +192,10 @@ func New(ctx context.Context, clientConfg clientcmd.ClientConfig, opts *Options)
 		}
 	}
 
-	wranglerContext.MultiClusterManager = newMCM(wranglerContext, opts)
+	// The cluster manager is created when multi-cluster management starts, after the ext stores
+	// that read it are installed.
+	clusterManagers := &clustermanager.Holder{}
+	wranglerContext.MultiClusterManager = newMCM(wranglerContext, opts, clusterManagers)
 
 	// Initialize Features as early as possible
 	if err := dashboardcrds.CreateFeatureCRD(ctx, restConfig); err != nil {
@@ -281,6 +286,7 @@ func New(ctx context.Context, clientConfg clientcmd.ClientConfig, opts *Options)
 	}
 
 	extensionOpts := ext.DefaultOptions()
+	extensionOpts.ClusterManager = clusterManagers
 
 	extensionAPIServer, err := ext.NewExtensionAPIServer(ctx, wranglerContext, extensionOpts)
 	if err != nil {
@@ -295,20 +301,11 @@ func New(ctx context.Context, clientConfg clientcmd.ClientConfig, opts *Options)
 	}
 
 	gcInterval, gcKeepCount := getSQLCacheGCValues(wranglerContext)
-	steve, err := steveserver.New(ctx, restConfig, &steveserver.Options{
-		ServerVersion:   settings.ServerVersion.Get(),
-		Controllers:     steveControllers,
-		AccessSetLookup: wranglerContext.ASL,
-		AuthMiddleware:  steveauth.ExistingContext,
-		Next:            ui.New(wranglerContext.Mgmt.Preference().Cache(), wranglerContext.Core.Secret().Cache()),
-		ClusterRegistry: opts.ClusterRegistry,
-		SQLCacheFactoryOptions: factory.CacheFactoryOptions{
+	steve, err := steveserver.New(ctx, restConfig, steveOptions(wranglerContext, opts, steveControllers,
+		extensionAPIServer, skipWaitForExtensionAPIServer, factory.CacheFactoryOptions{
 			GCInterval:  gcInterval,
 			GCKeepCount: gcKeepCount,
-		},
-		ExtensionAPIServer:            extensionAPIServer,
-		SkipWaitForExtensionAPIServer: skipWaitForExtensionAPIServer,
-	})
+		}))
 	if err != nil {
 		return nil, err
 	}
@@ -426,6 +423,25 @@ func New(ctx context.Context, clientConfg clientcmd.ClientConfig, opts *Options)
 		aggregationRegistrationTimeout: opts.AggregationRegistrationTimeout,
 		kubeAggregationReadyChan:       kubeAggregationReadyChan,
 	}, nil
+}
+
+// steveOptions returns the options of the Steve server. Steve builds no schemas for the group
+// resources in SteveExcludedGroupResources.
+func steveOptions(wranglerContext *wrangler.Context, opts *Options, controllers *steveserver.Controllers,
+	extensionAPIServer steveserver.ExtensionAPIServer, skipWaitForExtensionAPIServer bool,
+	cacheOptions factory.CacheFactoryOptions) *steveserver.Options {
+	return &steveserver.Options{
+		ServerVersion:                 settings.ServerVersion.Get(),
+		Controllers:                   controllers,
+		AccessSetLookup:               wranglerContext.ASL,
+		AuthMiddleware:                steveauth.ExistingContext,
+		Next:                          ui.New(wranglerContext.Mgmt.Preference().Cache(), wranglerContext.Core.Secret().Cache()),
+		ClusterRegistry:               opts.ClusterRegistry,
+		SQLCacheFactoryOptions:        cacheOptions,
+		ExtensionAPIServer:            extensionAPIServer,
+		SkipWaitForExtensionAPIServer: skipWaitForExtensionAPIServer,
+		ExcludedGroupResources:        extstores.SteveExcludedGroupResources,
+	}
 }
 
 // settings aren't initialized yet so we need to use the regular client.
@@ -661,7 +677,7 @@ func (r *Rancher) startAggregation(ctx context.Context) {
 	aggregation2.Watch(ctx, r.Wrangler.Core.Secret(), namespace.System, "stv-aggregation", r.Handler)
 }
 
-func newMCM(wrangler *wrangler.Context, opts *Options) wrangler.MultiClusterManager {
+func newMCM(wrangler *wrangler.Context, opts *Options, clusterManagers *clustermanager.Holder) wrangler.MultiClusterManager {
 	return multiclustermanager.NewDeferredServer(wrangler, &multiclustermanager.Options{
 		RemoveLocalCluster:  opts.AddLocal == "false",
 		LocalClusterEnabled: localClusterEnabled(opts),
@@ -669,6 +685,7 @@ func newMCM(wrangler *wrangler.Context, opts *Options) wrangler.MultiClusterMana
 		HTTPSListenPort:     opts.HTTPSListenPort,
 		Debug:               opts.Debug,
 		Trace:               opts.Trace,
+		ClusterManager:      clusterManagers,
 	})
 }
 
