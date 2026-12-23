@@ -7,8 +7,6 @@ const (
 
 	AliOperatorVersion = "111.0.0+up1.16.0-rc.3"
 
-	ChartAuditLogImage = "rancher/mirrored-bci-micro:16.0-23.2"
-
 	ChartDefaultBranch = "dev-v2.16"
 
 	ClusterAPIControllerImage = "rancher/cluster-api-controller:v1.14.4_turtles.3"
@@ -27,7 +25,7 @@ const (
 
 	GkeOperatorVersion = "111.0.1+up1.16.1-rc.2"
 
-	MachineProvisionImage = "rancher/machine:v0.15.0-rancher146"
+	MachineProvisionImage = "rancher/machine:v0.15.0-rancher147-rc.1"
 
 	PartnerChartDefaultBranch = "main"
 
@@ -35,7 +33,7 @@ const (
 
 	Rke2ChartDefaultBranch = "main"
 
-	SystemAgentVersion = "v0.16.0"
+	SystemAgentVersion = "v0.17.0-rc.2"
 
 	SystemUpgradeControllerVersion = "111.0.2"
 
@@ -43,5 +41,5 @@ const (
 
 	WebhookVersion = "112.0.0+up0.13.0-rc.12"
 
-	WinsAgentVersion = "v0.16.0"
+	WinsAgentVersion = "v0.16.1"
 )

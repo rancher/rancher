@@ -6,16 +6,19 @@ chartDefaultBranch: dev-v2.16
 partnerChartDefaultBranch: main
 rke2ChartDefaultBranch: main
 # Container tags
-chartAuditLogImage: rancher/mirrored-bci-micro:16.0-23.2
 defaultShellVersion: rancher/shell:v0.9.1-rc.2
 defaultSccOperatorImage: rancher/scc-operator:v0.5.5
 defaultKubeAPIAuthImage: rancher/kube-api-auth:v0.16.1-rc.0
 # Component versions (machine: the tag of its image) are synced into package/Dockerfile and Dockerfile.runtime by go generate
 # NOTE: go generate does not update the *_CHECKSUM* ENV lines next to those versions in package/Dockerfile.
 # The updatecli bump pipelines refresh them; when bumping by hand, update them too or the image build fails.
-machineProvisionImage: rancher/machine:v0.15.0-rancher146
-systemAgentVersion: v0.16.0
-winsAgentVersion: v0.16.0
+machineProvisionImage: rancher/machine:v0.15.0-rancher147-rc.1
+
+systemAgentVersion: v0.17.0-rc.2
+
+winsAgentVersion: v0.16.1
+
+
 # Charts Versions
 aksOperatorVersion: 111.0.1+up1.16.1-rc.2
 aliOperatorVersion: 111.0.0+up1.16.0-rc.3

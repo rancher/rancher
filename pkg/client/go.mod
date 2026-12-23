@@ -1,10 +1,10 @@
 module github.com/rancher/rancher/pkg/client
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/rancher/norman v0.10.2
-	k8s.io/apimachinery v0.37.3
+	k8s.io/apimachinery v0.37.4
 )
 
 require (

@@ -23,16 +23,16 @@
 #   - rancher-machine
 #   - Python 3.11 + tox (for validation/integration test suites)
 
-FROM registry.suse.com/bci/golang:1.27.4
+FROM registry.suse.com/bci/golang:1.27.5
 
 ARG RUNTIME_HOST_ARCH
 ENV HOST_ARCH=${RUNTIME_HOST_ARCH} ARCH=${RUNTIME_HOST_ARCH}
 # Managed by go generate from build.yaml (machineProvisionImage); do not edit.
-ENV CATTLE_MACHINE_VERSION=v0.15.0-rancher146
-ENV CATTLE_K3S_VERSION=v1.37.3+k3s1
+ENV CATTLE_MACHINE_VERSION=v0.15.0-rancher147-rc.1
+ENV CATTLE_K3S_VERSION=v1.37.4+k3s1
 
 # kontainer-driver-metadata branch to be set for specific branch other than dev/master, logic at rancher/rancher/pkg/settings/setting.go
-ENV CATTLE_KDM_BRANCH=dev-v2.16
+ENV CATTLE_KDM_BRANCH=dev-v2.17
 
 RUN zypper -n install gcc binutils glibc-devel-static ca-certificates git-core wget curl unzip tar vim less file xz gzip sed gawk iproute2 iptables jq skopeo
 # use containerd from k3s image, not from bci
@@ -55,7 +55,7 @@ RUN if [ "${ARCH}" == "amd64" ]; then \
     fi
 
 # Set up K3s: copy the necessary binaries from the K3s image.
-COPY --from=rancher/k3s:v1.37.3-k3s1 \
+COPY --from=rancher/k3s:v1.37.4-k3s1 \
     /bin/blkid \
     /bin/bandwidth \
     /bin/cni \

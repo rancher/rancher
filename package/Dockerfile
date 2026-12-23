@@ -21,7 +21,7 @@ ARG CHART_DEFAULT_BRANCH=dev-v2.16
 ARG PARTNER_CHART_DEFAULT_BRANCH=main
 ARG RKE2_CHART_DEFAULT_BRANCH=main
 # kontainer-driver-metadata branch to be set for specific branch other than dev/master, logic at rancher/rancher/pkg/settings/setting.go
-ARG CATTLE_KDM_BRANCH=dev-v2.16
+ARG CATTLE_KDM_BRANCH=dev-v2.17
 ARG VERSION=${VERSION}
 
 FROM --platform=$BUILDPLATFORM ${GODEP_APISERVER} AS godep-apiserver
@@ -46,6 +46,7 @@ RUN [ "$(grep '^VERSION=' /etc/os-release)" = "$(grep '^VERSION=' /chroot/etc/os
 # Packages used in both images
 RUN zypper refresh && \
     # Early install coreutils-single (smaller size), otherwise coreutils will be transitively installed
+    # `coreutils-single` installs `tail` (among other tools), which is needed by the audit-log sidecar container
     zypper --installroot /chroot -n in --no-recommends coreutils-single && \
     zypper --installroot /chroot -n in --no-recommends \
       catatonit curl util-linux ca-certificates findutils xz gzip tar gawk vim-small \
@@ -73,7 +74,7 @@ RUN zypper --installroot /chroot -n in --no-recommends \
     rm -rf /chroot/var/cache/zypp/* /chroot/var/log/zypp/* /chroot/tmp/* /chroot/var/tmp/* /chroot/usr/share/doc/packages/*
 
 
-FROM --platform=$BUILDPLATFORM registry.suse.com/rancher/appco-go:1.27.4 AS go-builder
+FROM --platform=$BUILDPLATFORM registry.suse.com/rancher/appco-go:1.27.5 AS go-builder
 ARG CGO_ENABLED=0
 ENV CGO_ENABLED=$CGO_ENABLED
 ENV GOMODCACHE=/root/.cache/go/modcache
@@ -89,7 +90,7 @@ RUN mkdir -p /var/lib/rancher-data/driver-metadata && \
 FROM --platform=$BUILDPLATFORM go-builder AS images
 ARG TARGETARCH
 WORKDIR /src
-ENV CATTLE_K3S_VERSION=v1.37.3+k3s1
+ENV CATTLE_K3S_VERSION=v1.37.4+k3s1
 COPY hack/airgap/go.mod hack/airgap/go.sum /src/
 RUN --mount=type=cache,target=/root/.cache,id=rancher go mod download
 COPY hack/airgap/ /src/
@@ -99,6 +100,13 @@ RUN ./export-images -arch ${TARGETARCH} -k3s-version ${CATTLE_K3S_VERSION} -outp
 # Output just k3s images
 FROM scratch AS k3s-images
 COPY --from=images /src/k3s-airgap-images.tar /k3s-airgap-images.tar
+
+# Download system charts for embedding
+FROM --platform=$BUILDPLATFORM go-builder AS systemcharts
+ARG TARGETARCH
+WORKDIR /src
+COPY hack/systemcharts/* build.yaml /src/
+RUN --mount=type=cache,target=/root/.cache,id=rancher go run ./main.go --build-yaml build.yaml --output-dir /systemcharts
 
 # rancher-build is an intermediate target to build Rancher's go binaries.
 # go mod dependencies are early loaded, to optimize caching
@@ -130,7 +138,7 @@ RUN --mount=type=cache,target=/root/.cache,id=rancher cd pkg/client && go mod do
 
 ARG VERSION
 ARG COMMIT
-ARG TAGS="k8s"
+ARG TAGS="embedded_systemcharts"
 ARG LINKFLAGS="-extldflags -static -s"
 ARG GCFLAGS
 ARG TARGETOS
@@ -139,6 +147,7 @@ COPY cmd/ cmd/
 COPY internal/ internal/
 COPY pkg/ pkg/
 COPY main.go ./
+COPY --from=systemcharts /systemcharts/*.tgz pkg/catalogv2/system/embedded/
 RUN --mount=type=cache,target=/root/.cache,id=rancher GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags "${TAGS}" -ldflags "-X github.com/rancher/rancher/pkg/version.Version=${VERSION} -X github.com/rancher/rancher/pkg/version.GitCommit=${COMMIT} ${LINKFLAGS}" ${GCFLAGS:+-gcflags "$GCFLAGS"} -o /app/rancher
 RUN --mount=type=cache,target=/root/.cache,id=rancher GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags "${TAGS}" -ldflags "-X main.VERSION=${VERSION} ${LINKFLAGS}" ${GCFLAGS:+-gcflags "$GCFLAGS"} -o /app/agent ./cmd/agent
 
@@ -188,22 +197,22 @@ ENV CATTLE_PARTNER_CHART_DEFAULT_BRANCH=$PARTNER_CHART_DEFAULT_BRANCH
 ENV CATTLE_RKE2_CHART_DEFAULT_BRANCH=$RKE2_CHART_DEFAULT_BRANCH
 # Managed by go generate from build.yaml (machineProvisionImage); do not edit.
 # The CATTLE_MACHINE_CHECKSUM_* lines are NOT generated: updatecli refreshes them on bumps; edit by hand otherwise.
-ENV CATTLE_MACHINE_VERSION=v0.15.0-rancher146
-ENV CATTLE_MACHINE_CHECKSUM_amd64=51079f2a79086de0cbf146c4f55e8067cef4294ab5fd7762c81998ce7565216d
-ENV CATTLE_MACHINE_CHECKSUM_arm64=65de83f41cd5b204dc962261b235cd774057382f951a3a4d929b110020120f28
-ENV CATTLE_K3S_VERSION=v1.37.3+k3s1
+ENV CATTLE_MACHINE_VERSION=v0.15.0-rancher147-rc.1
+ENV CATTLE_MACHINE_CHECKSUM_amd64=0ef4f4d2b2ffa9119eec2052f8575b3a7d186da8a70c8db74f0a8d6342916e04
+ENV CATTLE_MACHINE_CHECKSUM_arm64=77a10eec9dfe0ebb1e95f5d5543c20dd4134039f9591f56b9a35ea3bc301d1b3
+ENV CATTLE_K3S_VERSION=v1.37.4+k3s1
 ENV CATTLE_MACHINE_PROVISION_IMAGE=rancher/machine:${CATTLE_MACHINE_VERSION}
 # For displaying Helm version in the UI only.
 ENV CATTLE_HELM_VERSION=v4.3.1
 # make sure the version number is consistent with the one at Line 100 of pkg/data/management/machinedriver_data.go
-ENV DOCKER_MACHINE_HARVESTER_VERSION=v1.1.1
-ENV DOCKER_MACHINE_HARVESTER_CHECKSUM_amd64=719ac4b604f2d75143e6d42e917209ff28db5bff06cb89d700ffd63d581cf341
-ENV DOCKER_MACHINE_HARVESTER_CHECKSUM_arm64=e47daaa358f744f1b456a80a6f0add84b9f3031323abae8afb86739ace426716
+ENV DOCKER_MACHINE_HARVESTER_VERSION=v1.1.4
+ENV DOCKER_MACHINE_HARVESTER_CHECKSUM_amd64=372c4d9796c65ee2e8ff07745aad6aa65528bcca8f47f83877cc9e9e83537526
+ENV DOCKER_MACHINE_HARVESTER_CHECKSUM_arm64=e6eb7d86bed45a8e6f9261ed4bc533457764fecf1c03353ac2611e875a3ac8a6
 ENV CATTLE_KDM_BRANCH=${CATTLE_KDM_BRANCH}
 # Managed by go generate from build.yaml (winsAgentVersion); do not edit.
 # The CATTLE_WINS_AGENT_CHECKSUM* lines are NOT generated: updatecli refreshes them on bumps; edit by hand otherwise.
-ENV CATTLE_WINS_AGENT_VERSION=v0.16.0
-ENV CATTLE_WINS_AGENT_CHECKSUM=33afeef656c745a3c9f9efc96a0690bd80adfaf2260e8ac04b13ba43e9b891a0
+ENV CATTLE_WINS_AGENT_VERSION=v0.16.1
+ENV CATTLE_WINS_AGENT_CHECKSUM=b887192aceaaa46d5bf675f71c981e2ab00bcb0d6675d1a1b9160a8a09e3f774
 ENV CATTLE_WINS_AGENT_CHECKSUM_install=551ab55e30f0fad203bedbee819662e198ba567f76cd0d31f71fc07dc309d45a
 ENV CATTLE_WINS_AGENT_CHECKSUM_uninstall=af543484cfd5c72556dedc677569e3eec5c537b011f9c96ca8974be6090869f7
 ENV CATTLE_WINS_AGENT_INSTALL_SCRIPT=https://raw.githubusercontent.com/rancher/wins/${CATTLE_WINS_AGENT_VERSION}/install.ps1
@@ -214,11 +223,11 @@ ENV CATTLE_CSI_PROXY_AGENT_CHECKSUM=e87a56f9317b73a6cce98a071b8482f27eae07e8bbd3
 # make sure the CATTLE_SYSTEM_AGENT_VERSION is consistent with tests/v2/codecoverage/package/Dockerfile
 # Managed by go generate from build.yaml (systemAgentVersion); do not edit.
 # The CATTLE_SYSTEM_AGENT_CHECKSUM_* lines are NOT generated: updatecli refreshes them on bumps; edit by hand otherwise.
-ENV CATTLE_SYSTEM_AGENT_VERSION=v0.16.0
-ENV CATTLE_SYSTEM_AGENT_CHECKSUM_amd64=586a1ba24e6bc14924c6e81384e6ce4e537819abedd8c76199fb4b5073e90f6c
-ENV CATTLE_SYSTEM_AGENT_CHECKSUM_arm64=b4271a8200381eaffaa24beca4192527334553e49923054c7f976852b92e1a70
-ENV CATTLE_SYSTEM_AGENT_CHECKSUM_install=8df0997866ffa6f913751e083fbebdad3e219238ab1fa5e8ab33cca095a6e834
-ENV CATTLE_SYSTEM_AGENT_CHECKSUM_uninstall=ded6af4d28ab396dadf3f7c5871aa06c723275f9d7a4ec2d50d0fad9f52988d3
+ENV CATTLE_SYSTEM_AGENT_VERSION=v0.17.0-rc.2
+ENV CATTLE_SYSTEM_AGENT_CHECKSUM_amd64=16a5edd8138f8eec02a618a4eb033130d8c5653a470c3a27faa87c40901c7150
+ENV CATTLE_SYSTEM_AGENT_CHECKSUM_arm64=092a98a34e69c5a88df3aec01d0b1a690bb3ade99bc3a85ab1f1200327c9e2da
+ENV CATTLE_SYSTEM_AGENT_CHECKSUM_install=6b882578730af52b16b1686651b25d390e07f359d457c543a393fb2a15db5e2f
+ENV CATTLE_SYSTEM_AGENT_CHECKSUM_uninstall=d25788dd77df198adcfa954f04cc6de6c9bf4c4247e03a9e2e5578a478ba51e3
 ENV CATTLE_SYSTEM_AGENT_DOWNLOAD_PREFIX=https://github.com/rancher/system-agent/releases/download
 ENV CATTLE_SYSTEM_AGENT_UPGRADE_IMAGE=rancher/system-agent:${CATTLE_SYSTEM_AGENT_VERSION}-suc
 ENV CATTLE_SYSTEM_AGENT_INSTALLER_IMAGE=rancher/system-agent-installer-
@@ -403,7 +412,7 @@ COPY --chown=root:root --chmod=0755 \
     --from=images /src/k3s-airgap-images.tar /var/lib/rancher/k3s/agent/images/
 #
 # Set up K3s: copy the necessary binaries from the K3s image.
-COPY --from=rancher/k3s:v1.37.3-k3s1 \
+COPY --from=rancher/k3s:v1.37.4-k3s1 \
     /bin/blkid \
     /bin/bandwidth \
     /bin/cni \
