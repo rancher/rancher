@@ -30,6 +30,11 @@ const (
 	defaultTagLine        = "  tag: \"\"\n"
 )
 
+// BuildVersion is the version of Rancher the chart and the webhook image belong to, when the binary is not the Rancher
+// server. The agent is built with it (-X) instead of pkg/version.Version, which also decides whether the embedded Rancher
+// runs its migrations ("dev" skips them): setting it in the agent would start running them downstream.
+var BuildVersion string
+
 var (
 	// semverRegexp is the official semver 2.0 regular expression.
 	semverRegexp  = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$`)

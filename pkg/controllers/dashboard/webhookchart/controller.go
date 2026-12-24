@@ -54,7 +54,11 @@ var watchedSettings = map[string]struct{}{
 func Register(ctx context.Context, wContext *wrangler.Context, registryOverride string) error {
 	// The chart is part of this repository and embedded in the binary: packaged here with the version of this build,
 	// which is the version of the chart and of its image.
-	name, version, tgz, err := webhook.Package(rancherversion.Version, os.Getenv(imageEnv))
+	rancherVersion := rancherversion.Version
+	if webhook.BuildVersion != "" {
+		rancherVersion = webhook.BuildVersion
+	}
+	name, version, tgz, err := webhook.Package(rancherVersion, os.Getenv(imageEnv))
 	if err != nil {
 		return fmt.Errorf("failed to package the %s chart: %w", chart.WebhookChartName, err)
 	}
