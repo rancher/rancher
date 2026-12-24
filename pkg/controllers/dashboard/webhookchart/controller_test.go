@@ -428,7 +428,7 @@ func TestOnRepo_ImagePullSecrets(t *testing.T) {
 	}
 }
 
-func TestOnCluster_Install_RegistryOverrideKeepsImageOutOfValuesOtherwise(t *testing.T) {
+func TestOnCluster_Install_ImageComesFromTheChartAndClearsLeftoverRepository(t *testing.T) {
 	// Without a registry override the image is not part of the values Rancher passes: it is in the chart. Values of
 	// this version would otherwise stay in the release when rolling back to an older Rancher.
 	mocks := newTestMocks(t)
@@ -439,7 +439,8 @@ func TestOnCluster_Install_RegistryOverrideKeepsImageOutOfValuesOtherwise(t *tes
 	mocks.clusters.EXPECT().UpdateStatus(gomock.Any()).Return(localCluster, nil).Times(1)
 	mocks.manager.EXPECT().EnsureEmbedded(namespace.System, chart.WebhookChartName, chart.WebhookChartName, testChartVersion, gomock.Any(), true, "").
 		DoAndReturn(func(_, _, _, _ string, values map[string]interface{}, _ bool, _ string) error {
-			require.NotContains(t, values, "image")
+			// only a clearing of a value an older build may have left in the release, never an image
+			require.Equal(t, map[string]interface{}{"repository": nil}, values["image"])
 			return nil
 		})
 	_, err := mocks.Handler().onCluster("", localCluster)

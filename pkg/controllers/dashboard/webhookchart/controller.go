@@ -139,6 +139,11 @@ func (h *handler) ensureChart() error {
 		},
 	}
 
+	// The image is part of the embedded chart. Releases created by builds that passed image.repository as a value
+	// (the systemcharts path used downstream until now always did) keep that value across upgrades, because the values
+	// are merged over the ones of the release: clear it, or it would win over the chart's image.
+	values["image"] = map[string]interface{}{"repository": nil}
+
 	var installImageOverride string
 	if h.registryOverride != "" {
 		installImageOverride = h.registryOverride + "/" + settings.ShellImage.Get()
