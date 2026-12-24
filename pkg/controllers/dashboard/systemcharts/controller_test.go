@@ -156,7 +156,7 @@ func Test_ChartInstallation(t *testing.T) {
 			name: "normal installation in downstream cluster",
 			setup: func(mocks testMocks) {
 				mocks.namespaceCtrl.EXPECT().Delete(operatorNamespace, nil).Return(nil)
-				mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(priorityConfig, nil).Times(6)
+				mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(priorityConfig, nil).Times(4)
 				mocks.clusterCache.EXPECT().Get("local").Return(localCuster, nil).AnyTimes()
 				mocks.deploymentCache.EXPECT().Get(namespace.System, sucDeploymentName).Return(sucDeployment, nil).Times(1)
 				mocks.planCache.EXPECT().List(namespace.System, managedPlanSelector).Return(nil, nil).Times(1)
@@ -167,39 +167,6 @@ func Test_ChartInstallation(t *testing.T) {
 				features.MCMAgent.Set(true)
 				features.ManagedSystemUpgradeController.Set(true)
 				_ = os.Setenv("CATTLE_SUC_APP_NAME_OVERRIDE", "")
-
-				// rancher-webhook
-				expectedValues := map[string]interface{}{
-					"priorityClassName": priorityClassName,
-					"capi":              nil,
-					"mcm": map[string]interface{}{
-						"enabled": features.MCM.Enabled(),
-					},
-					"global": map[string]interface{}{
-						"cattle": map[string]interface{}{
-							"systemDefaultRegistry": settings.SystemDefaultRegistry.Get(),
-							"imagePullSecrets":      ([]string)(nil),
-						},
-					},
-					"image": map[string]interface{}{
-						"repository": "rancher/rancher-webhook",
-					},
-					"replicaCount":        1,
-					"tolerations":         []interface{}{},
-					"affinity":            nil,
-					"resources":           map[string]interface{}{},
-					"podDisruptionBudget": map[string]interface{}{"enabled": false},
-				}
-				mocks.manager.EXPECT().Ensure(
-					namespace.System,
-					chart.WebhookChartName,
-					chart.WebhookChartName,
-					"",
-					"2.0.0",
-					expectedValues,
-					gomock.AssignableToTypeOf(false),
-					"",
-				).Return(nil)
 
 				// rancher-turtles
 				expectedTurtlesValues := map[string]interface{}{
@@ -278,7 +245,7 @@ func Test_ChartInstallation(t *testing.T) {
 			name: "normal installation in downstream cluster with system-upgrade-controller name override",
 			setup: func(mocks testMocks) {
 				mocks.namespaceCtrl.EXPECT().Delete(operatorNamespace, nil).Return(nil)
-				mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(priorityConfig, nil).Times(6)
+				mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(priorityConfig, nil).Times(4)
 				mocks.clusterCache.EXPECT().Get("local").Return(localCuster, nil).AnyTimes()
 				mocks.deploymentCache.EXPECT().Get(namespace.System, sucDeploymentName).Return(sucDeployment, nil).Times(1)
 				mocks.planCache.EXPECT().List(namespace.System, managedPlanSelector).Return(nil, nil).Times(1)
@@ -289,39 +256,6 @@ func Test_ChartInstallation(t *testing.T) {
 				features.MCMAgent.Set(true)
 				features.ManagedSystemUpgradeController.Set(true)
 				_ = os.Setenv("CATTLE_SUC_APP_NAME_OVERRIDE", sucAppNameOverride)
-
-				// rancher-webhook
-				expectedValues := map[string]interface{}{
-					"priorityClassName": priorityClassName,
-					"capi":              nil,
-					"mcm": map[string]interface{}{
-						"enabled": features.MCM.Enabled(),
-					},
-					"global": map[string]interface{}{
-						"cattle": map[string]interface{}{
-							"systemDefaultRegistry": settings.SystemDefaultRegistry.Get(),
-							"imagePullSecrets":      ([]string)(nil),
-						},
-					},
-					"image": map[string]interface{}{
-						"repository": "rancher/rancher-webhook",
-					},
-					"replicaCount":        1,
-					"tolerations":         []interface{}{},
-					"affinity":            nil,
-					"resources":           map[string]interface{}{},
-					"podDisruptionBudget": map[string]interface{}{"enabled": false},
-				}
-				mocks.manager.EXPECT().Ensure(
-					namespace.System,
-					chart.WebhookChartName,
-					chart.WebhookChartName,
-					"",
-					"2.0.0",
-					expectedValues,
-					gomock.AssignableToTypeOf(false),
-					"",
-				).Return(nil)
 
 				// rancher-turtles
 				expectedTurtlesValues := map[string]interface{}{
@@ -400,7 +334,7 @@ func Test_ChartInstallation(t *testing.T) {
 			name: "normal installation in downstream cluster with the system-upgrade-controller deployment from old Fleet Bundle",
 			setup: func(mocks testMocks) {
 				mocks.namespaceCtrl.EXPECT().Delete(operatorNamespace, nil).Return(nil)
-				mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(priorityConfig, nil).Times(4)
+				mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(priorityConfig, nil).Times(2)
 				mocks.clusterCache.EXPECT().Get("local").Return(localCuster, nil).AnyTimes()
 				mocks.deploymentCache.EXPECT().Get(namespace.System, sucDeploymentName).Return(sucDeploymentFromFleetBundle, nil).Times(1)
 				mocks.planCache.EXPECT().List(namespace.System, managedPlanSelector).Return(nil, nil).Times(1)
@@ -411,39 +345,6 @@ func Test_ChartInstallation(t *testing.T) {
 				features.MCMAgent.Set(true)
 				features.ManagedSystemUpgradeController.Set(true)
 				_ = os.Setenv("CATTLE_SUC_APP_NAME_OVERRIDE", "")
-
-				// rancher-webhook
-				expectedValues := map[string]interface{}{
-					"priorityClassName": priorityClassName,
-					"capi":              nil,
-					"mcm": map[string]interface{}{
-						"enabled": features.MCM.Enabled(),
-					},
-					"global": map[string]interface{}{
-						"cattle": map[string]interface{}{
-							"systemDefaultRegistry": settings.SystemDefaultRegistry.Get(),
-							"imagePullSecrets":      ([]string)(nil),
-						},
-					},
-					"image": map[string]interface{}{
-						"repository": "rancher/rancher-webhook",
-					},
-					"replicaCount":        1,
-					"tolerations":         []interface{}{},
-					"affinity":            nil,
-					"resources":           map[string]interface{}{},
-					"podDisruptionBudget": map[string]interface{}{"enabled": false},
-				}
-				mocks.manager.EXPECT().Ensure(
-					namespace.System,
-					chart.WebhookChartName,
-					chart.WebhookChartName,
-					"",
-					"2.0.0",
-					expectedValues,
-					gomock.AssignableToTypeOf(false),
-					"",
-				).Return(nil)
 
 				// rancher-turtles
 				expectedTurtlesValues := map[string]interface{}{
@@ -494,7 +395,7 @@ func Test_ChartInstallation(t *testing.T) {
 			name: "normal installation in downstream cluster without the system-upgrade-controller deployment",
 			setup: func(mocks testMocks) {
 				mocks.namespaceCtrl.EXPECT().Delete(operatorNamespace, nil).Return(nil)
-				mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(priorityConfig, nil).Times(4)
+				mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(priorityConfig, nil).Times(2)
 				mocks.clusterCache.EXPECT().Get("local").Return(localCuster, nil).AnyTimes()
 				mocks.deploymentCache.EXPECT().Get(namespace.System, sucDeploymentName).Return(nil, errTest).Times(1)
 				mocks.planCache.EXPECT().List(namespace.System, managedPlanSelector).Return(nil, nil).Times(1)
@@ -505,39 +406,6 @@ func Test_ChartInstallation(t *testing.T) {
 				features.MCMAgent.Set(true)
 				features.ManagedSystemUpgradeController.Set(true)
 				_ = os.Setenv("CATTLE_SUC_APP_NAME_OVERRIDE", "")
-
-				// rancher-webhook
-				expectedValues := map[string]interface{}{
-					"priorityClassName": priorityClassName,
-					"capi":              nil,
-					"mcm": map[string]interface{}{
-						"enabled": features.MCM.Enabled(),
-					},
-					"global": map[string]interface{}{
-						"cattle": map[string]interface{}{
-							"systemDefaultRegistry": settings.SystemDefaultRegistry.Get(),
-							"imagePullSecrets":      ([]string)(nil),
-						},
-					},
-					"image": map[string]interface{}{
-						"repository": "rancher/rancher-webhook",
-					},
-					"replicaCount":        1,
-					"tolerations":         []interface{}{},
-					"affinity":            nil,
-					"resources":           map[string]interface{}{},
-					"podDisruptionBudget": map[string]interface{}{"enabled": false},
-				}
-				mocks.manager.EXPECT().Ensure(
-					namespace.System,
-					chart.WebhookChartName,
-					chart.WebhookChartName,
-					"",
-					"2.0.0",
-					expectedValues,
-					gomock.AssignableToTypeOf(false),
-					"",
-				).Return(nil)
 
 				// rancher-turtles
 				expectedTurtlesValues := map[string]interface{}{
@@ -588,7 +456,7 @@ func Test_ChartInstallation(t *testing.T) {
 			name: "normal installation in downstream cluster with imported-cluster-version-management disabled and existing plans",
 			setup: func(mocks testMocks) {
 				mocks.namespaceCtrl.EXPECT().Delete(operatorNamespace, nil).Return(nil)
-				mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(priorityConfig, nil).Times(4)
+				mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(priorityConfig, nil).Times(2)
 				mocks.clusterCache.EXPECT().Get("local").Return(localCuster, nil).AnyTimes()
 				mocks.deploymentCache.EXPECT().Get(namespace.System, sucDeploymentName).Return(sucDeployment, nil).Times(1)
 				mocks.planCache.EXPECT().List(namespace.System, managedPlanSelector).Return(plans, nil).Times(1)
@@ -599,39 +467,6 @@ func Test_ChartInstallation(t *testing.T) {
 				features.MCMAgent.Set(true)
 				features.ManagedSystemUpgradeController.Set(false)
 				_ = os.Setenv("CATTLE_SUC_APP_NAME_OVERRIDE", "")
-
-				// rancher-webhook
-				expectedValues := map[string]interface{}{
-					"priorityClassName": priorityClassName,
-					"capi":              nil,
-					"mcm": map[string]interface{}{
-						"enabled": features.MCM.Enabled(),
-					},
-					"global": map[string]interface{}{
-						"cattle": map[string]interface{}{
-							"systemDefaultRegistry": settings.SystemDefaultRegistry.Get(),
-							"imagePullSecrets":      ([]string)(nil),
-						},
-					},
-					"image": map[string]interface{}{
-						"repository": "rancher/rancher-webhook",
-					},
-					"replicaCount":        1,
-					"tolerations":         []interface{}{},
-					"affinity":            nil,
-					"resources":           map[string]interface{}{},
-					"podDisruptionBudget": map[string]interface{}{"enabled": false},
-				}
-				mocks.manager.EXPECT().Ensure(
-					namespace.System,
-					chart.WebhookChartName,
-					chart.WebhookChartName,
-					"",
-					"2.0.0",
-					expectedValues,
-					gomock.AssignableToTypeOf(false),
-					"",
-				).Return(nil)
 
 				// rancher-turtles
 				expectedTurtlesValues := map[string]interface{}{
@@ -682,7 +517,7 @@ func Test_ChartInstallation(t *testing.T) {
 			name: "normal installation in downstream cluster with imported-cluster-version-management disabled",
 			setup: func(mocks testMocks) {
 				mocks.namespaceCtrl.EXPECT().Delete(operatorNamespace, nil).Return(nil)
-				mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(priorityConfig, nil).Times(4)
+				mocks.configCache.EXPECT().Get(namespace.System, chart.CustomValueMapName).Return(priorityConfig, nil).Times(2)
 				mocks.clusterCache.EXPECT().Get("local").Return(localCuster, nil).AnyTimes()
 				mocks.planCache.EXPECT().List(namespace.System, managedPlanSelector).Return(nil, nil).Times(1)
 				_ = settings.RancherWebhookVersion.Set("2.0.0")
@@ -692,39 +527,6 @@ func Test_ChartInstallation(t *testing.T) {
 				features.MCMAgent.Set(true)
 				features.ManagedSystemUpgradeController.Set(false)
 				_ = os.Setenv("CATTLE_SUC_APP_NAME_OVERRIDE", "")
-
-				// rancher-webhook
-				expectedValues := map[string]interface{}{
-					"priorityClassName": priorityClassName,
-					"capi":              nil,
-					"mcm": map[string]interface{}{
-						"enabled": features.MCM.Enabled(),
-					},
-					"global": map[string]interface{}{
-						"cattle": map[string]interface{}{
-							"systemDefaultRegistry": settings.SystemDefaultRegistry.Get(),
-							"imagePullSecrets":      ([]string)(nil),
-						},
-					},
-					"image": map[string]interface{}{
-						"repository": "rancher/rancher-webhook",
-					},
-					"replicaCount":        1,
-					"tolerations":         []interface{}{},
-					"affinity":            nil,
-					"resources":           map[string]interface{}{},
-					"podDisruptionBudget": map[string]interface{}{"enabled": false},
-				}
-				mocks.manager.EXPECT().Ensure(
-					namespace.System,
-					chart.WebhookChartName,
-					chart.WebhookChartName,
-					"",
-					"2.0.0",
-					expectedValues,
-					gomock.AssignableToTypeOf(false),
-					"",
-				).Return(nil)
 
 				// rancher-turtles
 				expectedTurtlesValues := map[string]interface{}{
@@ -1772,22 +1574,6 @@ func Test_TurtlesInstallation(t *testing.T) {
 	mocks.deploymentCache.EXPECT().Get(namespace.System, sucDeploymentName).Return(nil, apierrors.NewNotFound(schema.GroupResource{Group: "apps", Resource: "deployments"}, sucDeploymentName)).AnyTimes()
 	mocks.clusterCache.EXPECT().Get("local").Return(localCuster, nil).AnyTimes()
 
-	expectedWebhookValues := map[string]interface{}{
-		"priorityClassName": priorityClassName,
-		"capi":              nil,
-		"mcm":               map[string]interface{}{"enabled": features.MCM.Enabled()},
-		"global": map[string]interface{}{
-			"cattle": map[string]interface{}{"systemDefaultRegistry": settings.SystemDefaultRegistry.Get(), "imagePullSecrets": ([]string)(nil)},
-		},
-		"image": map[string]interface{}{
-			"repository": "rancher/rancher-webhook",
-		},
-		"replicaCount":        1,
-		"tolerations":         []interface{}{},
-		"affinity":            nil,
-		"resources":           map[string]interface{}{},
-		"podDisruptionBudget": map[string]interface{}{"enabled": false},
-	}
 	expectedTurtlesValues := map[string]interface{}{
 		"priorityClassName": priorityClassName,
 		"features": map[string]interface{}{
@@ -1809,10 +1595,6 @@ func Test_TurtlesInstallation(t *testing.T) {
 		},
 	}
 	gomock.InOrder(
-		mocks.manager.EXPECT().Ensure(
-			namespace.System, chart.WebhookChartName, chart.WebhookChartName, "", "2.0.0", expectedWebhookValues, gomock.AssignableToTypeOf(false), "",
-		).Return(nil),
-
 		mocks.manager.EXPECT().Remove(operatorNamespace, "rancher-operator"),
 		mocks.manager.EXPECT().Uninstall(operatorNamespace, "rancher-operator").Return(nil),
 		mocks.namespaceCtrl.EXPECT().Delete(operatorNamespace, nil).Return(nil),
@@ -1882,11 +1664,6 @@ func Test_TurtlesWinsWhenBothEnabled(t *testing.T) {
 		},
 	}
 	gomock.InOrder(
-		mocks.manager.EXPECT().Ensure(
-			namespace.System, chart.WebhookChartName, chart.WebhookChartName, "", "2.0.0",
-			gomock.AssignableToTypeOf(map[string]interface{}{}), gomock.AssignableToTypeOf(false), "",
-		).Return(nil),
-
 		mocks.manager.EXPECT().Remove(operatorNamespace, "rancher-operator"),
 		mocks.manager.EXPECT().Uninstall(operatorNamespace, "rancher-operator").Return(nil),
 		mocks.namespaceCtrl.EXPECT().Delete(operatorNamespace, nil).Return(nil),
@@ -2008,11 +1785,12 @@ func Test_relatedSettings(t *testing.T) {
 		want       []relatedresource.Key
 	}{
 		{
-			name: "rancher version",
+			// the webhook is not installed by this controller anymore (see webhookchart)
+			name: "webhook version",
 			changedObj: &v3.Setting{ObjectMeta: metav1.ObjectMeta{
 				Name: settings.RancherWebhookVersion.Name,
 			}},
-			want: []relatedresource.Key{{Name: repoName, Namespace: ""}},
+			want: nil,
 		},
 		{
 			name: "turtles chart version",
@@ -2062,9 +1840,9 @@ func Test_relatedSettings(t *testing.T) {
 	}
 }
 
-func Test_OnlyTheWebhookTakesOwnership(t *testing.T) {
-	// The cluster agent manages the caBundle of the webhook's WebhookConfigurations, so its upgrades
-	// conflict unless the chart takes ownership. No other system chart needs to.
+func Test_NoSystemChartTakesOwnership(t *testing.T) {
+	// Only the webhook needed ownership (the cluster agent manages the caBundle of its WebhookConfigurations); it is
+	// installed by the webhookchart controller now, so none of the charts of this controller takes ownership.
 	mocks := newDownstreamTestMocks(t)
 
 	takeOwnership := map[string]bool{}
@@ -2077,9 +1855,10 @@ func Test_OnlyTheWebhookTakesOwnership(t *testing.T) {
 	_, err := mocks.Handler().onRepo("", &catalog.ClusterRepo{ObjectMeta: metav1.ObjectMeta{Name: repoName}})
 	require.NoError(t, err)
 
-	require.Contains(t, takeOwnership, chart.WebhookChartName, "the webhook is installed on downstream clusters")
+	require.NotContains(t, takeOwnership, chart.WebhookChartName, "the webhook is not installed by this controller")
+	require.NotEmpty(t, takeOwnership)
 	for chartName, owned := range takeOwnership {
-		require.Equal(t, chartName == chart.WebhookChartName, owned, "chart %q", chartName)
+		require.False(t, owned, "chart %q", chartName)
 	}
 }
 
@@ -2150,7 +1929,8 @@ func Test_onIndexConfigMapEnsuresTheCharts(t *testing.T) {
 	_, err := mocks.Handler().onIndexConfigMap("", newIndexConfigMap(namespace.System, repoName, "repo-uid"))
 
 	require.NoError(t, err)
-	require.Contains(t, ensured, chart.WebhookChartName)
+	require.NotContains(t, ensured, chart.WebhookChartName, "the webhook is installed by webhookchart")
+	require.NotEmpty(t, ensured)
 }
 
 func Test_onIndexConfigMapIgnoresOtherConfigMaps(t *testing.T) {
