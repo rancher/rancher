@@ -115,6 +115,7 @@ func TestOnRepo_BasicInstall(t *testing.T) {
 			},
 		},
 		"capi":                nil,
+		"image":               map[string]interface{}{"repository": nil},
 		"mcm":                 map[string]interface{}{"enabled": true},
 		"priorityClassName":   priorityClassName,
 		"replicaCount":        1,
