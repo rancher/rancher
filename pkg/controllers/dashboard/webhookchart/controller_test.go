@@ -1,8 +1,6 @@
 package webhookchart
 
 import (
-	"context"
-
 	"errors"
 	"testing"
 	"time"
@@ -13,7 +11,6 @@ import (
 	"github.com/rancher/rancher/pkg/features"
 	"github.com/rancher/rancher/pkg/namespace"
 	"github.com/rancher/rancher/pkg/settings"
-	"github.com/rancher/rancher/pkg/wrangler"
 	"github.com/rancher/wrangler/v3/pkg/generic/fake"
 	"github.com/rancher/wrangler/v3/pkg/relatedresource"
 	"github.com/stretchr/testify/require"
@@ -286,16 +283,34 @@ func TestOnRepo_PriorityClassNotFoundIsNotFatal(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestRegister_SkipsDownstreamClusters(t *testing.T) {
-	// The cluster agent runs the same dashboard controllers; there, systemcharts manages the webhook.
-	// Registering here as well would make two handlers fight over the same release.
-	newTestMocks(t)
-	features.MCMAgent.Set(true)
+func TestRelatedConfigMaps(t *testing.T) {
+	cm := func(ns, name string) *v1.ConfigMap {
+		return &v1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name}}
+	}
+	keys, err := relatedConfigMaps("", "", cm(namespace.System, settings.ConfigMapName.Get()))
+	require.NoError(t, err)
+	require.Equal(t, []relatedresource.Key{{Name: "local"}}, keys)
 
-	// An empty context: registering would dereference its clients and panic.
-	require.NotPanics(t, func() {
-		require.NoError(t, Register(context.Background(), &wrangler.Context{}, ""))
-	})
+	keys, err = relatedConfigMaps("", "", cm(namespace.System, chart.CustomValueMapName))
+	require.NoError(t, err)
+	require.Equal(t, []relatedresource.Key{{Name: "local"}}, keys)
+
+	keys, err = relatedConfigMaps("", "", cm("other", settings.ConfigMapName.Get()))
+	require.NoError(t, err)
+	require.Empty(t, keys)
+}
+
+// TestOnCluster_DownstreamSkipsAppliedStatus: in the cluster agent the customization comes from the rancher-config
+// ConfigMap, the status of the local Cluster is not touched.
+func TestOnCluster_DownstreamSkipsAppliedStatus(t *testing.T) {
+	m := newTestMocks(t)
+	features.MCMAgent.Set(true)
+	m.clusterCache.EXPECT().Get("local").Return(localCluster, nil).AnyTimes()
+	m.configCache.EXPECT().Get(gomock.Any(), gomock.Any()).Return(nil, apierrors.NewNotFound(schema.GroupResource{}, "")).AnyTimes()
+	m.manager.EXPECT().EnsureEmbedded(namespace.System, chart.WebhookChartName, chart.WebhookChartName, testChartVersion, gomock.Any(), true, "").Return(nil)
+	// no UpdateStatus expected: gomock fails on an unexpected call
+	_, err := m.Handler().onCluster("", localCluster)
+	require.NoError(t, err)
 }
 
 func TestOnRepo_EnsureErrorIsPropagated(t *testing.T) {

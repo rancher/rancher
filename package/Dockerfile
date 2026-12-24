@@ -152,7 +152,7 @@ COPY pkg/ pkg/
 COPY main.go ./
 COPY --from=systemcharts /systemcharts/*.tgz pkg/catalogv2/system/embedded/
 RUN --mount=type=cache,target=/root/.cache,id=rancher GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags "${TAGS}" -ldflags "-X github.com/rancher/rancher/pkg/version.Version=${VERSION} -X github.com/rancher/rancher/pkg/version.GitCommit=${COMMIT} ${LINKFLAGS}" ${GCFLAGS:+-gcflags "$GCFLAGS"} -o /app/rancher
-RUN --mount=type=cache,target=/root/.cache,id=rancher GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags "${TAGS}" -ldflags "-X main.VERSION=${VERSION} ${LINKFLAGS}" ${GCFLAGS:+-gcflags "$GCFLAGS"} -o /app/agent ./cmd/agent
+RUN --mount=type=cache,target=/root/.cache,id=rancher GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags "${TAGS}" -ldflags "-X main.VERSION=${VERSION} -X github.com/rancher/rancher/pkg/version.Version=${VERSION} -X github.com/rancher/rancher/pkg/version.GitCommit=${COMMIT} ${LINKFLAGS}" ${GCFLAGS:+-gcflags "$GCFLAGS"} -o /app/agent ./cmd/agent
 
 # webhook-build builds the rancher-webhook binary. It is its own stage so that building the server does not build it, and
 # the other way around. Like rancher-build, it supports local replace directives of dependencies.
@@ -537,6 +537,10 @@ LABEL io.cattle.agent=true
 ARG RANCHER_REPO=rancher
 ARG VERSION
 ENV AGENT_IMAGE=${RANCHER_REPO}/rancher-agent:${VERSION}
+# The webhook image built with this Rancher, installed by the agent in the downstream cluster from the chart embedded in
+# the agent binary (see pkg/controllers/dashboard/webhookchart). Same value as in the server image.
+ARG WEBHOOK_IMAGE=${RANCHER_REPO}/rancher-webhook:${VERSION}
+ENV CATTLE_RANCHER_WEBHOOK_IMAGE=${WEBHOOK_IMAGE}
 
 ENV SSL_CERT_DIR=/etc/kubernetes/ssl/certs
 COPY --from=downloads /var/lib/rancher-data/driver-metadata/data.json /var/lib/rancher-data/driver-metadata/data.json

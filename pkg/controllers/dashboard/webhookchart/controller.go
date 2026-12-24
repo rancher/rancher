@@ -24,6 +24,7 @@ import (
 	"github.com/rancher/wrangler/v3/pkg/data"
 	"github.com/rancher/wrangler/v3/pkg/relatedresource"
 	"github.com/sirupsen/logrus"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/util/retry"
@@ -46,14 +47,11 @@ var watchedSettings = map[string]struct{}{
 // Called BEFORE systemcharts.Register so the WebhookConfigurations exist before any other system
 // chart install path can transitively touch a resource the webhook validates.
 //
-// It only manages the webhook of the local cluster. Downstream clusters (MCMAgent enabled) run the
-// same dashboard controllers in their cluster agent, where systemcharts manages the webhook; if both
-// did, each would keep replacing the other's desired release with its own values.
+// It runs on the Rancher server and, the same way, in the cattle-cluster-agent of downstream clusters (MCMAgent
+// enabled), which runs the dashboard controllers with a `local` Cluster of its own: the chart embedded in the agent is
+// the one of the same Rancher version, so the downstream webhook needs neither the rancher-charts catalog nor a pin.
+// Downstream the customization arrives through the rancher-config ConfigMap (see systemtemplate.WebhookConfigMapTemplate).
 func Register(ctx context.Context, wContext *wrangler.Context, registryOverride string) error {
-	if features.MCMAgent.Enabled() {
-		return nil
-	}
-
 	// The chart is part of this repository and embedded in the binary: packaged here with the version of this build,
 	// which is the version of the chart and of its image.
 	name, version, tgz, err := webhook.Package(rancherversion.Version, os.Getenv(imageEnv))
@@ -79,6 +77,10 @@ func Register(ctx context.Context, wContext *wrangler.Context, registryOverride 
 		wContext.Mgmt.Cluster(), wContext.Mgmt.Setting())
 	relatedresource.WatchClusterScoped(ctx, "bootstrap-webhook-chart-features", relatedFeatures,
 		wContext.Mgmt.Cluster(), wContext.Mgmt.Feature())
+	// Values of the rancher-config ConfigMap (and the priority class of the custom values ConfigMap) are applied when
+	// they change, without restarting anything.
+	relatedresource.WatchClusterScoped(ctx, "bootstrap-webhook-chart-configmaps", relatedConfigMaps,
+		wContext.Mgmt.Cluster(), wContext.Core.ConfigMap())
 
 	return nil
 }
@@ -165,9 +167,12 @@ func (h *handler) ensureChart() error {
 		return fmt.Errorf("failed to install rancher-webhook chart: %w", err)
 	}
 
-	if err := h.updateAppliedWebhookCustomization(); err != nil {
-		// Log but do not block chart reconciliation — status is best-effort.
-		logrus.Warnf("[webhookchart] failed to update applied webhook customization status: %v", err)
+	if !features.MCMAgent.Enabled() {
+		// Downstream, the customization is not on the (local) Cluster but pushed by Rancher, which tracks what it applied.
+		if err := h.updateAppliedWebhookCustomization(); err != nil {
+			// Log but do not block chart reconciliation — status is best-effort.
+			logrus.Warnf("[webhookchart] failed to update applied webhook customization status: %v", err)
+		}
 	}
 
 	return nil
@@ -235,6 +240,14 @@ func relatedSettings(_, _ string, obj runtime.Object) ([]relatedresource.Key, er
 		if _, ok := watchedSettings[s.Name]; ok {
 			return []relatedresource.Key{{Name: localClusterName}}, nil
 		}
+	}
+	return nil, nil
+}
+
+func relatedConfigMaps(_, _ string, obj runtime.Object) ([]relatedresource.Key, error) {
+	if cm, ok := obj.(*corev1.ConfigMap); ok && cm.Namespace == namespace.System &&
+		(cm.Name == chart.CustomValueMapName || cm.Name == settings.ConfigMapName.Get()) {
+		return []relatedresource.Key{{Name: localClusterName}}, nil
 	}
 	return nil, nil
 }
