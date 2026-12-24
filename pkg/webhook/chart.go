@@ -53,6 +53,19 @@ func ChartVersion(rancherVersion string) string {
 	return "0.0.0-" + strings.Trim(nonSemverChar.ReplaceAllString(rancherVersion, "-"), "-.")
 }
 
+// SplitImage splits the "repository:tag" image of the webhook; an empty image is rancher/rancher-webhook tagged with
+// rancherVersion.
+func SplitImage(rancherVersion, image string) (repository, tag string) {
+	if image == "" {
+		image = "rancher/rancher-webhook:" + rancherVersion
+	}
+	repository, tag = image, rancherVersion
+	if i := strings.LastIndex(image, ":"); i >= 0 && !strings.Contains(image[i+1:], "/") {
+		repository, tag = image[:i], image[i+1:]
+	}
+	return repository, tag
+}
+
 // Package returns the chart packaged as a .tgz, with the version and the image filled in. rancherVersion is the version
 // of Rancher, it becomes the chart version (see ChartVersion) and the appVersion. image is the "repository:tag" of the
 // webhook image; if empty it is rancher/rancher-webhook tagged with rancherVersion. The image is part of the chart, not of
@@ -60,13 +73,7 @@ func ChartVersion(rancherVersion string) string {
 // of another one on a rollback.
 func Package(rancherVersion, image string) (name, version string, tgz []byte, err error) {
 	version = ChartVersion(rancherVersion)
-	if image == "" {
-		image = "rancher/rancher-webhook:" + rancherVersion
-	}
-	repository, tag := image, rancherVersion
-	if i := strings.LastIndex(image, ":"); i >= 0 && !strings.Contains(image[i+1:], "/") {
-		repository, tag = image[:i], image[i+1:]
-	}
+	repository, tag := SplitImage(rancherVersion, image)
 
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)

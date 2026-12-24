@@ -73,6 +73,7 @@ func Register(ctx context.Context, wContext *wrangler.Context, registryOverride 
 		clusters:         wContext.Mgmt.Cluster(),
 		version:          version,
 	}
+	h.imageRepository, _ = webhook.SplitImage(rancherVersion, os.Getenv(imageEnv))
 
 	// The chart has no ClusterRepo to be triggered through: the local cluster stands in as the object whose changes
 	// trigger the install. Installing is idempotent, the system charts manager does nothing for an unchanged chart.
@@ -98,6 +99,8 @@ type handler struct {
 	clusters         mgmtcontrollers.ClusterController
 	// version is the version of the embedded chart.
 	version string
+	// imageRepository is the repository of the image baked into the chart.
+	imageRepository string
 }
 
 // onCluster installs the chart whenever the local cluster, or a setting or feature the chart depends on, changes.
@@ -139,10 +142,15 @@ func (h *handler) ensureChart() error {
 		},
 	}
 
-	// The image is part of the embedded chart. Releases created by builds that passed image.repository as a value
-	// (the systemcharts path used downstream until now always did) keep that value across upgrades, because the values
-	// are merged over the ones of the release: clear it, or it would win over the chart's image.
-	values["image"] = map[string]interface{}{"repository": nil}
+	if features.MCMAgent.Enabled() {
+		// Downstream, the release may come from the systemcharts path of older builds, which always passed
+		// image.repository as a value; values are merged with the ones of the release, so it would win over the chart's
+		// image. Passing the repository the chart has as its default replaces it. (Not cleared with null: on a fresh
+		// install Helm takes null as "delete the chart's default" and the image ends up without a repository.) The tag is
+		// only in the chart. On the server this is not needed: webhookchart never passed the repository there, and doing
+		// it would leave it in the release on a rollback.
+		values["image"] = map[string]interface{}{"repository": h.imageRepository}
+	}
 
 	var installImageOverride string
 	if h.registryOverride != "" {
