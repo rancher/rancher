@@ -110,6 +110,14 @@ type ScaleContextOptions struct {
 	ControllerFactory controller.SharedControllerFactory
 }
 
+// newAPIExtClient returns an apiextensions client using the generated client's
+// own serializer. The typed client prefers protobuf, which the JSON-only dynamic
+// serializer set on these configs cannot decode.
+func newAPIExtClient(config rest.Config) (clientset.Interface, error) {
+	config.NegotiatedSerializer = nil
+	return clientset.NewForConfig(&config)
+}
+
 func enableProtobuf(cfg *rest.Config) *rest.Config {
 	cpy := rest.CopyConfig(cfg)
 	cpy.AcceptContentTypes = "application/vnd.kubernetes.protobuf, application/json"
@@ -159,7 +167,7 @@ func NewScaledContext(config rest.Config, opts *ScaleContextOptions) (*ScaledCon
 		return nil, err
 	}
 
-	context.APIExtClient, err = clientset.NewForConfig(&dynamicConfig)
+	context.APIExtClient, err = newAPIExtClient(dynamicConfig)
 	if err != nil {
 		return nil, err
 	}
@@ -396,7 +404,7 @@ func newManagementContext(c *ScaledContext) (*ManagementContext, error) {
 		return nil, err
 	}
 
-	context.APIExtClient, err = clientset.NewForConfig(&dynamicConfig)
+	context.APIExtClient, err = newAPIExtClient(dynamicConfig)
 	if err != nil {
 		return nil, err
 	}
@@ -501,7 +509,7 @@ func NewUserContext(scaledContext *ScaledContext, config rest.Config, clusterNam
 		return nil, err
 	}
 
-	context.APIExtClient, err = clientset.NewForConfig(&dynamicConfig)
+	context.APIExtClient, err = newAPIExtClient(dynamicConfig)
 	if err != nil {
 		return nil, err
 	}

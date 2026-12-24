@@ -3,7 +3,7 @@ module github.com/rancher/rancher/pkg/client
 go 1.27.5
 
 replace (
-	github.com/rancher/norman => github.com/rancher-teja/norman v0.9.3-0.20261222054806-698b00a2e5e4
+	github.com/rancher/norman => github.com/rancher-teja/norman v0.9.3-0.20261224111103-a195dc579292
 	github.com/rancher/wrangler/v3 => github.com/rancher-teja/wrangler/v3 v3.6.0-rc.1.0.20261222074847-1b329109587a
 )
 

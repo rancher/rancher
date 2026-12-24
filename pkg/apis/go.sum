@@ -62,8 +62,8 @@ github.com/rancher-teja/gke-operator v1.15.0-rc.1.0.20261222114443-d25930dfa5a9 
 github.com/rancher-teja/gke-operator v1.15.0-rc.1.0.20261222114443-d25930dfa5a9/go.mod h1:asi/BT/0jL3gFvIB5hfcSOTvLF+qX2dN6LK9P2P84lk=
 github.com/rancher-teja/lasso v0.2.9-0.20261222045753-b60921826b46 h1:IrB4S/eGfDuB69fcatwzDI6RvY2iHJFNSd/pmkrUZuo=
 github.com/rancher-teja/lasso v0.2.9-0.20261222045753-b60921826b46/go.mod h1:NX3NmJjzMw1fq9fEdwIIojD7tYdMdh8OuM0NDz08V9g=
-github.com/rancher-teja/norman v0.9.3-0.20261222054806-698b00a2e5e4 h1:odSRQTBj5qWb5xX8NsBJZAH3H+kg6bKB+minoFd1nVA=
-github.com/rancher-teja/norman v0.9.3-0.20261222054806-698b00a2e5e4/go.mod h1:nm9J8VFEk3x2TgcEb/0KHWJZsKLClgcULMAjfBtRQuY=
+github.com/rancher-teja/norman v0.9.3-0.20261224111103-a195dc579292 h1:H9ltTXZ3/717+GiOLhMVqN6Kb8lcVxVInq7t2Hrn/1w=
+github.com/rancher-teja/norman v0.9.3-0.20261224111103-a195dc579292/go.mod h1:SH4n0GtaRcKg00IsqX9x4l7xDsFSzgx4OmrRHZzmyN8=
 github.com/rancher-teja/wrangler/v3 v3.6.0-rc.1.0.20261222074847-1b329109587a h1:cuXsLyfe35twbJgKGhGXa1UZgpbYqJpXQprtJQyl7pw=
 github.com/rancher-teja/wrangler/v3 v3.6.0-rc.1.0.20261222074847-1b329109587a/go.mod h1:2RFrRZZIiyjvraeqqvDekhUNgQv/7QFJFQlow0Yl1hM=
 github.com/rancher/fleet/pkg/apis v0.17.0-rc.1 h1:xYAED4wdWwMaPiO1RLYEneKFdo4jM/4edHyy4I79lNA=

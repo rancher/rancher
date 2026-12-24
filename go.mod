@@ -16,7 +16,7 @@ replace (
 	github.com/rancher/gke-operator => github.com/rancher-teja/gke-operator v1.15.0-rc.1.0.20261222114443-d25930dfa5a9
 	github.com/rancher/lasso => github.com/rancher-teja/lasso v0.2.9-0.20261222045753-b60921826b46
 	github.com/rancher/machine => github.com/rancher-teja/machine v0.15.1-0.20261222055441-702efec31145
-	github.com/rancher/norman => github.com/rancher-teja/norman v0.9.3-0.20261222054806-698b00a2e5e4
+	github.com/rancher/norman => github.com/rancher-teja/norman v0.9.3-0.20261224111103-a195dc579292
 	github.com/rancher/rancher/pkg/apis => ./pkg/apis
 	github.com/rancher/rancher/pkg/client => ./pkg/client
 	github.com/rancher/rancher/pkg/plan => ./pkg/plan
@@ -240,9 +240,9 @@ require (
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.19 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.19 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.19 // indirect
-	github.com/aws/aws-sdk-go-v2/service/cloudformation v1.81.2 // indirect
-	github.com/aws/aws-sdk-go-v2/service/ec2 v1.338.2 // indirect
-	github.com/aws/aws-sdk-go-v2/service/iam v1.64.2 // indirect
+	github.com/aws/aws-sdk-go-v2/service/cloudformation v1.88.0 // indirect
+	github.com/aws/aws-sdk-go-v2/service/ec2 v1.353.0 // indirect
+	github.com/aws/aws-sdk-go-v2/service/iam v1.71.0 // indirect
 	github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.31 // indirect
 	github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.19 // indirect
 	github.com/aws/aws-sdk-go-v2/service/signin v1.16.2 // indirect
@@ -414,7 +414,7 @@ require (
 	golang.org/x/tools v0.53.0 // indirect
 	gomodules.xyz/jsonpatch/v2 v2.5.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972 // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972 // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb // indirect
 	gopkg.in/evanphx/json-patch.v4 v4.13.0 // indirect
 	gopkg.in/inf.v0 v0.9.1 // indirect
 	gopkg.in/warnings.v0 v0.1.2 // indirect

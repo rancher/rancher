@@ -8,7 +8,7 @@ replace (
 	github.com/rancher/eks-operator => github.com/rancher-teja/eks-operator v1.15.0-rc.1.0.20261222114507-04ad2d92b04c
 	github.com/rancher/gke-operator => github.com/rancher-teja/gke-operator v1.15.0-rc.1.0.20261222114443-d25930dfa5a9
 	github.com/rancher/lasso => github.com/rancher-teja/lasso v0.2.9-0.20261222045753-b60921826b46
-	github.com/rancher/norman => github.com/rancher-teja/norman v0.9.3-0.20261222054806-698b00a2e5e4
+	github.com/rancher/norman => github.com/rancher-teja/norman v0.9.3-0.20261224111103-a195dc579292
 	github.com/rancher/rancher/pkg/plan => ../plan
 	github.com/rancher/wrangler/v3 => github.com/rancher-teja/wrangler/v3 v3.6.0-rc.1.0.20261222074847-1b329109587a
 
