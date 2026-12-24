@@ -476,9 +476,9 @@ RUN mkdir /root/.kube && \
     ln -s /etc/rancher/k3s/k3s.yaml /root/.kube/k3s.yaml  && \
     ln -s /etc/rancher/k3s/k3s.yaml /root/.kube/config
 
-ENV CATTLE_ETCD_VERSION=v3.7.4
-ENV CATTLE_ETCD_CHECKSUM_amd64=a0d47d07d081c12611fe69dc81a16ae8dd758401c0fe3a83d508823a1dac558e
-ENV CATTLE_ETCD_CHECKSUM_arm64=3f5d12a3b4119141bd5bc80a0a895100d049d6c85a2c76b1bb767204a899024a
+ENV CATTLE_ETCD_VERSION=v3.7.5
+ENV CATTLE_ETCD_CHECKSUM_amd64=c94423a71b2fd7ce4f291968ae7d7bc76194ee16b99d2d8a83001f25f64712b4
+ENV CATTLE_ETCD_CHECKSUM_arm64=f213bf7cad661ff125d07dae8f9453425861a214e27946eab7d71babba20b9db
 RUN mkdir -p /var/lib/rancher/k3s/agent/images/ && \
     case "${ARCH}" in \
         amd64) CATTLE_ETCD_CHECKSUM="${CATTLE_ETCD_CHECKSUM_amd64}" ;; \
