@@ -29,7 +29,7 @@ import (
 // BasicAuthList is a list of BasicAuth resources
 type BasicAuthList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []BasicAuth `json:"items"`
 }
@@ -46,7 +46,7 @@ func NewBasicAuth(namespace, name string, obj BasicAuth) *BasicAuth {
 // CertificateList is a list of Certificate resources
 type CertificateList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []Certificate `json:"items"`
 }
@@ -63,7 +63,7 @@ func NewCertificate(namespace, name string, obj Certificate) *Certificate {
 // DockerCredentialList is a list of DockerCredential resources
 type DockerCredentialList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []DockerCredential `json:"items"`
 }
@@ -80,7 +80,7 @@ func NewDockerCredential(namespace, name string, obj DockerCredential) *DockerCr
 // NamespacedBasicAuthList is a list of NamespacedBasicAuth resources
 type NamespacedBasicAuthList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []NamespacedBasicAuth `json:"items"`
 }
@@ -97,7 +97,7 @@ func NewNamespacedBasicAuth(namespace, name string, obj NamespacedBasicAuth) *Na
 // NamespacedCertificateList is a list of NamespacedCertificate resources
 type NamespacedCertificateList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []NamespacedCertificate `json:"items"`
 }
@@ -114,7 +114,7 @@ func NewNamespacedCertificate(namespace, name string, obj NamespacedCertificate)
 // NamespacedDockerCredentialList is a list of NamespacedDockerCredential resources
 type NamespacedDockerCredentialList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []NamespacedDockerCredential `json:"items"`
 }
@@ -131,7 +131,7 @@ func NewNamespacedDockerCredential(namespace, name string, obj NamespacedDockerC
 // NamespacedSSHAuthList is a list of NamespacedSSHAuth resources
 type NamespacedSSHAuthList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []NamespacedSSHAuth `json:"items"`
 }
@@ -148,7 +148,7 @@ func NewNamespacedSSHAuth(namespace, name string, obj NamespacedSSHAuth) *Namesp
 // NamespacedServiceAccountTokenList is a list of NamespacedServiceAccountToken resources
 type NamespacedServiceAccountTokenList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []NamespacedServiceAccountToken `json:"items"`
 }
@@ -165,7 +165,7 @@ func NewNamespacedServiceAccountToken(namespace, name string, obj NamespacedServ
 // SSHAuthList is a list of SSHAuth resources
 type SSHAuthList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []SSHAuth `json:"items"`
 }
@@ -182,7 +182,7 @@ func NewSSHAuth(namespace, name string, obj SSHAuth) *SSHAuth {
 // ServiceAccountTokenList is a list of ServiceAccountToken resources
 type ServiceAccountTokenList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ServiceAccountToken `json:"items"`
 }
@@ -199,7 +199,7 @@ func NewServiceAccountToken(namespace, name string, obj ServiceAccountToken) *Se
 // WorkloadList is a list of Workload resources
 type WorkloadList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []Workload `json:"items"`
 }

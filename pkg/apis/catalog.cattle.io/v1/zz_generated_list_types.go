@@ -29,7 +29,7 @@ import (
 // AppList is a list of App resources
 type AppList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []App `json:"items"`
 }
@@ -46,7 +46,7 @@ func NewApp(namespace, name string, obj App) *App {
 // ClusterRepoList is a list of ClusterRepo resources
 type ClusterRepoList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ClusterRepo `json:"items"`
 }
@@ -63,7 +63,7 @@ func NewClusterRepo(namespace, name string, obj ClusterRepo) *ClusterRepo {
 // OperationList is a list of Operation resources
 type OperationList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []Operation `json:"items"`
 }
@@ -80,7 +80,7 @@ func NewOperation(namespace, name string, obj Operation) *Operation {
 // UIPluginList is a list of UIPlugin resources
 type UIPluginList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []UIPlugin `json:"items"`
 }

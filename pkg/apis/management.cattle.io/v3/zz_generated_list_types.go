@@ -29,7 +29,7 @@ import (
 // APIServiceList is a list of APIService resources
 type APIServiceList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []APIService `json:"items"`
 }
@@ -46,7 +46,7 @@ func NewAPIService(namespace, name string, obj APIService) *APIService {
 // ActiveDirectoryProviderList is a list of ActiveDirectoryProvider resources
 type ActiveDirectoryProviderList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ActiveDirectoryProvider `json:"items"`
 }
@@ -63,7 +63,7 @@ func NewActiveDirectoryProvider(namespace, name string, obj ActiveDirectoryProvi
 // AuthConfigList is a list of AuthConfig resources
 type AuthConfigList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []AuthConfig `json:"items"`
 }
@@ -80,7 +80,7 @@ func NewAuthConfig(namespace, name string, obj AuthConfig) *AuthConfig {
 // AuthProviderList is a list of AuthProvider resources
 type AuthProviderList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []AuthProvider `json:"items"`
 }
@@ -97,7 +97,7 @@ func NewAuthProvider(namespace, name string, obj AuthProvider) *AuthProvider {
 // AuthTokenList is a list of AuthToken resources
 type AuthTokenList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []AuthToken `json:"items"`
 }
@@ -114,7 +114,7 @@ func NewAuthToken(namespace, name string, obj AuthToken) *AuthToken {
 // AzureADProviderList is a list of AzureADProvider resources
 type AzureADProviderList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []AzureADProvider `json:"items"`
 }
@@ -131,7 +131,7 @@ func NewAzureADProvider(namespace, name string, obj AzureADProvider) *AzureADPro
 // CloudCredentialList is a list of CloudCredential resources
 type CloudCredentialList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []CloudCredential `json:"items"`
 }
@@ -148,7 +148,7 @@ func NewCloudCredential(namespace, name string, obj CloudCredential) *CloudCrede
 // ClusterList is a list of Cluster resources
 type ClusterList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []Cluster `json:"items"`
 }
@@ -165,7 +165,7 @@ func NewCluster(namespace, name string, obj Cluster) *Cluster {
 // ClusterProxyConfigList is a list of ClusterProxyConfig resources
 type ClusterProxyConfigList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ClusterProxyConfig `json:"items"`
 }
@@ -182,7 +182,7 @@ func NewClusterProxyConfig(namespace, name string, obj ClusterProxyConfig) *Clus
 // ClusterRegistrationTokenList is a list of ClusterRegistrationToken resources
 type ClusterRegistrationTokenList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ClusterRegistrationToken `json:"items"`
 }
@@ -199,7 +199,7 @@ func NewClusterRegistrationToken(namespace, name string, obj ClusterRegistration
 // ClusterRoleTemplateBindingList is a list of ClusterRoleTemplateBinding resources
 type ClusterRoleTemplateBindingList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ClusterRoleTemplateBinding `json:"items"`
 }
@@ -216,7 +216,7 @@ func NewClusterRoleTemplateBinding(namespace, name string, obj ClusterRoleTempla
 // CognitoProviderList is a list of CognitoProvider resources
 type CognitoProviderList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []CognitoProvider `json:"items"`
 }
@@ -233,7 +233,7 @@ func NewCognitoProvider(namespace, name string, obj CognitoProvider) *CognitoPro
 // ComposeConfigList is a list of ComposeConfig resources
 type ComposeConfigList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ComposeConfig `json:"items"`
 }
@@ -250,7 +250,7 @@ func NewComposeConfig(namespace, name string, obj ComposeConfig) *ComposeConfig 
 // DynamicSchemaList is a list of DynamicSchema resources
 type DynamicSchemaList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []DynamicSchema `json:"items"`
 }
@@ -267,7 +267,7 @@ func NewDynamicSchema(namespace, name string, obj DynamicSchema) *DynamicSchema 
 // FeatureList is a list of Feature resources
 type FeatureList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []Feature `json:"items"`
 }
@@ -284,7 +284,7 @@ func NewFeature(namespace, name string, obj Feature) *Feature {
 // FleetWorkspaceList is a list of FleetWorkspace resources
 type FleetWorkspaceList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []FleetWorkspace `json:"items"`
 }
@@ -301,7 +301,7 @@ func NewFleetWorkspace(namespace, name string, obj FleetWorkspace) *FleetWorkspa
 // FreeIpaProviderList is a list of FreeIpaProvider resources
 type FreeIpaProviderList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []FreeIpaProvider `json:"items"`
 }
@@ -318,7 +318,7 @@ func NewFreeIpaProvider(namespace, name string, obj FreeIpaProvider) *FreeIpaPro
 // GenericOIDCProviderList is a list of GenericOIDCProvider resources
 type GenericOIDCProviderList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []GenericOIDCProvider `json:"items"`
 }
@@ -335,7 +335,7 @@ func NewGenericOIDCProvider(namespace, name string, obj GenericOIDCProvider) *Ge
 // GithubAppProviderList is a list of GithubAppProvider resources
 type GithubAppProviderList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []GithubAppProvider `json:"items"`
 }
@@ -352,7 +352,7 @@ func NewGithubAppProvider(namespace, name string, obj GithubAppProvider) *Github
 // GithubProviderList is a list of GithubProvider resources
 type GithubProviderList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []GithubProvider `json:"items"`
 }
@@ -369,7 +369,7 @@ func NewGithubProvider(namespace, name string, obj GithubProvider) *GithubProvid
 // GlobalRoleList is a list of GlobalRole resources
 type GlobalRoleList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []GlobalRole `json:"items"`
 }
@@ -386,7 +386,7 @@ func NewGlobalRole(namespace, name string, obj GlobalRole) *GlobalRole {
 // GlobalRoleBindingList is a list of GlobalRoleBinding resources
 type GlobalRoleBindingList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []GlobalRoleBinding `json:"items"`
 }
@@ -403,7 +403,7 @@ func NewGlobalRoleBinding(namespace, name string, obj GlobalRoleBinding) *Global
 // GoogleOAuthProviderList is a list of GoogleOAuthProvider resources
 type GoogleOAuthProviderList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []GoogleOAuthProvider `json:"items"`
 }
@@ -420,7 +420,7 @@ func NewGoogleOAuthProvider(namespace, name string, obj GoogleOAuthProvider) *Go
 // GroupList is a list of Group resources
 type GroupList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []Group `json:"items"`
 }
@@ -437,7 +437,7 @@ func NewGroup(namespace, name string, obj Group) *Group {
 // GroupMemberList is a list of GroupMember resources
 type GroupMemberList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []GroupMember `json:"items"`
 }
@@ -454,7 +454,7 @@ func NewGroupMember(namespace, name string, obj GroupMember) *GroupMember {
 // KontainerDriverList is a list of KontainerDriver resources
 type KontainerDriverList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []KontainerDriver `json:"items"`
 }
@@ -471,7 +471,7 @@ func NewKontainerDriver(namespace, name string, obj KontainerDriver) *KontainerD
 // LocalProviderList is a list of LocalProvider resources
 type LocalProviderList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []LocalProvider `json:"items"`
 }
@@ -488,7 +488,7 @@ func NewLocalProvider(namespace, name string, obj LocalProvider) *LocalProvider 
 // ManagedChartList is a list of ManagedChart resources
 type ManagedChartList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ManagedChart `json:"items"`
 }
@@ -505,7 +505,7 @@ func NewManagedChart(namespace, name string, obj ManagedChart) *ManagedChart {
 // NodeList is a list of Node resources
 type NodeList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []Node `json:"items"`
 }
@@ -522,7 +522,7 @@ func NewNode(namespace, name string, obj Node) *Node {
 // NodeDriverList is a list of NodeDriver resources
 type NodeDriverList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []NodeDriver `json:"items"`
 }
@@ -539,7 +539,7 @@ func NewNodeDriver(namespace, name string, obj NodeDriver) *NodeDriver {
 // OIDCClientList is a list of OIDCClient resources
 type OIDCClientList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []OIDCClient `json:"items"`
 }
@@ -556,7 +556,7 @@ func NewOIDCClient(namespace, name string, obj OIDCClient) *OIDCClient {
 // OIDCProviderList is a list of OIDCProvider resources
 type OIDCProviderList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []OIDCProvider `json:"items"`
 }
@@ -573,7 +573,7 @@ func NewOIDCProvider(namespace, name string, obj OIDCProvider) *OIDCProvider {
 // OpenLdapProviderList is a list of OpenLdapProvider resources
 type OpenLdapProviderList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []OpenLdapProvider `json:"items"`
 }
@@ -590,7 +590,7 @@ func NewOpenLdapProvider(namespace, name string, obj OpenLdapProvider) *OpenLdap
 // PodSecurityAdmissionConfigurationTemplateList is a list of PodSecurityAdmissionConfigurationTemplate resources
 type PodSecurityAdmissionConfigurationTemplateList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []PodSecurityAdmissionConfigurationTemplate `json:"items"`
 }
@@ -607,7 +607,7 @@ func NewPodSecurityAdmissionConfigurationTemplate(namespace, name string, obj Po
 // PreferenceList is a list of Preference resources
 type PreferenceList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []Preference `json:"items"`
 }
@@ -624,7 +624,7 @@ func NewPreference(namespace, name string, obj Preference) *Preference {
 // PrincipalList is a list of Principal resources
 type PrincipalList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []Principal `json:"items"`
 }
@@ -641,7 +641,7 @@ func NewPrincipal(namespace, name string, obj Principal) *Principal {
 // ProjectList is a list of Project resources
 type ProjectList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []Project `json:"items"`
 }
@@ -658,7 +658,7 @@ func NewProject(namespace, name string, obj Project) *Project {
 // ProjectNetworkPolicyList is a list of ProjectNetworkPolicy resources
 type ProjectNetworkPolicyList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ProjectNetworkPolicy `json:"items"`
 }
@@ -675,7 +675,7 @@ func NewProjectNetworkPolicy(namespace, name string, obj ProjectNetworkPolicy) *
 // ProjectRoleTemplateBindingList is a list of ProjectRoleTemplateBinding resources
 type ProjectRoleTemplateBindingList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ProjectRoleTemplateBinding `json:"items"`
 }
@@ -692,7 +692,7 @@ func NewProjectRoleTemplateBinding(namespace, name string, obj ProjectRoleTempla
 // ProxyEndpointList is a list of ProxyEndpoint resources
 type ProxyEndpointList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ProxyEndpoint `json:"items"`
 }
@@ -709,7 +709,7 @@ func NewProxyEndpoint(namespace, name string, obj ProxyEndpoint) *ProxyEndpoint 
 // RancherUserNotificationList is a list of RancherUserNotification resources
 type RancherUserNotificationList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []RancherUserNotification `json:"items"`
 }
@@ -726,7 +726,7 @@ func NewRancherUserNotification(namespace, name string, obj RancherUserNotificat
 // RoleTemplateList is a list of RoleTemplate resources
 type RoleTemplateList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []RoleTemplate `json:"items"`
 }
@@ -743,7 +743,7 @@ func NewRoleTemplate(namespace, name string, obj RoleTemplate) *RoleTemplate {
 // SamlProviderList is a list of SamlProvider resources
 type SamlProviderList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []SamlProvider `json:"items"`
 }
@@ -760,7 +760,7 @@ func NewSamlProvider(namespace, name string, obj SamlProvider) *SamlProvider {
 // SamlTokenList is a list of SamlToken resources
 type SamlTokenList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []SamlToken `json:"items"`
 }
@@ -777,7 +777,7 @@ func NewSamlToken(namespace, name string, obj SamlToken) *SamlToken {
 // SettingList is a list of Setting resources
 type SettingList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []Setting `json:"items"`
 }
@@ -794,7 +794,7 @@ func NewSetting(namespace, name string, obj Setting) *Setting {
 // TokenList is a list of Token resources
 type TokenList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []Token `json:"items"`
 }
@@ -811,7 +811,7 @@ func NewToken(namespace, name string, obj Token) *Token {
 // UserList is a list of User resources
 type UserList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []User `json:"items"`
 }
@@ -828,7 +828,7 @@ func NewUser(namespace, name string, obj User) *User {
 // UserAttributeList is a list of UserAttribute resources
 type UserAttributeList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []UserAttribute `json:"items"`
 }

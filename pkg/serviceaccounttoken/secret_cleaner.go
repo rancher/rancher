@@ -27,9 +27,9 @@ const (
 
 var (
 	// How long do we wait before the first secret cleanup run.
-	cleanCycleDelay time.Duration = time.Second * 5
+	cleanCycleDelay = time.Second * 5
 	// How often do we clean secrets?
-	cleanCycleTime time.Duration = time.Minute * 1
+	cleanCycleTime = time.Minute * 1
 
 	// How many secrets are fetched at a time?
 	// Not all secrets are removed from this list.

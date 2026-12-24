@@ -29,10 +29,11 @@ import (
 // containers of the Job Pod.
 type ContainerSpecApplyConfiguration struct {
 	// Image name. If the tag is omitted, the value from .status.latestVersion will be used.
-	Image           *string                        `json:"image,omitempty"`
-	Command         []string                       `json:"command,omitempty"`
-	Args            []string                       `json:"args,omitempty"`
-	Env             []corev1.EnvVar                `json:"envs,omitempty"`
+	Image   *string  `json:"image,omitempty"`
+	Command []string `json:"command,omitempty"`
+	Args    []string `json:"args,omitempty"`
+	// Go field is named Envs to match its JSON name "envs" (names_match API rule); the wire format is unchanged.
+	Envs            []corev1.EnvVar                `json:"envs,omitempty"`
 	EnvFrom         []corev1.EnvFromSource         `json:"envFrom,omitempty"`
 	Volumes         []VolumeSpecApplyConfiguration `json:"volumes,omitempty"`
 	SecurityContext *corev1.SecurityContext        `json:"securityContext,omitempty"`
@@ -72,12 +73,12 @@ func (b *ContainerSpecApplyConfiguration) WithArgs(values ...string) *ContainerS
 	return b
 }
 
-// WithEnv adds the given value to the Env field in the declarative configuration
+// WithEnvs adds the given value to the Envs field in the declarative configuration
 // and returns the receiver, so that objects can be build by chaining "With" function invocations.
-// If called multiple times, values provided by each call will be appended to the Env field.
-func (b *ContainerSpecApplyConfiguration) WithEnv(values ...corev1.EnvVar) *ContainerSpecApplyConfiguration {
+// If called multiple times, values provided by each call will be appended to the Envs field.
+func (b *ContainerSpecApplyConfiguration) WithEnvs(values ...corev1.EnvVar) *ContainerSpecApplyConfiguration {
 	for i := range values {
-		b.Env = append(b.Env, values[i])
+		b.Envs = append(b.Envs, values[i])
 	}
 	return b
 }

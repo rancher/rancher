@@ -25,6 +25,7 @@ const (
 	PodSpecFieldNodeID                        = "nodeId"
 	PodSpecFieldOS                            = "os"
 	PodSpecFieldOverhead                      = "overhead"
+	PodSpecFieldPodNetwork                    = "podNetwork"
 	PodSpecFieldPreemptionPolicy              = "preemptionPolicy"
 	PodSpecFieldReadinessGates                = "readinessGates"
 	PodSpecFieldResourceClaims                = "resourceClaims"
@@ -75,6 +76,7 @@ type PodSpec struct {
 	NodeID                        string                         `json:"nodeId,omitempty" yaml:"nodeId,omitempty"`
 	OS                            *PodOS                         `json:"os,omitempty" yaml:"os,omitempty"`
 	Overhead                      map[string]string              `json:"overhead,omitempty" yaml:"overhead,omitempty"`
+	PodNetwork                    string                         `json:"podNetwork,omitempty" yaml:"podNetwork,omitempty"`
 	PreemptionPolicy              string                         `json:"preemptionPolicy,omitempty" yaml:"preemptionPolicy,omitempty"`
 	ReadinessGates                []PodReadinessGate             `json:"readinessGates,omitempty" yaml:"readinessGates,omitempty"`
 	ResourceClaims                []PodResourceClaim             `json:"resourceClaims,omitempty" yaml:"resourceClaims,omitempty"`

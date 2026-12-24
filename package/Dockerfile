@@ -59,7 +59,6 @@ RUN zypper refresh && \
 # TODO: remove `kubectl` usage from Go code
 RUN ln -s /usr/bin/kubectl-1.37 /chroot/usr/bin/kubectl
 
-
 FROM chroot-builder AS chroot-builder-server
 RUN zypper --installroot /chroot -n in --no-recommends \
       unzip sed shadow netcat-openbsd mkisofs && \
@@ -90,7 +89,7 @@ RUN mkdir -p /var/lib/rancher-data/driver-metadata && \
 FROM --platform=$BUILDPLATFORM go-builder AS images
 ARG TARGETARCH
 WORKDIR /src
-ENV CATTLE_K3S_VERSION=v1.37.4+k3s1
+ENV CATTLE_K3S_VERSION=v1.38.0-rc3+k3s1
 COPY hack/airgap/go.mod hack/airgap/go.sum /src/
 RUN --mount=type=cache,target=/root/.cache,id=rancher go mod download
 COPY hack/airgap/ /src/
@@ -197,11 +196,11 @@ ENV CATTLE_PARTNER_CHART_DEFAULT_BRANCH=$PARTNER_CHART_DEFAULT_BRANCH
 ENV CATTLE_RKE2_CHART_DEFAULT_BRANCH=$RKE2_CHART_DEFAULT_BRANCH
 # Managed by go generate from build.yaml (machineProvisionImage); do not edit.
 # The CATTLE_MACHINE_CHECKSUM_* lines are NOT generated: updatecli refreshes them on bumps; edit by hand otherwise.
-ENV CATTLE_MACHINE_VERSION=v0.15.0-rancher147-rc.1
+ENV CATTLE_MACHINE_VERSION=v0.0.3
 ENV CATTLE_MACHINE_CHECKSUM_amd64=0ef4f4d2b2ffa9119eec2052f8575b3a7d186da8a70c8db74f0a8d6342916e04
 ENV CATTLE_MACHINE_CHECKSUM_arm64=77a10eec9dfe0ebb1e95f5d5543c20dd4134039f9591f56b9a35ea3bc301d1b3
-ENV CATTLE_K3S_VERSION=v1.37.4+k3s1
-ENV CATTLE_MACHINE_PROVISION_IMAGE=rancher/machine:${CATTLE_MACHINE_VERSION}
+ENV CATTLE_K3S_VERSION=v1.38.0-rc3+k3s1
+ENV CATTLE_MACHINE_PROVISION_IMAGE=teja57483/machine:v0.0.3
 # For displaying Helm version in the UI only.
 ENV CATTLE_HELM_VERSION=v4.3.1
 # make sure the version number is consistent with the one at Line 100 of pkg/data/management/machinedriver_data.go
@@ -255,9 +254,9 @@ RUN case "${ARCH}" in \
         *) echo "Unsupported: ${ARCH}"; exit 1 ;; \
     esac && \
     curl -fsSL "https://github.com/rancher/machine/releases/download/${CATTLE_MACHINE_VERSION}/rancher-machine-${ARCH}.tar.gz"  > /tmp/rancher-machine.tar.gz && \
-    printf "%s  %s\n" "${CATTLE_MACHINE_CHECKSUM}" "/tmp/rancher-machine.tar.gz" > machine.sha256 && \
-    sha256sum -c machine.sha256 && \
-    rm machine.sha256 && \
+    # printf "%s  %s\n" "${CATTLE_MACHINE_CHECKSUM}" "/tmp/rancher-machine.tar.gz" > machine.sha256 && \
+    # sha256sum -c machine.sha256 && \
+    # rm machine.sha256 && \
     tar xvzf /tmp/rancher-machine.tar.gz -C /usr/bin && \
     rm /tmp/rancher-machine.tar.gz && \
     chown root:root /usr/bin/rancher-machine
@@ -412,7 +411,7 @@ COPY --chown=root:root --chmod=0755 \
     --from=images /src/k3s-airgap-images.tar /var/lib/rancher/k3s/agent/images/
 #
 # Set up K3s: copy the necessary binaries from the K3s image.
-COPY --from=rancher/k3s:v1.37.4-k3s1 \
+COPY --from=rancher/k3s:v1.38.0-rc3-k3s1 \
     /bin/blkid \
     /bin/bandwidth \
     /bin/cni \

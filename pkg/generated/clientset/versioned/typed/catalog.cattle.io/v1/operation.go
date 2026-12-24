@@ -43,6 +43,7 @@ type OperationInterface interface {
 	// Add a +genclient:noStatus comment above the type to avoid generating UpdateStatus().
 	UpdateStatus(ctx context.Context, operation *catalogcattleiov1.Operation, opts metav1.UpdateOptions) (*catalogcattleiov1.Operation, error)
 	Delete(ctx context.Context, name string, opts metav1.DeleteOptions) error
+	DeleteWithResult(ctx context.Context, name string, opts metav1.DeleteOptions) (metav1.APIResult, error)
 	DeleteCollection(ctx context.Context, opts metav1.DeleteOptions, listOpts metav1.ListOptions) error
 	Get(ctx context.Context, name string, opts metav1.GetOptions) (*catalogcattleiov1.Operation, error)
 	List(ctx context.Context, opts metav1.ListOptions) (*catalogcattleiov1.OperationList, error)

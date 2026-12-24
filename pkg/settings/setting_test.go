@@ -182,7 +182,7 @@ func TestGetQuantityAsInt64(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(1024*1024), val)
 
-	badQuantity := NewSetting("bad-quantity", "9223372036854775807")
+	badQuantity := NewSetting("bad-quantity", "9223372036854775808")
 	val, err = badQuantity.GetQuantityAsInt64(1000)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1000), val)
