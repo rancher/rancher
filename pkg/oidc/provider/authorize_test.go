@@ -84,6 +84,7 @@ func TestAuthEndpoint(t *testing.T) {
 					TokenName:     fakeTokenName,
 					Scope:         []string{"openid"},
 					CodeChallenge: "code-challenge",
+					RedirectURI:   fakeRedirectUri,
 					CreatedAt:     fakeTime,
 				})
 				m.oidcClientCache.EXPECT().GetByIndex(OIDCClientByIDIndex, fakeClientID).Return([]*v3.OIDCClient{
@@ -299,6 +300,7 @@ func TestAuthEndpoint(t *testing.T) {
 					TokenName:     "ext/" + fakeTokenName,
 					Scope:         []string{"openid"},
 					CodeChallenge: "code-challenge",
+					RedirectURI:   fakeRedirectUri,
 					CreatedAt:     fakeTime,
 				})
 				m.oidcClientCache.EXPECT().GetByIndex(OIDCClientByIDIndex, fakeClientID).Return([]*v3.OIDCClient{
@@ -362,6 +364,7 @@ func TestAuthEndpoint(t *testing.T) {
 					TokenName:     fakeTokenName,
 					Scope:         []string{"openid"},
 					CodeChallenge: "code-challenge",
+					RedirectURI:   fakeRedirectUri,
 					CreatedAt:     fakeTime,
 				})
 				m.oidcClientCache.EXPECT().GetByIndex(OIDCClientByIDIndex, fakeClientID).Return([]*v3.OIDCClient{
@@ -789,6 +792,7 @@ func TestAuthEndpoint(t *testing.T) {
 					TokenName:     fakeTokenName,
 					Scope:         []string{"openid", "offline_access", "profile", "rancher:test"},
 					CodeChallenge: "code-challenge",
+					RedirectURI:   fakeRedirectUri,
 					CreatedAt:     fakeTime,
 				})
 				m.oidcClientCache.EXPECT().GetByIndex(OIDCClientByIDIndex, fakeClientID).Return([]*v3.OIDCClient{

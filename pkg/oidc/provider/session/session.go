@@ -35,6 +35,8 @@ type Session struct {
 	CodeChallenge string
 	//Nonce is the OIDC nonce
 	Nonce string
+	// RedirectURI is the redirect URI sent in the authorize request
+	RedirectURI string
 	//CreatedAt represents when the session was created
 	CreatedAt time.Time
 }
