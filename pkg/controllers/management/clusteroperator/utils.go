@@ -9,9 +9,8 @@ import (
 
 	"github.com/rancher/norman/condition"
 	apimgmtv3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
-	v3 "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
+	mgmtcontrollers "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
 	corev1 "github.com/rancher/rancher/pkg/generated/norman/core/v1"
-	mgmtv3 "github.com/rancher/rancher/pkg/generated/norman/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/namespace"
 	"github.com/rancher/rancher/pkg/systemaccount"
 	typesDialer "github.com/rancher/rancher/pkg/types/config/dialer"
@@ -32,16 +31,16 @@ type OperatorController struct {
 	ClusterEnqueueAfter  func(name string, duration time.Duration)
 	SecretsCache         wranglerv1.SecretCache
 	Secrets              corev1.SecretInterface
-	ProjectCache         v3.ProjectCache
+	ProjectCache         mgmtcontrollers.ProjectCache
 	NsClient             corev1.NamespaceInterface
-	ClusterClient        v3.ClusterClient
+	ClusterClient        mgmtcontrollers.ClusterClient
 	SystemAccountManager *systemaccount.Manager
 	DynamicClient        dynamic.NamespaceableResourceInterface
 	ClientDialer         typesDialer.Factory
 	Discovery            discovery.DiscoveryInterface
 }
 
-func (e *OperatorController) SetUnknown(cluster *mgmtv3.Cluster, condition condition.Cond, message string) (*mgmtv3.Cluster, error) {
+func (e *OperatorController) SetUnknown(cluster *apimgmtv3.Cluster, condition condition.Cond, message string) (*apimgmtv3.Cluster, error) {
 	if condition.IsUnknown(cluster) && condition.GetMessage(cluster) == message {
 		return cluster, nil
 	}
@@ -56,7 +55,7 @@ func (e *OperatorController) SetUnknown(cluster *mgmtv3.Cluster, condition condi
 	return cluster, nil
 }
 
-func (e *OperatorController) SetTrue(cluster *mgmtv3.Cluster, condition condition.Cond, message string) (*mgmtv3.Cluster, error) {
+func (e *OperatorController) SetTrue(cluster *apimgmtv3.Cluster, condition condition.Cond, message string) (*apimgmtv3.Cluster, error) {
 	if condition.IsTrue(cluster) && condition.GetMessage(cluster) == message {
 		return cluster, nil
 	}
@@ -71,7 +70,7 @@ func (e *OperatorController) SetTrue(cluster *mgmtv3.Cluster, condition conditio
 	return cluster, nil
 }
 
-func (e *OperatorController) SetFalse(cluster *mgmtv3.Cluster, condition condition.Cond, message string) (*mgmtv3.Cluster, error) {
+func (e *OperatorController) SetFalse(cluster *apimgmtv3.Cluster, condition condition.Cond, message string) (*apimgmtv3.Cluster, error) {
 	if condition.IsFalse(cluster) && condition.GetMessage(cluster) == message {
 		return cluster, nil
 	}
@@ -87,7 +86,7 @@ func (e *OperatorController) SetFalse(cluster *mgmtv3.Cluster, condition conditi
 }
 
 // RecordCAAndAPIEndpoint reads the cluster config's secret once available. The CA cert and API endpoint are then copied to the cluster status.
-func (e *OperatorController) RecordCAAndAPIEndpoint(cluster *mgmtv3.Cluster) (*mgmtv3.Cluster, error) {
+func (e *OperatorController) RecordCAAndAPIEndpoint(cluster *apimgmtv3.Cluster) (*apimgmtv3.Cluster, error) {
 	backoff := wait.Backoff{
 		Duration: 2 * time.Second,
 		Factor:   2,
@@ -125,7 +124,7 @@ func (e *OperatorController) RecordCAAndAPIEndpoint(cluster *mgmtv3.Cluster) (*m
 		return cluster, nil
 	}
 
-	var currentCluster *mgmtv3.Cluster
+	var currentCluster *apimgmtv3.Cluster
 	err = retry.RetryOnConflict(retry.DefaultRetry, func() error {
 		currentCluster, err = e.ClusterClient.Get(cluster.Name, v1.GetOptions{})
 		if err != nil {
@@ -141,7 +140,7 @@ func (e *OperatorController) RecordCAAndAPIEndpoint(cluster *mgmtv3.Cluster) (*m
 }
 
 // checkCRDReady checks whether necessary CRD(AKSConfig/EKSConfig/GKEConfig), has been created yet
-func (e *OperatorController) CheckCrdReady(cluster *mgmtv3.Cluster, clusterType string) (*mgmtv3.Cluster, error) {
+func (e *OperatorController) CheckCrdReady(cluster *apimgmtv3.Cluster, clusterType string) (*apimgmtv3.Cluster, error) {
 	resources, err := e.Discovery.ServerResourcesForGroupVersion(fmt.Sprintf("%s.cattle.io/v1", clusterType))
 	if err != nil && !errors.IsNotFound(err) {
 		return cluster, err

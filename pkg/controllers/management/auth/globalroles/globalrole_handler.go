@@ -43,8 +43,6 @@ const (
 	ClusterRoleExists                 = "ClusterRoleExists"
 	NamespacedRuleRoleExists          = "NamespacedRuleRoleExists"
 	InheritedNamespacedRuleRoleExists = "InheritedNamespacedRuleRoleExists"
-	NamespaceNotAvailable             = "NamespaceNotAvailable"
-	FailedToGetNamespace              = "GetNamespaceFailed"
 	FailedToReconcileClusterRole      = "ReconcileClusterRoleFailed"
 	FailedToGetCluster                = "GetClusterFailed"
 )

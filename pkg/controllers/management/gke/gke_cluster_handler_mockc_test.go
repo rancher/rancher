@@ -121,11 +121,7 @@ func (m *mockGkeOperatorController) generateAndSetServiceAccount(cluster *mgmtv3
 	secret := secretv1.Secret{}
 	secret.Name = "cluster-serviceaccounttoken-sl7wm"
 
-	if err != nil {
-		return nil, err
-	}
 	cluster.Status.ServiceAccountTokenSecret = secret.Name
-	cluster.Status.ServiceAccountToken = ""
 	return m.ClusterClient.Update(cluster)
 }
 
