@@ -277,7 +277,7 @@ func (r *repoHandler) ensure(repo *catalog.ClusterRepo) error {
 		return err
 	}
 
-	return git.Ensure(secret, repo.Namespace, repo.Name, repo.Status.URL, repo.Status.Commit, repo.Spec.InsecureSkipTLSverify, repo.Spec.CABundle)
+	return git.Ensure(secret, repo.Namespace, repo.Name, repo.Status.URL, repo.Status.Branch, repo.Status.Commit, repo.Spec.InsecureSkipTLSverify, repo.Spec.CABundle)
 }
 
 func (r *repoHandler) download(repository *catalog.ClusterRepo, newStatus *catalog.RepoStatus, owner metav1.OwnerReference, interval time.Duration, retryPolicy retryPolicy) (*catalog.ClusterRepo, error) {

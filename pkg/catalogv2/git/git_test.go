@@ -158,7 +158,7 @@ func testFetchAndReset(t *testing.T, factory func(string, string, *Options) (git
 		require.NoError(t, err)
 
 		// Fetch and reset to a branch (which will fetch that branch's HEAD)
-		err = client.fetchAndReset(lastBranch)
+		err = client.fetchAndReset(lastBranch, "")
 		require.NoError(t, err)
 
 		// Verify we're at a valid commit
@@ -249,7 +249,7 @@ func testFetchInvalidRef(t *testing.T, factory func(string, string, *Options) (g
 		require.NoError(t, err)
 
 		// Try to fetch invalid ref
-		err = client.fetchAndReset("nonexistent-branch-12345")
+		err = client.fetchAndReset("nonexistent-branch-12345", "")
 		assert.Error(t, err, "fetchAndReset with invalid ref should fail")
 	})
 }
@@ -372,7 +372,7 @@ func TestGitClientStateTransitions(t *testing.T) {
 		assert.Len(t, commit1, 40, "should have valid commit SHA")
 
 		// Transition: fetch and reset to different branch
-		err = client.fetchAndReset(lastBranch)
+		err = client.fetchAndReset(lastBranch, "")
 		require.NoError(t, err)
 
 		commit2, err := client.currentCommit()
@@ -380,7 +380,7 @@ func TestGitClientStateTransitions(t *testing.T) {
 		assert.NotEqual(t, commit1, commit2, "different branch should have different commit")
 
 		// Transition: fetch and reset back to main branch
-		err = client.fetchAndReset(mainBranch)
+		err = client.fetchAndReset(mainBranch, "")
 		require.NoError(t, err)
 
 		commit3, err := client.currentCommit()
@@ -751,7 +751,7 @@ func testEnsureFlow(t *testing.T, factory func(string, string, *Options) (gitCli
 		require.NoError(t, err)
 
 		// Try to reset to a branch
-		err = client.fetchAndReset(lastBranch)
+		err = client.fetchAndReset(lastBranch, "")
 		require.NoError(t, err)
 
 		commit, err := client.currentCommit()

@@ -36,7 +36,7 @@ func Test_CheckoutState(t *testing.T) {
 		{
 			test: "#1 TestCase: Ensure Restores The Working Tree",
 			restore: func(t *testing.T) error {
-				return Ensure(nil, bundledNamespace, bundledName, bundledURL, "", false, nil)
+				return Ensure(nil, bundledNamespace, bundledName, bundledURL, "", "", false, nil)
 			},
 		},
 		{
@@ -77,7 +77,7 @@ func Test_ForgetRepoAfterRemoval(t *testing.T) {
 	setSystemCatalog(t, "bundled")
 	newFixture(t)
 
-	require.NoError(t, Ensure(nil, bundledNamespace, bundledName, bundledURL, "", false, nil))
+	require.NoError(t, Ensure(nil, bundledNamespace, bundledName, bundledURL, "", "", false, nil))
 	require.True(t, IsCheckedOut(bundledName, bundledURL))
 
 	// IsCheckedOut can't be used to tell: once the bundled directory is gone it resolves to the state
@@ -172,7 +172,7 @@ func Test_Ensure_ShippedWithFiles(t *testing.T) {
 	require.NoError(t, gitCmd("-C", f.dir, "checkout", "HEAD"))
 	require.False(t, IsCheckedOut(bundledName, bundledURL))
 
-	err := Ensure(nil, bundledNamespace, bundledName, bundledURL, "missing-commit", false, nil)
+	err := Ensure(nil, bundledNamespace, bundledName, bundledURL, "", "missing-commit", false, nil)
 
 	require.ErrorContains(t, err, "ensure failure")
 	assert.True(t, IsCheckedOut(bundledName, bundledURL))
