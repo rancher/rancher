@@ -3,6 +3,8 @@ package planner
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand"
 	"path"
@@ -11,19 +13,299 @@ import (
 	"time"
 
 	"github.com/Masterminds/semver/v3"
+	"github.com/moby/locker"
+	"github.com/rancher/channelserver/pkg/model"
 	apisv3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	apisv1 "github.com/rancher/rancher/pkg/apis/provisioning.cattle.io/v1"
 	rkev1 "github.com/rancher/rancher/pkg/apis/rke.cattle.io/v1"
 	"github.com/rancher/rancher/pkg/apis/rke.cattle.io/v1/plan"
 	"github.com/rancher/rancher/pkg/capr"
 	"github.com/rancher/rancher/pkg/provisioningv2/image"
+	"github.com/rancher/wrangler/v3/pkg/generic"
 	"github.com/rancher/wrangler/v3/pkg/generic/fake"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
 	capi "sigs.k8s.io/cluster-api/api/core/v1beta2"
 )
+
+func TestProcessProtectsLastDeletingEtcdWithoutForceRemoval(t *testing.T) {
+	const protectedMessage = "last etcd member is protected"
+	tests := []struct {
+		name        string
+		joinURL     string
+		wantMessage string
+	}{
+		{name: "with join URL", joinURL: "https://old:9345", wantMessage: protectedMessage},
+		{name: "without join URL", wantMessage: "waiting for at least one control plane, etcd, and worker node to be registered"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mp := newMockPlanner(t, InfoFunctions{ReleaseData: func(context.Context, *rkev1.RKEControlPlane) *model.Release { return &model.Release{} }})
+			mp.planner.locker = *locker.New()
+			controlPlane := &rkev1.RKEControlPlane{
+				ObjectMeta: metav1.ObjectMeta{Name: "cp", Namespace: "ns", UID: types.UID("cp-uid"), OwnerReferences: []metav1.OwnerReference{{APIVersion: capi.GroupVersion.String(), Kind: "Cluster", Name: "cluster"}}},
+				Spec:       rkev1.RKEControlPlaneSpec{KubernetesVersion: "v1.28.4+k3s1"},
+			}
+			cluster := &capi.Cluster{ObjectMeta: metav1.ObjectMeta{Name: "cluster", Namespace: "ns"}, Status: capi.ClusterStatus{Initialization: capi.ClusterInitializationStatus{InfrastructureProvisioned: ptr.To(true)}}}
+			capr.SetCAPIResourceCondition(cluster, metav1.Condition{Type: capi.ClusterControlPlaneInitializedCondition, Status: metav1.ConditionFalse, Reason: capi.ClusterControlPlaneNotInitializedReason})
+			old := &capi.Machine{ObjectMeta: metav1.ObjectMeta{Name: "old", Namespace: "ns", Labels: map[string]string{capi.ClusterNameLabel: "cluster"}, UID: types.UID("old-uid"), DeletionTimestamp: &metav1.Time{Time: time.Now()}}, Spec: capi.MachineSpec{Bootstrap: capi.Bootstrap{ConfigRef: capi.ContractVersionedObjectReference{APIGroup: capr.RKEAPIGroup, Kind: capr.RKEBootstrapKind, Name: "old"}}}}
+			secret := &v1.Secret{ObjectMeta: metav1.ObjectMeta{Name: capr.PlanSecretFromBootstrapName("old"), Namespace: "ns", Labels: map[string]string{capr.EtcdRoleLabel: "true", capr.InitNodeLabel: "true"}}, Type: capr.SecretTypeMachinePlan, Data: map[string][]byte{"plan": []byte("{}")}}
+			if tt.joinURL != "" {
+				secret.Annotations = map[string]string{capr.JoinURLAnnotation: tt.joinURL}
+			}
+			mp.capiClusters.EXPECT().Get("ns", "cluster").Return(cluster, nil).AnyTimes()
+			mp.machinesCache.EXPECT().List("ns", gomock.Any()).Return([]*capi.Machine{old}, nil)
+			mp.secretClient.EXPECT().Get("ns", capr.PlanSecretFromBootstrapName("old"), gomock.Any()).Return(secret, nil)
+
+			status, err := mp.planner.Process(controlPlane, rkev1.RKEControlPlaneStatus{})
+			require.Error(t, err)
+			require.True(t, IsErrWaiting(err))
+			require.Contains(t, err.Error(), tt.wantMessage)
+			if tt.joinURL == "" {
+				require.NotContains(t, err.Error(), protectedMessage)
+			}
+			require.False(t, ptr.Deref(status.Initialization.ControlPlaneInitialized, false))
+		})
+	}
+}
+
+func TestProcessWaitsForRestoreWhenOnlyDeletingEtcdHasPlan(t *testing.T) {
+	mp := newMockPlanner(t, InfoFunctions{ReleaseData: func(context.Context, *rkev1.RKEControlPlane) *model.Release { return &model.Release{} }})
+	mp.planner.locker = *locker.New()
+	controlPlane := &rkev1.RKEControlPlane{
+		ObjectMeta: metav1.ObjectMeta{Name: "cp", Namespace: "ns", UID: types.UID("cp-uid"), OwnerReferences: []metav1.OwnerReference{{APIVersion: capi.GroupVersion.String(), Kind: "Cluster", Name: "cluster"}}},
+		Spec:       rkev1.RKEControlPlaneSpec{KubernetesVersion: "v1.28.4+k3s1", UnmanagedConfig: true},
+	}
+	cluster := &capi.Cluster{ObjectMeta: metav1.ObjectMeta{Name: "cluster", Namespace: "ns"}, Status: capi.ClusterStatus{Initialization: capi.ClusterInitializationStatus{InfrastructureProvisioned: ptr.To(true)}}}
+	makeMachine := func(name string, roles map[string]string, deleting bool) *capi.Machine {
+		machine := &capi.Machine{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "ns", Labels: map[string]string{capi.ClusterNameLabel: "cluster"}, UID: types.UID(name + "-uid")},
+			Spec:       capi.MachineSpec{Bootstrap: capi.Bootstrap{ConfigRef: capi.ContractVersionedObjectReference{APIGroup: capr.RKEAPIGroup, Kind: capr.RKEBootstrapKind, Name: name}}},
+		}
+		if deleting {
+			machine.DeletionTimestamp = &metav1.Time{Time: time.Now()}
+		}
+		secret := &v1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: capr.PlanSecretFromBootstrapName(name), Namespace: "ns", Labels: roles},
+			Type:       capr.SecretTypeMachinePlan,
+			Data:       map[string][]byte{},
+		}
+		if deleting {
+			secret.Data["plan"] = []byte("{}")
+		}
+		mp.secretClient.EXPECT().Get("ns", capr.PlanSecretFromBootstrapName(name), gomock.Any()).Return(secret, nil)
+		return machine
+	}
+	oldEtcd := makeMachine("old", map[string]string{capr.EtcdRoleLabel: "true"}, true)
+	newEtcd := makeMachine("new-etcd", map[string]string{capr.EtcdRoleLabel: "true"}, false)
+	controlPlaneMachine := makeMachine("control-plane", map[string]string{capr.ControlPlaneRoleLabel: "true"}, false)
+	worker := makeMachine("worker", map[string]string{capr.WorkerRoleLabel: "true"}, false)
+	mp.capiClusters.EXPECT().Get("ns", "cluster").Return(cluster, nil)
+	mp.machinesCache.EXPECT().List("ns", gomock.Any()).Return([]*capi.Machine{oldEtcd, newEtcd, controlPlaneMachine, worker}, nil)
+
+	status := rkev1.RKEControlPlaneStatus{}
+	capr.Bootstrapped.True(&status)
+	_, err := mp.planner.Process(controlPlane, status)
+	require.Error(t, err)
+	require.True(t, IsErrWaiting(err))
+	require.Contains(t, err.Error(), "Restoration from etcd snapshot is required")
+}
+
+func TestProcessWaitsForRestoreWhenEtcdJoinServerMissing(t *testing.T) {
+	const oldURL = "https://old:9345"
+	bootstrapTierReached := errors.New("bootstrap tier reached")
+	tests := []struct {
+		name           string
+		bURL           string
+		voters         []*apisv3.Node
+		voterLookups   int
+		addC           bool
+		deletingOwner  bool
+		oldMarked      bool
+		existingInit   bool
+		fixedInit      bool
+		restoreRestart bool
+		pending        string
+		wantInit       string
+		wantWrites     []string
+	}{
+		{name: "lone replacement never joined"},
+		{name: "join URL without voter proof", bURL: "https://b:9345", voterLookups: 1},
+		{name: "earlier joiner cannot beat a voter", bURL: "https://b:9345", addC: true,
+			voters: []*apisv3.Node{voterNode("c-uid", true)}, voterLookups: 2,
+			wantInit: "c", wantWrites: []string{"c-machine-plan"}},
+		{name: "first surviving voter wins", bURL: "https://b:9345", addC: true,
+			voters: []*apisv3.Node{voterNode("b-uid", true), voterNode("c-uid", true)}, voterLookups: 1,
+			wantInit: "b", wantWrites: []string{"b-machine-plan"}},
+		{name: "protected deleting owner uses normal handoff", bURL: "https://b:9345", deletingOwner: true, oldMarked: true,
+			voters: []*apisv3.Node{voterNode("b-uid", true)}, voterLookups: 1,
+			wantInit: "b", wantWrites: []string{"b-machine-plan", "old-machine-plan"}},
+		{name: "deleting owner without init mark waits for restore", bURL: "https://b:9345", deletingOwner: true, voterLookups: 1},
+		{name: "deleting owner without init mark promotes only proven voter", bURL: "https://b:9345", addC: true, deletingOwner: true,
+			voters: []*apisv3.Node{voterNode("c-uid", true)}, voterLookups: 2,
+			wantInit: "c", wantWrites: []string{"c-machine-plan"}},
+		{name: "existing init keeps its mark despite stale joined-to", bURL: "https://b:9345", existingInit: true, wantInit: "b"},
+		{name: "fixed init keeps designated selection", bURL: "https://b:9345", addC: true, fixedInit: true,
+			wantInit: "c", wantWrites: []string{"c-machine-plan"}},
+		{name: "restore restart uses ordinary election", bURL: "https://b:9345", addC: true, restoreRestart: true,
+			wantInit: "b", wantWrites: []string{"b-machine-plan"}},
+		{name: "pending snapshot promotes proven voter", pending: "snapshot", bURL: "https://b:9345", addC: true,
+			voters: []*apisv3.Node{voterNode("c-uid", true)}, voterLookups: 2,
+			wantInit: "c", wantWrites: []string{"c-machine-plan"}},
+		{name: "pending snapshot waits for restore", pending: "snapshot", bURL: "https://b:9345", voterLookups: 1},
+		{name: "pending certificate rotation promotes proven voter", pending: "certificate rotation", bURL: "https://b:9345", addC: true,
+			voters: []*apisv3.Node{voterNode("c-uid", true)}, voterLookups: 2,
+			wantInit: "c", wantWrites: []string{"c-machine-plan"}},
+		{name: "pending certificate rotation waits for restore", pending: "certificate rotation", bURL: "https://b:9345", voterLookups: 1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mp := newMockPlanner(t, InfoFunctions{
+				ReleaseData:           func(context.Context, *rkev1.RKEControlPlane) *model.Release { return &model.Release{} },
+				GetBootstrapManifests: func(*rkev1.RKEControlPlane) ([]plan.File, error) { return nil, bootstrapTierReached },
+				SystemAgentImage:      func() string { return "system-agent" },
+				ImageResolver:         image.ResolveWithControlPlane,
+			})
+			mp.planner.locker = *locker.New()
+			controlPlane := &rkev1.RKEControlPlane{
+				ObjectMeta: metav1.ObjectMeta{Name: "cp", Namespace: "ns", UID: types.UID("cp-uid"), OwnerReferences: []metav1.OwnerReference{{APIVersion: capi.GroupVersion.String(), Kind: "Cluster", Name: "cluster"}}},
+				Spec: rkev1.RKEControlPlaneSpec{
+					KubernetesVersion: "v1.28.4+k3s1", UnmanagedConfig: true, ManagementClusterName: "management",
+				},
+			}
+			cluster := &capi.Cluster{
+				ObjectMeta: metav1.ObjectMeta{Name: "cluster", Namespace: "ns"},
+				Status:     capi.ClusterStatus{Initialization: capi.ClusterInitializationStatus{InfrastructureProvisioned: ptr.To(true)}},
+			}
+			clusterPlan := &plan.Plan{Metadata: map[string]*plan.Metadata{}}
+			var machines []*capi.Machine
+			addMachine := func(name, role string) *capi.Machine {
+				machine := &capi.Machine{
+					ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "ns", Labels: map[string]string{capi.ClusterNameLabel: "cluster"}, UID: types.UID(name + "-uid")},
+					Spec: capi.MachineSpec{Bootstrap: capi.Bootstrap{ConfigRef: capi.ContractVersionedObjectReference{
+						APIGroup: capr.RKEAPIGroup, Kind: capr.RKEBootstrapKind, Name: name,
+					}}},
+					Status: capi.MachineStatus{Conditions: []metav1.Condition{{Type: capi.InfrastructureReadyCondition, Status: metav1.ConditionTrue}}},
+				}
+				machines = append(machines, machine)
+				clusterPlan.Metadata[name] = &plan.Metadata{
+					Labels:      map[string]string{role: "true"},
+					Annotations: map[string]string{},
+				}
+				return machine
+			}
+
+			addMachine("b", capr.EtcdRoleLabel)
+			clusterPlan.Metadata["b"].Annotations[capr.JoinedToAnnotation] = oldURL
+			if tt.bURL != "" {
+				clusterPlan.Metadata["b"].Annotations[capr.JoinURLAnnotation] = tt.bURL
+			}
+			if tt.existingInit {
+				clusterPlan.Metadata["b"].Labels[capr.InitNodeLabel] = "true"
+			}
+			if tt.addC {
+				addMachine("c", capr.EtcdRoleLabel)
+				clusterPlan.Metadata["c"].Annotations[capr.JoinedToAnnotation] = oldURL
+				clusterPlan.Metadata["c"].Annotations[capr.JoinURLAnnotation] = "https://c:9345"
+			}
+			if tt.deletingOwner {
+				old := addMachine("old", capr.EtcdRoleLabel)
+				deleted := metav1.Now()
+				old.DeletionTimestamp = &deleted
+				clusterPlan.Metadata["old"].Annotations[capr.JoinURLAnnotation] = oldURL
+				if tt.oldMarked {
+					clusterPlan.Metadata["old"].Labels[capr.InitNodeLabel] = "true"
+				}
+			}
+			if tt.fixedInit {
+				controlPlane.Labels = map[string]string{capr.InitNodeMachineIDLabel: "fixed-id"}
+				clusterPlan.Metadata["c"].Labels[capr.MachineIDLabel] = "fixed-id"
+			}
+			addMachine("control-plane", capr.ControlPlaneRoleLabel)
+			addMachine("worker", capr.WorkerRoleLabel)
+
+			secrets, updates := configureRecordedPlanSecretWrites(mp, clusterPlan, "", 0)
+			joinPlan, err := json.Marshal(plan.NodePlan{Files: []plan.File{{
+				Path:    fmt.Sprintf(ConfigYamlFileName, "k3s"),
+				Content: base64.StdEncoding.EncodeToString([]byte(fmt.Sprintf(`{"server":%q}`, oldURL))),
+			}}})
+			require.NoError(t, err)
+			secrets["b-machine-plan"].Data["plan"] = joinPlan
+			if tt.addC {
+				secrets["c-machine-plan"].Data["plan"] = joinPlan
+			}
+			delete(secrets["control-plane-machine-plan"].Data, "plan")
+			delete(secrets["worker-machine-plan"].Data, "plan")
+
+			mp.machinesCache.EXPECT().List("ns", gomock.Any()).Return(machines, nil)
+			if tt.voterLookups != 0 {
+				mp.managementNodes.EXPECT().List("management", labels.Everything()).Return(tt.voters, nil).Times(tt.voterLookups)
+			}
+			status := rkev1.RKEControlPlaneStatus{}
+			capr.Bootstrapped.True(&status)
+			capr.Stable.True(&status)
+			if tt.pending != "" {
+				// The previous pass waited for the hand-off, so Ready is Unknown and the pending request is in spec and status.
+				status.Initialization.ControlPlaneInitialized = ptr.To(true)
+				capr.Ready.SetStatus(&status, "Unknown")
+				switch tt.pending {
+				case "snapshot":
+					snapshot := &rkev1.ETCDSnapshotCreate{Generation: 1}
+					controlPlane.Spec.ETCDSnapshotCreate = snapshot
+					status.ETCDSnapshotCreate = snapshot.DeepCopy()
+					status.ETCDSnapshotCreatePhase = rkev1.ETCDSnapshotPhaseStarted
+				case "certificate rotation":
+					controlPlane.Spec.RotateCertificates = &rkev1.RotateCertificates{Generation: 1}
+				}
+				// The snapshot and certificate paths read controlPlane.Status, so keep it in sync with the Process argument.
+				controlPlane.Status = *status.DeepCopy()
+			}
+			if tt.restoreRestart {
+				loaded, _, err := mp.planner.store.Load(cluster, controlPlane)
+				require.NoError(t, err)
+				_, err = mp.planner.fullReconcile(controlPlane, status, cluster, plan.Secret{}, loaded, true)
+				require.ErrorIs(t, err, generic.ErrSkip)
+			} else {
+				mp.capiClusters.EXPECT().Get("ns", "cluster").Return(cluster, nil)
+				if tt.wantInit == "" {
+					mp.rkeControlPlanes.EXPECT().EnqueueAfter("ns", "cp", 5*time.Second)
+				}
+				status, err = mp.planner.Process(controlPlane, status)
+				switch {
+				case tt.wantInit == "":
+					require.True(t, IsErrWaiting(err), "expected restore-required wait, got %v", err)
+					require.Contains(t, err.Error(), "Restoration from etcd snapshot is required")
+					require.True(t, capr.Stable.IsFalse(&status))
+				case tt.existingInit:
+					require.ErrorIs(t, err, bootstrapTierReached)
+				default:
+					require.ErrorIs(t, err, generic.ErrSkip)
+				}
+			}
+			switch tt.pending {
+			case "snapshot":
+				require.Equal(t, rkev1.ETCDSnapshotPhaseStarted, status.ETCDSnapshotCreatePhase, "pending snapshot request must stay in Started")
+				require.NotNil(t, controlPlane.Spec.ETCDSnapshotCreate, "pending snapshot request must be kept")
+			case "certificate rotation":
+				require.NotNil(t, controlPlane.Spec.RotateCertificates, "pending certificate rotation request must be kept")
+				require.Zero(t, status.CertificateRotationGeneration, "pending certificate rotation must not record its generation as complete")
+			}
+			require.Equal(t, tt.wantWrites, append([]string(nil), (*updates)...))
+			for _, machine := range machines {
+				secretName := capr.PlanSecretFromBootstrapName(machine.Name)
+				require.Equal(t, machine.Name == tt.wantInit, secrets[secretName].Labels[capr.InitNodeLabel] == "true", secretName)
+			}
+		})
+	}
+}
 
 func TestMinorPlanChangeDetectedForPreBootstrapClusterAgentManifest(t *testing.T) {
 	manifestPath := "/var/lib/rancher/rke2/server/manifests/rancher/cluster-agent.yaml"
@@ -89,6 +371,7 @@ type mockPlanner struct {
 	capiClient                    *fake.MockClientInterface[*capi.Cluster, *capi.ClusterList]
 	capiClusters                  *fake.MockCacheInterface[*capi.Cluster]
 	managementClusters            *fake.MockNonNamespacedCacheInterface[*apisv3.Cluster]
+	managementNodes               *fake.MockCacheInterface[*apisv3.Node]
 	rancherClusterCache           *fake.MockCacheInterface[*apisv1.Cluster]
 }
 
@@ -109,6 +392,7 @@ func newMockPlanner(t *testing.T, functions InfoFunctions) *mockPlanner {
 		capiClient:                    fake.NewMockClientInterface[*capi.Cluster, *capi.ClusterList](ctrl),
 		capiClusters:                  fake.NewMockCacheInterface[*capi.Cluster](ctrl),
 		managementClusters:            fake.NewMockNonNamespacedCacheInterface[*apisv3.Cluster](ctrl),
+		managementNodes:               fake.NewMockCacheInterface[*apisv3.Node](ctrl),
 		rancherClusterCache:           fake.NewMockCacheInterface[*apisv1.Cluster](ctrl),
 	}
 	store := PlanStore{
@@ -128,6 +412,7 @@ func newMockPlanner(t *testing.T, functions InfoFunctions) *mockPlanner {
 		capiClient:                    mp.capiClient,
 		capiClusters:                  mp.capiClusters,
 		managementClusters:            mp.managementClusters,
+		managementNodes:               mp.managementNodes,
 		rancherClusterCache:           mp.rancherClusterCache,
 		rkeControlPlanes:              mp.rkeControlPlanes,
 		rkeBootstrap:                  mp.rkeBootstrap,
