@@ -11,7 +11,7 @@ const (
 
 	ClusterAPIControllerImage = "rancher/cluster-api-controller:v1.14.4_turtles.3"
 
-	DefaultAssetsImage = "rancher/rancher-assets:v2.16-20261211T1602Z-dev"
+	DefaultAssetsImage = "rancher/rancher-assets:v2.17-20261223T1115Z-dev"
 
 	DefaultKubeAPIAuthImage = "rancher/kube-api-auth:v0.16.1-rc.0"
 
@@ -29,7 +29,7 @@ const (
 
 	PartnerChartDefaultBranch = "main"
 
-	RemoteDialerProxyVersion = "111.0.2+up0.9.2-rc.1"
+	RemoteDialerProxyVersion = "112.0.0+up0.10.0-rc.6"
 
 	Rke2ChartDefaultBranch = "main"
 
@@ -39,7 +39,7 @@ const (
 
 	TurtlesVersion = "111.0.1+up0.28.1"
 
-	WebhookVersion = "111.0.2+up0.12.2-rc.2"
+	WebhookVersion = "112.0.0+up0.13.0-rc.12"
 
 	WinsAgentVersion = "v0.16.1"
 )
