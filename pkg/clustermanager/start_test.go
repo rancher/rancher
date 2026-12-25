@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	apimgmtv3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
+	"github.com/rancher/rancher/pkg/generated/norman/management.cattle.io/v3/fakes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -64,6 +65,32 @@ func TestStartWithoutControllersDoesNotRecordFailures(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Equal(t, ControllersState{Phase: ControllersStopped}, m.ControllersState(cluster))
+}
+
+func TestStoreRecordDropsARecordWhoseClusterWasReplacedWhileItWasBuilt(t *testing.T) {
+	// The cluster is replaced under the same name while the record of the old one is being built. The
+	// Stop for the old one finds nothing yet, so the record must not be installed and started after it.
+	clusters := newTestClusters(newTestCluster("c-m-test", "uid-2"))
+	m := &Manager{
+		clusters: clusters,
+		clusterLister: &fakes.ClusterListerMock{
+			GetFunc: func(_, name string) (*apimgmtv3.Cluster, error) {
+				return newTestCluster(name, "uid-2"), nil
+			},
+		},
+	}
+	old := newTestRecord("c-m-test", "uid-1")
+	m.Stop(old.clusterRec)
+
+	r, err := m.storeRecord(old)
+
+	require.Error(t, err)
+	assert.Nil(t, r)
+	assert.Error(t, old.ctx.Err(), "the record of the old cluster should be stopped")
+	assert.False(t, m.isActive(old))
+	assert.ErrorIs(t, m.startController(old, true, true), errRecordReplaced)
+	assert.False(t, old.started, "the controllers of the old cluster must not be started")
+	assert.Empty(t, enqueued(clusters))
 }
 
 func TestStopIfNotStartedLeavesStartedControllersAlone(t *testing.T) {
