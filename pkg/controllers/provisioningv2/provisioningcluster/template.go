@@ -171,10 +171,7 @@ func toMachineTemplate(machinePoolName string, cluster *provv1.Cluster, machineP
 	}
 
 	machinePoolData.Set("common", commonData)
-	secretName := cluster.Spec.CloudCredentialSecretName
-	if machinePool.CloudCredentialSecretName != "" {
-		secretName = machinePool.CloudCredentialSecretName
-	}
+	secretName := capr.CloudCredentialSecretNameForMachinePool(cluster, &machinePool)
 
 	if secretName != "" {
 		_, err := machineprovision.GetCloudCredentialSecret(secrets, cluster.Namespace, secretName)
