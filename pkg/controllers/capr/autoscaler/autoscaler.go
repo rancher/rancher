@@ -116,7 +116,7 @@ func Register(ctx context.Context, clients *wrangler.CAPIContext) {
 		return
 	}
 
-	// Start background token renewal process, runs daily to refresh tokens that expire within a month.
+	h.capiClusterCache.AddIndexer(clusterByUID, clusterByUIDIndex)
 	h.startTokenRenewal(ctx)
 
 	clients.CAPI.Cluster().OnChange(ctx, "autoscaler-mgr", h.OnChange)
