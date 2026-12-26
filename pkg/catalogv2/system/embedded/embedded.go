@@ -54,14 +54,14 @@ func init() {
 	}
 }
 
-// Has reports whether there is an embedded chart matching the given name and version.
-func Has(name, version string) bool {
+// hasBundled reports whether there is an embedded chart matching the given name and version.
+func hasBundled(name, version string) bool {
 	_, ok := index[chartKey{name: name, version: version}]
 	return ok
 }
 
-// Get returns a reader for the embedded chart matching the given name and version, or false if not found.
-func Get(name, version string) (io.ReadCloser, bool) {
+// getBundled returns a reader for the embedded chart matching the given name and version, or false if not found.
+func getBundled(name, version string) (io.ReadCloser, bool) {
 	filename, ok := index[chartKey{name: name, version: version}]
 	if !ok {
 		return nil, false

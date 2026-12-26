@@ -85,6 +85,10 @@ type ChartUpgradeAction struct {
 	Charts                   []ChartUpgrade      `json:"charts,omitempty"`
 	OperationTolerations     []corev1.Toleration `json:"operationTolerations,omitempty"`
 	AutomaticCPTolerations   bool                `json:"automaticCPTolerations,omitempty"`
+	// UnsetRepoLabel removes the cluster-repo-name label carried over from an earlier revision of the release. Only
+	// meaningful for charts that do not come from a repository: unsetting a label that does not exist on a fresh install
+	// would create it with the literal value "null".
+	UnsetRepoLabel bool `json:"unsetRepoLabel,omitempty"`
 }
 
 type ChartUpgrade struct {

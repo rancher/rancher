@@ -7,31 +7,38 @@ package webhookchart
 import (
 	"context"
 	"fmt"
+	"os"
 	"sync"
-	"time"
 
-	catalog "github.com/rancher/rancher/pkg/apis/catalog.cattle.io/v1"
 	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
+	"github.com/rancher/rancher/pkg/catalogv2/system/embedded"
 	pkgcluster "github.com/rancher/rancher/pkg/cluster"
 	"github.com/rancher/rancher/pkg/controllers/dashboard/chart"
 	"github.com/rancher/rancher/pkg/features"
-	catalogcontrollers "github.com/rancher/rancher/pkg/generated/controllers/catalog.cattle.io/v1"
 	mgmtcontrollers "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/namespace"
 	"github.com/rancher/rancher/pkg/settings"
+	rancherversion "github.com/rancher/rancher/pkg/version"
+	"github.com/rancher/rancher/pkg/webhook"
 	"github.com/rancher/rancher/pkg/wrangler"
 	"github.com/rancher/wrangler/v3/pkg/data"
 	"github.com/rancher/wrangler/v3/pkg/relatedresource"
 	"github.com/sirupsen/logrus"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/util/retry"
 )
 
-const repoName = "rancher-charts"
+const (
+	// localClusterName is the cluster the chart is installed on.
+	localClusterName = "local"
+	// imageEnv is the image of the webhook built with this version of Rancher, "repository:tag", like the agent image.
+	// It is part of the packaged chart. When unset it is rancher/rancher-webhook tagged with the version of Rancher.
+	imageEnv = "CATTLE_RANCHER_WEBHOOK_IMAGE"
+)
 
 var watchedSettings = map[string]struct{}{
-	settings.RancherWebhookVersion.Name:            {},
 	settings.SystemDefaultRegistry.Name:            {},
 	settings.SystemDefaultRegistryPullSecrets.Name: {},
 }
@@ -40,29 +47,45 @@ var watchedSettings = map[string]struct{}{
 // Called BEFORE systemcharts.Register so the WebhookConfigurations exist before any other system
 // chart install path can transitively touch a resource the webhook validates.
 //
-// It only manages the webhook of the local cluster. Downstream clusters (MCMAgent enabled) run the
-// same dashboard controllers in their cluster agent, where systemcharts manages the webhook; if both
-// did, each would keep replacing the other's desired release with its own values.
+// It runs on the Rancher server and, the same way, in the cattle-cluster-agent of downstream clusters (MCMAgent
+// enabled), which runs the dashboard controllers with a `local` Cluster of its own: the chart embedded in the agent is
+// the one of the same Rancher version, so the downstream webhook needs neither the rancher-charts catalog nor a pin.
+// Downstream the customization arrives through the rancher-config ConfigMap (see systemtemplate.WebhookConfigMapTemplate).
 func Register(ctx context.Context, wContext *wrangler.Context, registryOverride string) error {
-	if features.MCMAgent.Enabled() {
-		return nil
+	// The chart is part of this repository and embedded in the binary: packaged here with the version of this build,
+	// which is the version of the chart and of its image.
+	rancherVersion := rancherversion.Version
+	if webhook.BuildVersion != "" {
+		rancherVersion = webhook.BuildVersion
 	}
+	name, version, tgz, err := webhook.Package(rancherVersion, os.Getenv(imageEnv))
+	if err != nil {
+		return fmt.Errorf("failed to package the %s chart: %w", chart.WebhookChartName, err)
+	}
+	embedded.RegisterLocal(name, version, tgz)
+	logrus.Infof("[webhookchart] installing %s %s from the embedded chart", name, version)
 
 	h := &handler{
 		manager:          wContext.SystemChartsManager,
 		chartsConfig:     chart.RancherConfigGetter{ConfigCache: wContext.Core.ConfigMap().Cache()},
 		registryOverride: registryOverride,
-		clusterRepo:      wContext.Catalog.ClusterRepo(),
 		clusterCache:     wContext.Mgmt.Cluster().Cache(),
 		clusters:         wContext.Mgmt.Cluster(),
+		version:          version,
 	}
+	h.imageRepository, _ = webhook.SplitImage(rancherVersion, os.Getenv(imageEnv))
 
-	wContext.Catalog.ClusterRepo().OnChange(ctx, "bootstrap-webhook-chart", h.onRepo)
-	relatedresource.WatchClusterScoped(ctx, "bootstrap-webhook-chart-settings", relatedSettings,
-		wContext.Catalog.ClusterRepo(), wContext.Mgmt.Setting())
-	relatedresource.WatchClusterScoped(ctx, "bootstrap-webhook-chart-features", relatedFeatures,
-		wContext.Catalog.ClusterRepo(), wContext.Mgmt.Feature())
+	// The chart has no ClusterRepo to be triggered through: the local cluster stands in as the object whose changes
+	// trigger the install. Installing is idempotent, the system charts manager does nothing for an unchanged chart.
 	wContext.Mgmt.Cluster().OnChange(ctx, "bootstrap-webhook-chart-cluster", h.onCluster)
+	relatedresource.WatchClusterScoped(ctx, "bootstrap-webhook-chart-settings", relatedSettings,
+		wContext.Mgmt.Cluster(), wContext.Mgmt.Setting())
+	relatedresource.WatchClusterScoped(ctx, "bootstrap-webhook-chart-features", relatedFeatures,
+		wContext.Mgmt.Cluster(), wContext.Mgmt.Feature())
+	// Values of the rancher-config ConfigMap (and the priority class of the custom values ConfigMap) are applied when
+	// they change, without restarting anything.
+	relatedresource.WatchClusterScoped(ctx, "bootstrap-webhook-chart-configmaps", relatedConfigMaps,
+		wContext.Mgmt.Cluster(), wContext.Core.ConfigMap())
 
 	return nil
 }
@@ -72,16 +95,24 @@ type handler struct {
 	manager          chart.Manager
 	chartsConfig     chart.RancherConfigGetter
 	registryOverride string
-	clusterRepo      catalogcontrollers.ClusterRepoController
 	clusterCache     mgmtcontrollers.ClusterCache
 	clusters         mgmtcontrollers.ClusterController
+	// version is the version of the embedded chart.
+	version string
+	// imageRepository is the repository of the image baked into the chart.
+	imageRepository string
 }
 
-func (h *handler) onRepo(_ string, repo *catalog.ClusterRepo) (*catalog.ClusterRepo, error) {
-	if repo == nil || repo.Name != repoName {
-		return repo, nil
+// onCluster installs the chart whenever the local cluster, or a setting or feature the chart depends on, changes.
+func (h *handler) onCluster(_ string, obj *v3.Cluster) (*v3.Cluster, error) {
+	if obj == nil || obj.DeletionTimestamp != nil || obj.Name != localClusterName {
+		return obj, nil
 	}
+	return obj, h.ensureChart()
+}
 
+// ensureChart builds the values of the chart and asks the system charts manager to install it.
+func (h *handler) ensureChart() error {
 	h.Lock()
 	defer h.Unlock()
 
@@ -111,15 +142,22 @@ func (h *handler) onRepo(_ string, repo *catalog.ClusterRepo) (*catalog.ClusterR
 		},
 	}
 
+	if features.MCMAgent.Enabled() {
+		// Downstream, the release may come from the systemcharts path of older builds, which always passed
+		// image.repository as a value; values are merged with the ones of the release, so it would win over the chart's
+		// image. Passing the repository the chart has as its default replaces it. (Not cleared with null: on a fresh
+		// install Helm takes null as "delete the chart's default" and the image ends up without a repository.) The tag is
+		// only in the chart. On the server this is not needed: webhookchart never passed the repository there, and doing
+		// it would leave it in the release on a rollback.
+		values["image"] = map[string]interface{}{"repository": h.imageRepository}
+	}
+
 	var installImageOverride string
 	if h.registryOverride != "" {
 		installImageOverride = h.registryOverride + "/" + settings.ShellImage.Get()
-		imageSettings, ok := values["image"].(map[string]interface{})
-		if !ok {
-			imageSettings = map[string]interface{}{}
-			values["image"] = imageSettings
+		values["image"] = map[string]interface{}{
+			"repository": h.registryOverride + "/rancher/rancher-webhook",
 		}
-		imageSettings["repository"] = h.registryOverride + "/rancher/rancher-webhook"
 	}
 
 	h.setPriorityClass(values)
@@ -140,38 +178,21 @@ func (h *handler) onRepo(_ string, repo *catalog.ClusterRepo) (*catalog.ClusterR
 
 	// takeOwnership=true so helm adopts the existing rancher.cattle.io WebhookConfigurations
 	// created by older webhook code on upgrade.
-	if err := h.manager.Ensure(
-		namespace.System,
-		chart.WebhookChartName,
-		chart.WebhookChartName,
-		"",
-		settings.RancherWebhookVersion.Get(),
-		values,
-		true,
-		installImageOverride,
-	); err != nil {
-		return repo, fmt.Errorf("failed to install rancher-webhook chart: %w", err)
+	err = h.manager.EnsureEmbedded(namespace.System, chart.WebhookChartName, chart.WebhookChartName,
+		h.version, values, true, installImageOverride)
+	if err != nil {
+		return fmt.Errorf("failed to install rancher-webhook chart: %w", err)
 	}
 
-	if err := h.updateAppliedWebhookCustomization(); err != nil {
-		// Log but do not block chart reconciliation — status is best-effort.
-		logrus.Warnf("[webhookchart] failed to update applied webhook customization status: %v", err)
+	if !features.MCMAgent.Enabled() {
+		// Downstream, the customization is not on the (local) Cluster but pushed by Rancher, which tracks what it applied.
+		if err := h.updateAppliedWebhookCustomization(); err != nil {
+			// Log but do not block chart reconciliation — status is best-effort.
+			logrus.Warnf("[webhookchart] failed to update applied webhook customization status: %v", err)
+		}
 	}
 
-	return repo, nil
-}
-
-// onCluster re-enqueues the rancher-charts ClusterRepo when the local cluster's
-// WebhookDeploymentCustomization drifts from the applied state so the chart is
-// re-installed with the updated values.
-func (h *handler) onCluster(_ string, obj *v3.Cluster) (*v3.Cluster, error) {
-	if obj == nil || obj.DeletionTimestamp != nil || obj.Name != "local" {
-		return obj, nil
-	}
-	if pkgcluster.WebhookDeploymentCustomizationChanged(obj) {
-		h.clusterRepo.EnqueueAfter(repoName, 2*time.Second)
-	}
-	return obj, nil
+	return nil
 }
 
 // getLocalWebhookCustomization returns the WebhookDeploymentCustomization from the local
@@ -229,20 +250,28 @@ func (h *handler) getChartValues(chartName string) map[string]interface{} {
 }
 
 // relatedSettings and relatedFeatures are relatedresource.Resolver functions that match the signature
-// func(namespace, name string, obj runtime.Object) ([]relatedresource.Key, error). For cluster-scoped
-// resources like Settings and Features, the namespace and name parameters are unused; only obj matters.
+// func(namespace, name string, obj runtime.Object) ([]relatedresource.Key, error). They map a change of a setting or
+// feature the chart depends on to the local cluster, which triggers the install.
 func relatedSettings(_, _ string, obj runtime.Object) ([]relatedresource.Key, error) {
 	if s, ok := obj.(*v3.Setting); ok {
 		if _, ok := watchedSettings[s.Name]; ok {
-			return []relatedresource.Key{{Name: repoName}}, nil
+			return []relatedresource.Key{{Name: localClusterName}}, nil
 		}
+	}
+	return nil, nil
+}
+
+func relatedConfigMaps(_, _ string, obj runtime.Object) ([]relatedresource.Key, error) {
+	if cm, ok := obj.(*corev1.ConfigMap); ok && cm.Namespace == namespace.System &&
+		(cm.Name == chart.CustomValueMapName || cm.Name == settings.ConfigMapName.Get()) {
+		return []relatedresource.Key{{Name: localClusterName}}, nil
 	}
 	return nil, nil
 }
 
 func relatedFeatures(_, _ string, obj runtime.Object) ([]relatedresource.Key, error) {
 	if _, ok := obj.(*v3.Feature); ok {
-		return []relatedresource.Key{{Name: repoName}}, nil
+		return []relatedresource.Key{{Name: localClusterName}}, nil
 	}
 	return nil, nil
 }

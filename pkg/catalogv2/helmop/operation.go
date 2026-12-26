@@ -25,6 +25,7 @@ import (
 	catalog "github.com/rancher/rancher/pkg/apis/catalog.cattle.io/v1"
 	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/catalogv2/content"
+	"github.com/rancher/rancher/pkg/catalogv2/system/embedded"
 	"github.com/rancher/rancher/pkg/cluster"
 	catalogcontrollers "github.com/rancher/rancher/pkg/generated/controllers/catalog.cattle.io/v1"
 	namespaces "github.com/rancher/rancher/pkg/namespace"
@@ -313,6 +314,10 @@ func (s *Operations) getSpec(namespace, name string, isApp bool) (*catalog.RepoS
 		return &catalog.RepoSpec{}, nil
 	}
 	if namespace == "" {
+		if embedded.IsSource(name) {
+			// not a repository, there is no spec (service account, secrets, ...)
+			return &catalog.RepoSpec{}, nil
+		}
 		clusterRepo, err := s.clusterRepos.Get(name, metav1.GetOptions{})
 		if err != nil {
 			return nil, err
@@ -423,15 +428,30 @@ func (s *Operations) getUpgradeCommand(repoNamespace, repoName string, body io.R
 		}
 
 		// Add the labels to the command arguments to indicate the chart is from a cluster repo
-		cmd.ArgObjects = append(cmd.ArgObjects, map[string]interface{}{
-			"labels": fmt.Sprintf("%s=%s", catalog.ClusterRepoNameLabel, repoName),
-		})
+		for _, arg := range clusterRepoLabelArgs(repoName, upgradeArgs.UnsetRepoLabel) {
+			cmd.ArgObjects = append(cmd.ArgObjects, arg)
+		}
 
 		status.Release = chartUpgrade.ReleaseName
 		commands = append(commands, cmd)
 	}
 
 	return status, commands, nil
+}
+
+// clusterRepoLabelArgs returns the --labels argument that records the repository a release came from, if any.
+// Charts from the embedded source do not belong to a repository and get no label. Helm carries release labels over on
+// upgrade though, so a release that was installed from rancher-charts keeps its label unless it is explicitly unset,
+// which "=null" does. It must only be sent when the label exists: on a fresh install "=null" creates the label with
+// the literal value "null". The caller says so with unset.
+func clusterRepoLabelArgs(repoName string, unset bool) []map[string]interface{} {
+	if embedded.IsSource(repoName) {
+		if !unset {
+			return nil
+		}
+		return []map[string]interface{}{{"labels": catalog.ClusterRepoNameLabel + "=null"}}
+	}
+	return []map[string]interface{}{{"labels": fmt.Sprintf("%s=%s", catalog.ClusterRepoNameLabel, repoName)}}
 }
 
 // Command represents a command that will be run inside a helm operation
@@ -533,6 +553,7 @@ func (c Command) renderArgs() ([]string, error) {
 	delete(dataMap, "projectId")
 	delete(dataMap, "operationTolerations")
 	delete(dataMap, "automaticCPTolerations")
+	delete(dataMap, "unsetRepoLabel")
 	if v, ok := dataMap["disableOpenAPIValidation"]; ok {
 		delete(dataMap, "disableOpenAPIValidation")
 		dataMap["disableOpenapiValidation"] = v
@@ -773,9 +794,9 @@ func (s *Operations) getInstallCommand(repoNamespace, repoName string, body io.R
 			})
 		}
 		// Add the labels to the command arguments to indicate the chart is from a cluster repo
-		cmd.ArgObjects = append(cmd.ArgObjects, map[string]interface{}{
-			"labels": fmt.Sprintf("%s=%s", catalog.ClusterRepoNameLabel, repoName),
-		})
+		for _, arg := range clusterRepoLabelArgs(repoName, false) {
+			cmd.ArgObjects = append(cmd.ArgObjects, arg)
+		}
 
 		status.Release = chartInstall.ReleaseName
 
