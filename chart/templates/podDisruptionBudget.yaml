@@ -1,4 +1,8 @@
 {{- if .Values.podDisruptionBudget.enabled }}
+{{- $minAvailable := .Values.podDisruptionBudget.minAvailable }}
+{{- $maxUnavailable := .Values.podDisruptionBudget.maxUnavailable }}
+{{- $hasMinAvailable := or $minAvailable (eq (toString $minAvailable) "0") }}
+{{- $hasMaxUnavailable := or $maxUnavailable (eq (toString $maxUnavailable) "0") }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -6,14 +10,14 @@ metadata:
   labels:
 {{ include "rancher.labels" . | indent 4 }}
 spec:
-  {{- if and .Values.podDisruptionBudget.minAvailable .Values.podDisruptionBudget.maxUnavailable }}
+  {{- if and $hasMinAvailable $hasMaxUnavailable }}
   {{- fail "Cannot set both podDisruptionBudget.minAvailable and podDisruptionBudget.maxUnavailable" }}
   {{- end }}
 
-  {{- if .Values.podDisruptionBudget.minAvailable }}
-  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
-  {{- else if .Values.podDisruptionBudget.maxUnavailable }}
-  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  {{- if $hasMinAvailable }}
+  minAvailable: {{ $minAvailable }}
+  {{- else if $hasMaxUnavailable }}
+  maxUnavailable: {{ $maxUnavailable }}
   {{- else }}
   # Safe fallback if enabled: true, but no values were specified:
   # Works safely whether replicaCount is 1 or >1
