@@ -1,0 +1,91 @@
+suite: Test pre-delete hook
+templates:
+- pre-delete-hook.yaml
+tests:
+- it: should create the pre-delete job by default
+  asserts:
+  - hasDocuments:
+      count: 1
+  - isKind:
+      of: Job
+  - equal:
+      path: metadata.name
+      value: RELEASE-NAME-rancher-pre-delete-shell-image-check
+  - equal:
+      path: metadata.annotations["helm.sh/hook"]
+      value: pre-delete
+  - equal:
+      path: metadata.annotations["helm.sh/hook-delete-policy"]
+      value: before-hook-creation,hook-succeeded
+  - equal:
+      path: spec.backoffLimit
+      value: 0
+  - equal:
+      path: spec.activeDeadlineSeconds
+      value: 60
+  - equal:
+      path: spec.template.spec.restartPolicy
+      value: Never
+  - equal:
+      path: spec.template.spec.containers[0].imagePullPolicy
+      value: Always
+  - notExists:
+      path: spec.template.spec.imagePullSecrets
+- it: should not create the pre-delete job when postDelete.skipPreDeleteHook is true
+  set:
+    postDelete.skipPreDeleteHook: true
+  asserts:
+  - hasDocuments:
+      count: 0
+- it: should not create the pre-delete job when postDelete.enabled is false
+  set:
+    postDelete.enabled: false
+  asserts:
+  - hasDocuments:
+      count: 0
+- it: should pass all configured imagePullSecrets to the pre-delete job
+  set:
+    imagePullSecrets:
+    - name: registry-creds
+    - name: other-creds
+  asserts:
+  - equal:
+      path: spec.template.spec.imagePullSecrets
+      value:
+      - name: registry-creds
+      - name: other-creds
+- it: should use postDelete.preDeleteTimeout as the job deadline
+  set:
+    postDelete.preDeleteTimeout: 30
+  asserts:
+  - equal:
+      path: spec.activeDeadlineSeconds
+      value: 30
+- it: should not tie the job deadline to postDelete.timeout
+  set:
+    postDelete.timeout: 600
+  asserts:
+  - equal:
+      path: spec.activeDeadlineSeconds
+      value: 60
+- it: should use the same image as the post-delete job
+  set:
+    systemDefaultRegistry: registry.company.com
+    postDelete:
+      image:
+        tag: v1.0.0-testing
+  asserts:
+  - equal:
+      path: spec.template.spec.containers[0].image
+      value: registry.company.com/rancher/shell:v1.0.0-testing
+- it: should prefer postDelete.image.registry over systemDefaultRegistry
+  set:
+    systemDefaultRegistry: registry.company.com
+    postDelete:
+      image:
+        registry: override.company.com
+        tag: v1.0.0-testing
+  asserts:
+  - equal:
+      path: spec.template.spec.containers[0].image
+      value: override.company.com/rancher/shell:v1.0.0-testing
