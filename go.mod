@@ -100,7 +100,7 @@ require (
 	github.com/hashicorp/go-version v1.9.0
 	github.com/hashicorp/golang-lru/v2 v2.0.7
 	github.com/invopop/jsonschema v0.14.0
-	github.com/k3s-io/api v0.2.1
+	github.com/k3s-io/api v0.3.0
 	github.com/mattn/go-colorable v0.1.16
 	github.com/mcuadros/go-version v0.0.0-20190830083331-035f6764e8d2
 	github.com/microsoft/kiota-abstractions-go v1.12.4
