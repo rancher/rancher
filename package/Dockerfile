@@ -180,7 +180,8 @@ RUN useradd rancher && \
     chgrp jail-accessors /var/lib/rancher /var/lib/cattle /usr/local/bin && \
     chmod 750            /var/lib/rancher /var/lib/cattle /usr/local/bin && \
     chmod g+s            /var/lib/rancher /var/lib/cattle /usr/local/bin
-RUN ln -s /usr/bin/rancher /usr/bin/reset-password && \
+RUN ln -s /usr/bin/rancher /usr/bin/loglevel && \
+    ln -s /usr/bin/rancher /usr/bin/reset-password && \
     ln -s /usr/bin/rancher /usr/bin/ensure-default-admin
 WORKDIR /var/lib/rancher
 
@@ -377,9 +378,8 @@ RUN mkdir -p /var/lib/rancher-data/local-catalogs
 COPY --chown=root:root --chmod=0755 \
     --from=rancher-build /app/rancher /usr/bin/
 COPY --chown=root:root --chmod=0755 \
-    package/loglevel \
-    package/entrypoint.sh \
-    package/jailer.sh /usr/bin/
+    package/jailer.sh \
+    package/entrypoint.sh /usr/bin/
 
 VOLUME /var/lib/rancher-data/local-catalogs
 VOLUME /var/lib/rancher
@@ -505,6 +505,9 @@ COPY --from=chroot-builder-agent /chroot/ /
 # Explicitly set PATH, replicating the original BCI Nano base config, lost by using `FROM scratch`
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
+# Add reexec tools symlink(s)
+RUN ln -s /usr/bin/agent /usr/bin/loglevel
+
 # Test that some of the dependency binaries were copied
 # and are working on the target image.
 RUN /usr/bin/unshare --version && \
@@ -521,7 +524,7 @@ ENV AGENT_IMAGE=${RANCHER_REPO}/rancher-agent:${VERSION}
 ENV SSL_CERT_DIR=/etc/kubernetes/ssl/certs
 COPY --from=downloads /var/lib/rancher-data/driver-metadata/data.json /var/lib/rancher-data/driver-metadata/data.json
 COPY --from=rancher-build /app/agent /usr/bin/
-COPY package/loglevel package/run.sh /usr/bin/
+COPY package/run.sh /usr/bin/
 WORKDIR /var/lib/rancher
 
 # We still create the catalogs dir
