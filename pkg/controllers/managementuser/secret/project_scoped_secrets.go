@@ -15,7 +15,6 @@ import (
 	"github.com/rancher/rancher/pkg/cluster"
 	mgmtv3 "github.com/rancher/rancher/pkg/generated/controllers/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/project"
-	"github.com/rancher/rancher/pkg/rbac"
 	"github.com/rancher/rancher/pkg/settings"
 	"github.com/rancher/rancher/pkg/types/config"
 	wcorev1 "github.com/rancher/wrangler/v3/pkg/generated/controllers/core/v1"
@@ -132,7 +131,28 @@ func (n *namespaceHandler) OnChange(_ string, namespace *corev1.Namespace) (*cor
 			continue
 		}
 
-		_, err := rbac.CreateOrUpdateNamespacedResource(secretCopy, n.secretClient, areSecretsSame)
+		// Never adopt a same-name secret that this controller did not create:
+		// overwriting it would destroy a user-managed secret (and, once stamped
+		// with the copy annotations, it would later be deleted as a stale copy).
+		existing, err := n.secretClient.Get(namespace.Name, secretCopy.Name, metav1.GetOptions{})
+		kind := secretCopy.GetObjectKind().GroupVersionKind().Kind
+		switch {
+		case apierrors.IsNotFound(err):
+			logrus.Infof("%s %s is being created in namespace %s", kind, secretCopy.Name, namespace.Name)
+			if _, err = n.secretClient.Create(secretCopy); err != nil {
+				err = fmt.Errorf("failed to create %s %s in namespace %s: %w", kind, secretCopy.Name, namespace.Name, err)
+			}
+		case err != nil:
+			err = fmt.Errorf("failed to get %s %s in namespace %s: %w", kind, secretCopy.Name, namespace.Name, err)
+		case !isProjectScopedSecretCopy(existing, n.clusterName):
+			logrus.Warnf("Not copying project-scoped secret %s into namespace %s: a secret with the same name exists and is not a project-scoped secret copy", secretCopy.Name, namespace.Name)
+			continue
+		case !areSecretsSame(existing, secretCopy):
+			logrus.Infof("%s %s in namespace %s needs to be updated", kind, secretCopy.Name, namespace.Name)
+			if _, err = n.secretClient.Update(secretCopy); err != nil {
+				err = fmt.Errorf("failed to update %s %s in namespace %s: %w", kind, secretCopy.Name, namespace.Name, err)
+			}
+		}
 		desiredSecrets.Insert(client.ObjectKeyFromObject(secretCopy))
 		errs = errors.Join(errs, err)
 	}
@@ -521,6 +541,18 @@ func areSecretsSame(s1, s2 *corev1.Secret) bool {
 	return reflect.DeepEqual(s1.Data, s2.Data) &&
 		reflect.DeepEqual(s1.Annotations, s2.Annotations) &&
 		reflect.DeepEqual(s1.Labels, s2.Labels)
+}
+
+// isProjectScopedSecretCopy reports whether secret is a copy created by this
+// controller, as opposed to a user-managed secret that happens to share the
+// name. Copies created by getNamespacedSecret carry pssCopyAnnotation;
+// legacy Norman copies carry the old lifecycle annotation for the cluster.
+func isProjectScopedSecretCopy(secret *corev1.Secret, clusterName string) bool {
+	if secret.Annotations[pssCopyAnnotation] == "true" {
+		return true
+	}
+	_, ok := secret.Annotations[oldPSSAnnotation+clusterName]
+	return ok
 }
 
 func isSystemProject(proj *v3.Project) bool {
