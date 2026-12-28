@@ -132,7 +132,7 @@ func ListenAndServe(ctx context.Context, restConfig *rest.Config, handler http.H
 	// present regardless of what the pod-IP/Service-allowlist filter
 	// would otherwise decide -- and unlike those IPs, they don't change
 	// across restarts.
-	internalSvcName := apiservice.RancherInternalServiceName + "." + namespace.System + ".svc"
+	internalSvcName := apiservice.RancherInternalServiceName() + "." + namespace.System + ".svc"
 	hostIPs = append(hostIPs, "localhost", "127.0.0.1", internalSvcName, internalSvcName+".cluster.local")
 
 	if clusterIP != "" {
@@ -372,11 +372,13 @@ func readConfig(ctx context.Context, secrets corev1controllers.SecretController,
 	return ca, noCACerts, opts, nil
 }
 
-// getClusterIP retrieves the ClusterIP of the rancher-internal service.
+// getClusterIP retrieves the ClusterIP of the Service fronting the internal listener
+// (see apiservice.RancherInternalServiceName).
 // It returns the ClusterIP as a string, or an error if the service exists but is not assigned an IP.
 // If the service does not exist, it returns an empty string and no error.
 func getClusterIP(services corev1controllers.ServiceController) (string, error) {
-	service, err := services.Get(namespace.System, apiservice.RancherInternalServiceName, metav1.GetOptions{})
+	svcName := apiservice.RancherInternalServiceName()
+	service, err := services.Get(namespace.System, svcName, metav1.GetOptions{})
 	if err != nil {
 		if apierrors.IsNotFound(err) {
 			return "", nil
@@ -385,7 +387,7 @@ func getClusterIP(services corev1controllers.ServiceController) (string, error) 
 	}
 	if service.Spec.ClusterIP == "" {
 		return "", fmt.Errorf("waiting on service %s/%s to be assigned a ClusterIP",
-			namespace.System, apiservice.RancherInternalServiceName)
+			namespace.System, svcName)
 	}
 	return service.Spec.ClusterIP, nil
 }

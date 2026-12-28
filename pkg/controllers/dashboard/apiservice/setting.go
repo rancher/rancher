@@ -11,8 +11,22 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
-const RancherServiceName = "rancher"
-const RancherInternalServiceName = "rancher-internal"
+const (
+	RancherServiceName = "rancher"
+
+	rancherInternalServiceName = "rancher-internal"
+	clusterAgentServiceName    = "cattle-cluster-agent"
+)
+
+// RancherInternalServiceName returns the name of the Service that fronts the
+// internal listener (443 -> httpsPort+1): cattle-cluster-agent when running as
+// the agent, rancher-internal otherwise.
+func RancherInternalServiceName() string {
+	if features.MCMAgent.Enabled() {
+		return clusterAgentServiceName
+	}
+	return rancherInternalServiceName
+}
 
 func (h *handler) SetupInternalServerURL(key string, setting *v3.Setting) (*v3.Setting, error) {
 	if key != settings.ServerURL.Name {
@@ -41,10 +55,7 @@ func (h *handler) SetupInternalServerURL(key string, setting *v3.Setting) (*v3.S
 }
 
 func (h *handler) getClusterIP() (string, error) {
-	serviceName := RancherInternalServiceName
-	if features.MCMAgent.Enabled() {
-		serviceName = "cattle-cluster-agent"
-	}
+	serviceName := RancherInternalServiceName()
 	service, err := h.services.Get(namespace.System, serviceName)
 	if err != nil {
 		return "", err

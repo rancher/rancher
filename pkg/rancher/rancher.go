@@ -752,7 +752,7 @@ func setupRancherService(ctx context.Context, restConfig *rest.Config, httpsList
 	}
 	internalService := v1.Service{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      apiservice.RancherInternalServiceName,
+			Name:      apiservice.RancherInternalServiceName(),
 			Namespace: namespace.System,
 		},
 		Spec: v1.ServiceSpec{
@@ -784,7 +784,7 @@ func setupRancherService(ctx context.Context, restConfig *rest.Config, httpsList
 	}
 	internalEndpoint := v1.Endpoints{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      apiservice.RancherInternalServiceName,
+			Name:      apiservice.RancherInternalServiceName(),
 			Namespace: namespace.System,
 		},
 		Subsets: []v1.EndpointSubset{{
