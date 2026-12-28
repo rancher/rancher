@@ -794,3 +794,68 @@ func TestGetKnownPrincipal(t *testing.T) {
 		assert.ErrorContains(t, err, "invalid principal id")
 	})
 }
+
+// stubUserLister looks users up by name, unlike fakeUserLister whose Get is
+// a nil stub. GetPrincipal tests need a lister that can find (or miss) a
+// user by the name part of a principal ID.
+type stubUserLister struct {
+	users map[string]*v3.User
+}
+
+func (s stubUserLister) List(namespace string, selector labels.Selector) ([]*v3.User, error) {
+	var users []*v3.User
+	for _, user := range s.users {
+		users = append(users, user)
+	}
+	return users, nil
+}
+
+func (s stubUserLister) Get(namespace, name string) (*v3.User, error) {
+	if user, ok := s.users[name]; ok {
+		return user, nil
+	}
+	return nil, errors.New("user " + name + " not found")
+}
+
+func TestGetPrincipalRefusesOtherConfigPrincipal(t *testing.T) {
+	// rancher/rancher#59424: with a local token, looking up an external
+	// principal (github_user://12345) must not resolve to a local user
+	// named "12345". The local provider only knows local:// principals;
+	// anything else is refused with an error naming the principal.
+	provider := &Provider{
+		userLister: stubUserLister{users: map[string]*v3.User{
+			"u-12345": {
+				ObjectMeta:  metav1.ObjectMeta{Name: "u-12345"},
+				Username:    "test",
+				DisplayName: "Test User",
+			},
+			// A local user whose name happens to equal the numeric ID
+			// of an external principal.
+			"12345": {
+				ObjectMeta:  metav1.ObjectMeta{Name: "12345"},
+				Username:    "someone-else",
+				DisplayName: "Unrelated User",
+			},
+		}},
+	}
+
+	t.Run("external principal is refused, not matched to a same-named user", func(t *testing.T) {
+		principal, err := provider.GetPrincipal("github_user://12345", nil)
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "github_user://12345")
+		assert.Empty(t, principal.Name)
+	})
+
+	t.Run("unknown external principal is refused by principal ID", func(t *testing.T) {
+		_, err := provider.GetPrincipal("github_user://99999", nil)
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "github_user://99999")
+	})
+
+	t.Run("local principal still resolves", func(t *testing.T) {
+		principal, err := provider.GetPrincipal("local://u-12345", nil)
+		require.NoError(t, err)
+		assert.Equal(t, "local://u-12345", principal.Name)
+		assert.Equal(t, "test", principal.LoginName)
+	})
+}
