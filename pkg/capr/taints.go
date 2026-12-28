@@ -2,8 +2,14 @@ package capr
 
 import (
 	"encoding/json"
+	"fmt"
+	"strings"
 
+	"github.com/rancher/rancher/pkg/taints"
+	"github.com/sirupsen/logrus"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/validate/content"
+	"k8s.io/apimachinery/pkg/labels"
 	capi "sigs.k8s.io/cluster-api/api/core/v1beta2"
 )
 
@@ -95,4 +101,68 @@ func ParseTaintsAnnotation(annotations map[string]string) ([]corev1.Taint, error
 		return nil, err
 	}
 	return taints, nil
+}
+
+// BootstrapTaints returns the declared taints of the cluster's server machines.
+// The plan secrets are available before the downstream cluster-agent can connect,
+// unlike the synchronized downstream Nodes. Every server and clusterDeploy must
+// use the same set when rendering the shared pre-bootstrap deployment.
+func BootstrapTaints(secrets interface {
+	List(namespace string, selector labels.Selector) ([]*corev1.Secret, error)
+}, namespace, clusterName string) ([]corev1.Taint, error) {
+	if namespace == "" || clusterName == "" {
+		return nil, fmt.Errorf("cannot get bootstrap taints without a cluster namespace and name")
+	}
+	planSecrets, err := secrets.List(namespace, labels.SelectorFromSet(map[string]string{ClusterNameLabel: clusterName}))
+	if err != nil {
+		return nil, err
+	}
+
+	type taintKey struct {
+		key, value string
+		effect     corev1.TaintEffect
+	}
+	seen := map[taintKey]bool{}
+	var result []corev1.Taint
+	for _, secret := range planSecrets {
+		if secret.Type != SecretTypeMachinePlan || secret.DeletionTimestamp != nil ||
+			(secret.Labels[ControlPlaneRoleLabel] != "true" && secret.Labels[EtcdRoleLabel] != "true") {
+			continue
+		}
+		declared, err := ParseTaintsAnnotation(secret.Annotations)
+		if err != nil {
+			return nil, fmt.Errorf("parsing taints on plan secret %s/%s: %w", secret.Namespace, secret.Name, err)
+		}
+		for _, taint := range declared {
+			// Do not make the bootstrap agent tolerate transient node health taints.
+			if taints.IsTransient(taint) {
+				continue
+			}
+			if err := validateBootstrapTaint(taint); err != nil {
+				logrus.Warnf("[pre-bootstrap] invalid taint on plan secret %s/%s (key %q): %v", secret.Namespace, secret.Name, taint.Key, err)
+			}
+			key := taintKey{taint.Key, taint.Value, taint.Effect}
+			if !seen[key] {
+				seen[key] = true
+				result = append(result, taint)
+			}
+		}
+	}
+	taints.Sort(result)
+	return result, nil
+}
+
+func validateBootstrapTaint(taint corev1.Taint) error {
+	if errs := content.IsLabelKey(taint.Key); len(errs) > 0 {
+		return fmt.Errorf("invalid key: %s", strings.Join(errs, "; "))
+	}
+	if errs := content.IsLabelValue(taint.Value); len(errs) > 0 {
+		return fmt.Errorf("invalid value %q: %s", taint.Value, strings.Join(errs, "; "))
+	}
+	switch taint.Effect {
+	case corev1.TaintEffectNoSchedule, corev1.TaintEffectPreferNoSchedule, corev1.TaintEffectNoExecute:
+		return nil
+	default:
+		return fmt.Errorf("invalid effect %q: expected NoSchedule, PreferNoSchedule or NoExecute", taint.Effect)
+	}
 }

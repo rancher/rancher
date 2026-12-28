@@ -21,7 +21,9 @@ import (
 	"github.com/rancher/rancher/pkg/clustermanager"
 	crt "github.com/rancher/rancher/pkg/controllers/dashboard/clusterregistrationtoken"
 	"github.com/rancher/rancher/pkg/controllers/managementuser/healthsyncer"
+	provcluster "github.com/rancher/rancher/pkg/controllers/provisioningv2/cluster"
 	rancherFeatures "github.com/rancher/rancher/pkg/features"
+	provisioningcontrollers "github.com/rancher/rancher/pkg/generated/controllers/provisioning.cattle.io/v1"
 	v1 "github.com/rancher/rancher/pkg/generated/norman/core/v1"
 	v3 "github.com/rancher/rancher/pkg/generated/norman/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/image"
@@ -697,6 +699,17 @@ func (cd *clusterDeploy) getYAML(cluster *apimgmtv3.Cluster, agentImage, authIma
 	logrus.Tracef("clusterDeploy: getYAML: Desired charts assets image is [%s] for cluster [%s]", assetsImage, cluster.Name)
 	logrus.Tracef("clusterDeploy: getYAML: Desired features are [%v] for cluster [%s]", features, cluster.Name)
 	logrus.Tracef("clusterDeploy: getYAML: Desired taints are [%v] for cluster [%s]", taints, cluster.Name)
+	if capr.ShouldPreBootstrap(cluster) && pkgcluster.IsAdministrated(cluster) {
+		// Match the planner's bootstrap manifest instead of using synchronized
+		// Nodes, which can be incomplete while pre-bootstrap is in progress.
+		bootstrapTaints, found, err := getBootstrapTaints(cluster.Name, cd.mgmt.Wrangler.Provisioning.Cluster().Cache(), cd.secretLister)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			taints = bootstrapTaints
+		}
+	}
 
 	token, err := cd.systemAccountManager.GetOrCreateSystemClusterToken(cluster.Name)
 	if err != nil {
@@ -728,6 +741,29 @@ func (cd *clusterDeploy) getYAML(cluster *apimgmtv3.Cluster, agentImage, authIma
 	buf := &bytes.Buffer{}
 	err = systemtemplate.SystemTemplate(buf, ops)
 	return buf.Bytes(), err
+}
+
+func getBootstrapTaints(clusterName string, clusters provisioningcontrollers.ClusterCache, secrets v1.SecretLister) ([]corev1.Taint, bool, error) {
+	provisioningClusters, err := clusters.GetByIndex(provcluster.ByCluster, clusterName)
+	if err != nil {
+		return nil, false, err
+	}
+	var found bool
+	var result []corev1.Taint
+	for _, cluster := range provisioningClusters {
+		if cluster.Spec.RKEConfig == nil || cluster.DeletionTimestamp != nil {
+			continue
+		}
+		if found {
+			return nil, false, fmt.Errorf("multiple RKE provisioning clusters found for %s", clusterName)
+		}
+		found = true
+		result, err = capr.BootstrapTaints(secrets, cluster.Namespace, cluster.Name)
+		if err != nil {
+			return nil, false, fmt.Errorf("failed to get pre-bootstrap taints for %s: %w", clusterName, err)
+		}
+	}
+	return result, found, nil
 }
 
 func (cd *clusterDeploy) getClusterAgentImage(name string) (string, error) {

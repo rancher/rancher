@@ -169,6 +169,10 @@ spec:
       - effect: NoSchedule
         key: node.cloudprovider.kubernetes.io/uninitialized
         operator: "Exists"
+      {{- if .Tolerations }}
+      # Tolerations for declared server machine taints
+{{ .Tolerations | indent 6 }}
+      {{- end }}
       {{- else if .Tolerations }}
       # Tolerations added based on found taints on controlplane nodes
 {{ .Tolerations | indent 6 }}

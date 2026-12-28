@@ -1,21 +1,71 @@
 package clusterdeploy
 
 import (
+	"fmt"
 	"testing"
 
 	apimgmtv3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
+	provv1 "github.com/rancher/rancher/pkg/apis/provisioning.cattle.io/v1"
+	"github.com/rancher/rancher/pkg/capr"
 	crt "github.com/rancher/rancher/pkg/controllers/dashboard/clusterregistrationtoken"
+	provcluster "github.com/rancher/rancher/pkg/controllers/provisioningv2/cluster"
 	corefakes "github.com/rancher/rancher/pkg/generated/norman/core/v1/fakes"
 	v3 "github.com/rancher/rancher/pkg/generated/norman/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/generated/norman/management.cattle.io/v3/fakes"
+	"github.com/rancher/wrangler/v3/pkg/generic/fake"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
+
+func TestGetBootstrapTaints(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	clusters := fake.NewMockCacheInterface[*provv1.Cluster](ctrl)
+	clusters.EXPECT().GetByIndex(provcluster.ByCluster, "c-m-test").Return([]*provv1.Cluster{{
+		ObjectMeta: metav1.ObjectMeta{Name: "test", Namespace: "fleet-default"},
+		Spec:       provv1.ClusterSpec{RKEConfig: &provv1.RKEConfig{}},
+	}}, nil)
+	secrets := &corefakes.SecretListerMock{ListFunc: func(namespace string, selector labels.Selector) ([]*corev1.Secret, error) {
+		assert.Equal(t, "fleet-default", namespace)
+		assert.True(t, selector.Matches(labels.Set{capr.ClusterNameLabel: "test"}))
+		return []*corev1.Secret{{
+			ObjectMeta: metav1.ObjectMeta{
+				Labels:      map[string]string{capr.ControlPlaneRoleLabel: "true"},
+				Annotations: map[string]string{capr.TaintsAnnotation: `[{"key":"key","value":"value","effect":"NoExecute"}]`},
+			},
+			Type: capr.SecretTypeMachinePlan,
+		}}, nil
+	}}
+	got, found, err := getBootstrapTaints("c-m-test", clusters, secrets)
+	require.NoError(t, err)
+	assert.True(t, found)
+	assert.Equal(t, []corev1.Taint{{Key: "key", Value: "value", Effect: corev1.TaintEffectNoExecute}}, got)
+}
+
+func TestGetBootstrapTaintsWithoutRKECluster(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	clusters := fake.NewMockCacheInterface[*provv1.Cluster](ctrl)
+	clusters.EXPECT().GetByIndex(provcluster.ByCluster, "c-m-test").Return([]*provv1.Cluster{{
+		ObjectMeta: metav1.ObjectMeta{Name: "imported", Namespace: "fleet-default"},
+	}}, nil)
+	got, found, err := getBootstrapTaints("c-m-test", clusters, &corefakes.SecretListerMock{})
+	require.NoError(t, err)
+	assert.False(t, found)
+	assert.Nil(t, got)
+}
+
+func TestGetBootstrapTaintsPropagatesErrors(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	clusters := fake.NewMockCacheInterface[*provv1.Cluster](ctrl)
+	clusters.EXPECT().GetByIndex(provcluster.ByCluster, "c-m-test").Return(nil, fmt.Errorf("index unavailable"))
+	_, _, err := getBootstrapTaints("c-m-test", clusters, &corefakes.SecretListerMock{})
+	require.ErrorContains(t, err, "index unavailable")
+}
 
 // fakeNodeLister returns a fixed set of nodes, ignoring the selector.
 type fakeNodeLister struct {

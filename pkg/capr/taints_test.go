@@ -1,13 +1,73 @@
 package capr
 
 import (
+	"fmt"
 	"testing"
 
+	corefakes "github.com/rancher/rancher/pkg/generated/norman/core/v1/fakes"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	capi "sigs.k8s.io/cluster-api/api/core/v1beta2"
 )
+
+func TestBootstrapTaints(t *testing.T) {
+	server := func(name, cluster, role, annotation string) *corev1.Secret {
+		return &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{
+				Namespace: "fleet-default", Name: name,
+				Labels:      map[string]string{ClusterNameLabel: cluster, role: "true"},
+				Annotations: map[string]string{TaintsAnnotation: annotation},
+			},
+			Type: SecretTypeMachinePlan,
+		}
+	}
+	items := []*corev1.Secret{
+		server("cp", "test", ControlPlaneRoleLabel, `[{"key":"z","value":"one","effect":"NoExecute"},{"key":"node.kubernetes.io/not-ready","effect":"NoSchedule"}]`),
+		server("etcd", "test", EtcdRoleLabel, `[{"key":"a","effect":"NoSchedule"},{"key":"z","value":"one","effect":"NoExecute"},{"key":"z","value":"two","effect":"NoExecute"}]`),
+		server("worker", "test", WorkerRoleLabel, `[{"key":"worker","effect":"NoSchedule"}]`),
+		server("other", "other", ControlPlaneRoleLabel, `[{"key":"other","effect":"NoSchedule"}]`),
+		server("unrelated-secret", "test", ControlPlaneRoleLabel, `not json`),
+	}
+	items[4].Type = corev1.SecretTypeOpaque
+	lister := &corefakes.SecretListerMock{ListFunc: func(namespace string, selector labels.Selector) ([]*corev1.Secret, error) {
+		var result []*corev1.Secret
+		for _, secret := range items {
+			if secret.Namespace == namespace && selector.Matches(labels.Set(secret.Labels)) {
+				result = append(result, secret)
+			}
+		}
+		return result, nil
+	}}
+	want := []corev1.Taint{
+		{Key: "a", Effect: corev1.TaintEffectNoSchedule},
+		{Key: "z", Value: "one", Effect: corev1.TaintEffectNoExecute},
+		{Key: "z", Value: "two", Effect: corev1.TaintEffectNoExecute},
+	}
+	for i := 0; i < 10; i++ {
+		got, err := BootstrapTaints(lister, "fleet-default", "test")
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
+		items[0], items[1] = items[1], items[0]
+	}
+
+	items = append(items, server("typo", "test", ControlPlaneRoleLabel, `[{"key":"dedicated","value":"infra","effect":"NoExcute"}]`))
+	got, err := BootstrapTaints(lister, "fleet-default", "test")
+	require.NoError(t, err)
+	assert.Contains(t, got, corev1.Taint{Key: "dedicated", Value: "infra", Effect: "NoExcute"})
+
+	items[len(items)-1] = server("invalid", "test", ControlPlaneRoleLabel, "invalid")
+	_, err = BootstrapTaints(lister, "fleet-default", "test")
+	require.ErrorContains(t, err, "plan secret fleet-default/invalid")
+
+	_, err = BootstrapTaints(lister, "", "test")
+	require.Error(t, err)
+	lister.ListFunc = func(string, labels.Selector) ([]*corev1.Secret, error) { return nil, fmt.Errorf("list failed") }
+	_, err = BootstrapTaints(lister, "fleet-default", "test")
+	require.ErrorContains(t, err, "list failed")
+}
 
 func TestGetExpectedDefaultTaints(t *testing.T) {
 	tests := []struct {

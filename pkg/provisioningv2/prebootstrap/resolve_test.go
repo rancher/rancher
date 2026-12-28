@@ -18,8 +18,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes/scheme"
 )
 
 func TestGeneratePreBootstrapClusterAgentManifestWithoutSyncBootstrapSecrets(t *testing.T) {
@@ -42,6 +44,7 @@ func TestGeneratePreBootstrapClusterAgentManifestWithoutSyncBootstrapSecrets(t *
 		Spec: rkev1.RKEControlPlaneSpec{
 			KubernetesVersion:     "v1.28.8+rke2r1",
 			ManagementClusterName: "c-m-test",
+			ClusterName:           "test-cluster",
 		},
 	}
 	mgmtCluster := &apimgmtv3.Cluster{
@@ -51,6 +54,9 @@ func TestGeneratePreBootstrapClusterAgentManifestWithoutSyncBootstrapSecrets(t *
 		Spec: apimgmtv3.ClusterSpec{
 			DisplayName:        "test-cluster",
 			FleetWorkspaceName: "fleet-default",
+			ClusterSpecBase: apimgmtv3.ClusterSpecBase{ClusterAgentDeploymentCustomization: &apimgmtv3.AgentDeploymentCustomization{
+				AppendTolerations: []corev1.Toleration{{Key: "appended", Operator: corev1.TolerationOpExists}},
+			}},
 		},
 	}
 	token := &apimgmtv3.ClusterRegistrationToken{
@@ -74,6 +80,14 @@ func TestGeneratePreBootstrapClusterAgentManifestWithoutSyncBootstrapSecrets(t *
 			"token": []byte("test-token"),
 		},
 	}, nil)
+	secretCache.EXPECT().List("fleet-default", gomock.Any()).Return([]*corev1.Secret{{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "machine-plan", Namespace: "fleet-default",
+			Labels:      map[string]string{capr.ControlPlaneRoleLabel: "true"},
+			Annotations: map[string]string{capr.TaintsAnnotation: `[{"key":"key","value":"value","effect":"NoExecute"},{"key":"empty","effect":"NoSchedule"}]`},
+		},
+		Type: capr.SecretTypeMachinePlan,
+	}}, nil)
 
 	retriever := &Retriever{
 		mgmtClusterCache:              mgmtClusterCache,
@@ -94,6 +108,21 @@ func TestGeneratePreBootstrapClusterAgentManifestWithoutSyncBootstrapSecrets(t *
 		assert.Contains(t, string(content), "name: cattle-cluster-agent-bootstrap")
 		assert.Contains(t, string(content), "name: CATTLE_PREBOOTSTRAP")
 		assert.Contains(t, string(content), "hostNetwork: true")
+		var found bool
+		for part := range strings.SplitSeq(string(content), "\n---\n") {
+			obj, gvk, err := scheme.Codecs.UniversalDeserializer().Decode([]byte(part), nil, nil)
+			if err != nil || gvk.Kind != "Deployment" {
+				continue
+			}
+			found = true
+			tolerations := obj.(*appsv1.Deployment).Spec.Template.Spec.Tolerations
+			assert.Contains(t, tolerations, corev1.Toleration{Key: "key", Value: "value", Operator: corev1.TolerationOpEqual, Effect: corev1.TaintEffectNoExecute})
+			assert.Contains(t, tolerations, corev1.Toleration{Key: "empty", Operator: corev1.TolerationOpExists, Effect: corev1.TaintEffectNoSchedule})
+			assert.Contains(t, tolerations, corev1.Toleration{Key: "appended", Operator: corev1.TolerationOpExists})
+			assert.Contains(t, tolerations, corev1.Toleration{Key: "node.cloudprovider.kubernetes.io/uninitialized", Operator: corev1.TolerationOpExists, Effect: corev1.TaintEffectNoSchedule})
+			assert.Contains(t, tolerations, corev1.Toleration{Key: "node-role.kubernetes.io/etcd", Operator: corev1.TolerationOpExists, Effect: corev1.TaintEffectNoExecute})
+		}
+		assert.True(t, found, "bootstrap deployment must be valid YAML")
 	}
 }
 
@@ -118,6 +147,7 @@ func newPreBootstrapTestRetriever(t *testing.T, mgmtCluster *apimgmtv3.Cluster, 
 	secretCache.EXPECT().Get(mgmtCluster.Name, gomock.Any()).DoAndReturn(func(_, name string) (*corev1.Secret, error) {
 		return &corev1.Secret{Data: map[string][]byte{"token": []byte(strings.TrimSuffix(name, "-secret") + "-value")}}, nil
 	}).AnyTimes()
+	secretCache.EXPECT().List(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 
 	return &Retriever{
 		mgmtClusterCache:              mgmtClusterCache,
@@ -146,7 +176,7 @@ func TestGeneratePreBootstrapClusterAgentManifestSwitchesToTheSystemTokenOnceDep
 	originalServerURL := settings.ServerURL.Get()
 	t.Cleanup(func() { _ = settings.ServerURL.Set(originalServerURL) })
 	assert.NoError(t, settings.ServerURL.Set("https://rancher.example.com"))
-	controlPlane := &rkev1.RKEControlPlane{Spec: rkev1.RKEControlPlaneSpec{KubernetesVersion: "v1.28.8+rke2r1", ManagementClusterName: "c-m-test"}}
+	controlPlane := &rkev1.RKEControlPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "fleet-default"}, Spec: rkev1.RKEControlPlaneSpec{ClusterName: "test", KubernetesVersion: "v1.28.8+rke2r1", ManagementClusterName: "c-m-test"}}
 
 	for _, deployed := range []bool{false, true} {
 		cluster := newPreBootstrapTestCluster()
@@ -178,4 +208,19 @@ func TestGeneratePreBootstrapClusterAgentManifestWaitsForTheSystemToken(t *testi
 
 	require.Error(t, err)
 	assert.True(t, planner.IsErrWaiting(err), "it should wait rather than fall back to the default-token: %v", err)
+}
+
+func TestGeneratePreBootstrapClusterAgentManifestStopsAfterPreBootstrap(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	clusters := fake.NewMockNonNamespacedCacheInterface[*apimgmtv3.Cluster](ctrl)
+	cluster := newPreBootstrapTestCluster()
+	apimgmtv3.ClusterConditionPreBootstrapped.True(cluster)
+	clusters.EXPECT().Get(cluster.Name).Return(cluster, nil)
+	retriever := &Retriever{mgmtClusterCache: clusters}
+
+	files, err := retriever.GeneratePreBootstrapClusterAgentManifest(&rkev1.RKEControlPlane{
+		Spec: rkev1.RKEControlPlaneSpec{ManagementClusterName: cluster.Name},
+	})
+	require.NoError(t, err)
+	assert.Empty(t, files)
 }

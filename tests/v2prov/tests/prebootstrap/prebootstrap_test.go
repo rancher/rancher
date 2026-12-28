@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	managementv3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	provisioningv1 "github.com/rancher/rancher/pkg/apis/provisioning.cattle.io/v1"
 	rkev1 "github.com/rancher/rancher/pkg/apis/rke.cattle.io/v1"
 
@@ -14,10 +15,46 @@ import (
 	"github.com/rancher/rancher/tests/v2prov/cluster"
 	"github.com/rancher/rancher/tests/v2prov/systemdnode"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/clientcmd"
 )
+
+// A single tainted all-role node must be the init node, so this reproduces the
+// pre-bootstrap scheduling failure without relying on machine election order.
+func Test_General_PreBootstrap_CustomInitNodeTaint(t *testing.T) {
+	client, err := clients.New()
+	require.NoError(t, err)
+	t.Cleanup(client.Close)
+
+	c, err := cluster.New(client, &provisioningv1.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-prebootstrap-init-taint"},
+		Spec:       provisioningv1.ClusterSpec{RKEConfig: &provisioningv1.RKEConfig{}},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		if err := client.Provisioning.Cluster().Delete(c.Namespace, c.Name, &metav1.DeleteOptions{}); err != nil {
+			t.Errorf("deleting cluster: %v", err)
+			return
+		}
+		_, err := cluster.WaitForDelete(client, c)
+		assert.NoError(t, err)
+	})
+
+	command, err := cluster.CustomCommand(client, c)
+	require.NoError(t, err)
+	require.NotEmpty(t, command)
+	_, err = systemdnode.New(client, c.Namespace, "#!/usr/bin/env sh\n"+command+" --worker --etcd --controlplane --taint key=value:NoExecute", map[string]string{"custom-cluster-name": c.Name}, nil)
+	require.NoError(t, err)
+
+	ready, err := cluster.WaitForCreate(client, c)
+	require.NoError(t, err)
+	mgmtCluster, err := client.Mgmt.Cluster().Get(ready.Status.ClusterName, metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.NotEmpty(t, mgmtCluster.Spec.FleetWorkspaceName)
+	assert.True(t, managementv3.ClusterConditionPreBootstrapped.IsTrue(mgmtCluster))
+}
 
 func Test_General_PreBootstrap_Provisioning_Flow(t *testing.T) {
 	t.Parallel()
