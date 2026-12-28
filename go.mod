@@ -135,7 +135,6 @@ require (
 	github.com/rancher/lasso v0.2.10
 	github.com/rancher/machine v0.15.0-rancher147-rc.1
 	github.com/rancher/muchang v0.1.1
-	github.com/rancher/norman v0.10.2
 	github.com/rancher/rancher/pkg/apis v0.0.0-20261113080752-fd05373f461d
 	github.com/rancher/rancher/pkg/client v0.0.0
 	github.com/rancher/rancher/pkg/norman v0.0.0
