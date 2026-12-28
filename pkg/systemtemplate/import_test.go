@@ -14,6 +14,7 @@ import (
 	"github.com/rancher/rancher/pkg/image"
 	"github.com/rancher/rancher/pkg/namespace"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierror "k8s.io/apimachinery/pkg/api/errors"
@@ -589,4 +590,49 @@ func TestSystemTemplate_emptyAppendTolerations(t *testing.T) {
 	got := renderTolerations(t, []corev1.Toleration{})
 	assert.NotEmpty(t, got)
 	assert.Equal(t, want, got)
+}
+
+func TestSystemTemplate_skipsUnnamedAgentEnvVars(t *testing.T) {
+	cluster := &apimgmtv3.Cluster{
+		Spec:   apimgmtv3.ClusterSpec{ImportedConfig: &apimgmtv3.ImportedConfig{}},
+		Status: apimgmtv3.ClusterStatus{Driver: "imported"},
+	}
+	want := []corev1.EnvVar{
+		{Name: "EMPTY_VALUE"},
+		{Name: "STRICT_VERIFY", Value: "false"},
+		{Name: "POD_NAME", ValueFrom: &corev1.EnvVarSource{
+			FieldRef: &corev1.ObjectFieldSelector{FieldPath: "metadata.name"},
+		}},
+	}
+	cluster.Spec.AgentEnvVars = []corev1.EnvVar{{}, want[0], {Value: "unnamed"}, want[1], want[2]}
+
+	var b bytes.Buffer
+	err := SystemTemplate(&b, &TemplateOps{
+		Cluster:    cluster,
+		AgentImage: "rancher/rancher-agent:test",
+		URL:        "https://rancher.example",
+		Mutator:    namespace.GetMutator(),
+		SecretLister: &corefakes.SecretListerMock{
+			GetFunc: func(namespace, name string) (*corev1.Secret, error) {
+				return nil, apierror.NewNotFound(schema.GroupResource{}, name)
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	for doc := range strings.SplitSeq(b.String(), "\n---\n") {
+		if !strings.Contains(doc, "kind: Deployment") || !strings.Contains(doc, "name: cattle-cluster-agent") {
+			continue
+		}
+		obj, _, err := scheme.Codecs.UniversalDeserializer().Decode([]byte(doc), nil, nil)
+		require.NoError(t, err)
+		env := obj.(*appsv1.Deployment).Spec.Template.Spec.Containers[0].Env
+		for _, v := range env {
+			assert.NotEmpty(t, v.Name)
+		}
+		require.GreaterOrEqual(t, len(env), len(want))
+		assert.Equal(t, want, env[len(env)-len(want):])
+		return
+	}
+	t.Fatal("cattle-cluster-agent deployment not rendered")
 }

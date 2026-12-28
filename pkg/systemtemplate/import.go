@@ -227,7 +227,11 @@ func SystemTemplate(resp io.Writer, ops *TemplateOps) error {
 
 	envVars := settings.DefaultAgentSettingsAsEnvVars()
 	if ops.Cluster != nil {
-		envVars = append(envVars, ops.Cluster.Spec.AgentEnvVars...)
+		for _, env := range ops.Cluster.Spec.AgentEnvVars {
+			if env.Name != "" {
+				envVars = append(envVars, env)
+			}
+		}
 	}
 
 	// Merge the env vars with the AgentTLSModeStrict
