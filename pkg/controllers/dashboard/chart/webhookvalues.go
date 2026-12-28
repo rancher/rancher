@@ -18,8 +18,8 @@ var webhookDefaultResetValues = map[string]interface{}{
 	"replicaCount":        1,
 	"tolerations":         []interface{}{},
 	"affinity":            nil,
-	"resources":           map[string]interface{}{},
-	"podDisruptionBudget": map[string]interface{}{"enabled": false},
+	"resources":           map[string]interface{}{"requests": nil, "limits": nil},
+	"podDisruptionBudget": map[string]interface{}{"enabled": false, "minAvailable": nil, "maxUnavailable": nil},
 }
 
 // WebhookHelmValues translates a WebhookDeploymentCustomization into a Helm values map
@@ -65,12 +65,24 @@ func WebhookHelmValues(wdc *v3.WebhookDeploymentCustomization) (map[string]inter
 		if err != nil {
 			return nil, fmt.Errorf("failed to marshal webhook resources: %w", err)
 		}
-		values["resources"] = v
+		// Seed explicit nulls so merge patch deletes a previously-installed
+		// requests/limits value when the override only sets the other side.
+		resources := map[string]interface{}{"requests": nil, "limits": nil}
+		if res, ok := v.(map[string]interface{}); ok {
+			for k, val := range res {
+				resources[k] = val
+			}
+		}
+		values["resources"] = resources
 	}
 
 	if wdc.PodDisruptionBudget != nil {
+		// Seed explicit nulls so merge patch deletes a previously-installed
+		// minAvailable/maxUnavailable when the override only sets one side.
 		pdb := map[string]interface{}{
-			"enabled": true,
+			"enabled":        true,
+			"minAvailable":   nil,
+			"maxUnavailable": nil,
 		}
 		if wdc.PodDisruptionBudget.MinAvailable != "" {
 			pdb["minAvailable"] = wdc.PodDisruptionBudget.MinAvailable
