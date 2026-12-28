@@ -53,7 +53,7 @@ func Test_Ensure_Bundled_NotCheckedOut(t *testing.T) {
 			setSystemCatalog(t, tc.systemCatalog)
 			f := newFixture(t)
 
-			err := Ensure(nil, bundledNamespace, bundledName, bundledURL, f.commits[tc.commit], false, nil)
+			err := Ensure(nil, bundledNamespace, bundledName, bundledURL, "", f.commits[tc.commit], false, nil)
 
 			if tc.expectedError != "" {
 				require.ErrorContains(t, err, tc.expectedError)
@@ -121,7 +121,7 @@ func Test_Ensure_Bundled_UpgradeScenario_ShallowClone(t *testing.T) {
 
 	require.NoError(t, os.RemoveAll(f.mockRemote))
 
-	err := Ensure(nil, bundledNamespace, bundledName, bundledURL, f.commits["v1"], false, nil)
+	err := Ensure(nil, bundledNamespace, bundledName, bundledURL, "", f.commits["v1"], false, nil)
 
 	require.NoError(t, err, "should not error in airgap with old commit")
 	assert.Equal(t, f.commits["v2"], f.headCommit(t, f.dir), "should be at bundled v2 commit")
@@ -151,7 +151,7 @@ func Test_Ensure_Bundled_UpgradeScenario_FullClone(t *testing.T) {
 
 	require.NoError(t, os.RemoveAll(f.mockRemote))
 
-	err = Ensure(nil, bundledNamespace, bundledName, bundledURL, f.commits["v1"], false, nil)
+	err = Ensure(nil, bundledNamespace, bundledName, bundledURL, "", f.commits["v1"], false, nil)
 
 	require.NoError(t, err, "should not error")
 	assert.Equal(t, f.commits["v2"], f.headCommit(t, f.dir), "should stay at v2, not revert to v1")

@@ -72,7 +72,7 @@ func Test_Ensure(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := Ensure(tc.secret, tc.namespace, tc.name, tc.gitURL, tc.commit, tc.insecureSkipTLS, tc.caBundle)
+			err := Ensure(tc.secret, tc.namespace, tc.name, tc.gitURL, "", tc.commit, tc.insecureSkipTLS, tc.caBundle)
 			// Check the error
 			if tc.expectedError == nil && tc.expectedError != err {
 				t.Errorf("Expected error: %v |But got: %v", tc.expectedError, err)
