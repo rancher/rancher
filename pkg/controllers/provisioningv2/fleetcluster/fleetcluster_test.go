@@ -21,6 +21,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/tools/clientcmd"
 )
 
 var (
@@ -469,6 +470,124 @@ func TestAssignWorkspace(t *testing.T) {
 			require.Equal(cluster, tt.cluster)
 		})
 	}
+}
+
+type fakeClusterHostGetter struct {
+	host string
+	ca   []byte
+}
+
+func (f fakeClusterHostGetter) GetClusterHost(clientcmd.ClientConfig) (string, []byte, error) {
+	return f.host, f.ca, nil
+}
+
+func TestEnsureNamespace(t *testing.T) {
+	t.Run("namespace exists in cache, no create", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		nsCache := fake.NewMockNonNamespacedCacheInterface[*corev1.Namespace](ctrl)
+		nsCache.EXPECT().Get("fleet-default").Return(&corev1.Namespace{
+			ObjectMeta: metav1.ObjectMeta{Name: "fleet-default"},
+		}, nil)
+		nsClient := fake.NewMockNonNamespacedClientInterface[*corev1.Namespace, *corev1.NamespaceList](ctrl)
+
+		h := &handler{namespacesCache: nsCache, namespacesClient: nsClient}
+
+		require.NoError(t, h.ensureNamespace("fleet-default"))
+	})
+
+	t.Run("namespace not in cache, creates", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		nsCache := fake.NewMockNonNamespacedCacheInterface[*corev1.Namespace](ctrl)
+		nsCache.EXPECT().Get("fleet-default").Return(nil, apierrors.NewNotFound(corev1.Resource("namespaces"), "fleet-default"))
+		nsClient := fake.NewMockNonNamespacedClientInterface[*corev1.Namespace, *corev1.NamespaceList](ctrl)
+		nsClient.EXPECT().Create(gomock.Any()).Return(&corev1.Namespace{}, nil).Times(1)
+
+		h := &handler{namespacesCache: nsCache, namespacesClient: nsClient}
+
+		require.NoError(t, h.ensureNamespace("fleet-default"))
+	})
+
+	t.Run("cache error is returned, no create", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		cacheErr := fmt.Errorf("cache error")
+		nsCache := fake.NewMockNonNamespacedCacheInterface[*corev1.Namespace](ctrl)
+		nsCache.EXPECT().Get("fleet-default").Return(nil, cacheErr)
+		nsClient := fake.NewMockNonNamespacedClientInterface[*corev1.Namespace, *corev1.NamespaceList](ctrl)
+
+		h := &handler{namespacesCache: nsCache, namespacesClient: nsClient}
+
+		require.ErrorIs(t, h.ensureNamespace("fleet-default"), cacheErr)
+	})
+}
+
+func TestAddAPIServer(t *testing.T) {
+	const testHost = "https://api.example.com"
+	testCA := []byte("test-ca")
+
+	newHandler := func(t *testing.T, updated *[]*corev1.Secret, secret *corev1.Secret) *handler {
+		ctrl := gomock.NewController(t)
+		return &handler{
+			secretsController: newSecretsController(t, ctrl, updated, secret),
+			hostGetter:        fakeClusterHostGetter{host: testHost, ca: testCA},
+		}
+	}
+
+	t.Run("unchanged values, no update", func(t *testing.T) {
+		secret := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "local-kubeconfig", Namespace: fleetpkg.ClustersLocalNamespace},
+			Data: map[string][]byte{
+				"apiServerURL": []byte(testHost),
+				"apiServerCA":  testCA,
+			},
+		}
+		var updated []*corev1.Secret
+		h := newHandler(t, &updated, secret)
+
+		h.addAPIServer("local-kubeconfig")
+
+		require.Empty(t, updated)
+	})
+
+	t.Run("changed values, update once without mutating cached secret", func(t *testing.T) {
+		secret := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "local-kubeconfig", Namespace: fleetpkg.ClustersLocalNamespace},
+			Data: map[string][]byte{
+				"apiServerURL": []byte("https://old.example.com"),
+				"apiServerCA":  []byte("old-ca"),
+			},
+		}
+		var updated []*corev1.Secret
+		h := newHandler(t, &updated, secret)
+
+		h.addAPIServer("local-kubeconfig")
+
+		require.Len(t, updated, 1)
+		require.Equal(t, testHost, string(updated[0].Data["apiServerURL"]))
+		require.Equal(t, testCA, updated[0].Data["apiServerCA"])
+		// The cached secret returned by the cache must not be mutated:
+		// addAPIServer must update a deep copy.
+		require.Equal(t, "https://old.example.com", string(secret.Data["apiServerURL"]))
+		require.Equal(t, []byte("old-ca"), secret.Data["apiServerCA"])
+	})
+}
+
+func TestAddAPIServerNilData(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "local-kubeconfig", Namespace: fleetpkg.ClustersLocalNamespace},
+	}
+	var updated []*corev1.Secret
+	h := &handler{
+		secretsController: newSecretsController(t, ctrl, &updated, secret),
+		hostGetter:        fakeClusterHostGetter{host: "https://api.example.com", ca: []byte("test-ca")},
+	}
+
+	h.addAPIServer("local-kubeconfig")
+
+	require.Len(t, updated, 1)
+	require.Equal(t, "https://api.example.com", string(updated[0].Data["apiServerURL"]))
+	require.Equal(t, []byte("test-ca"), updated[0].Data["apiServerCA"])
+	require.Nil(t, secret.Data)
 }
 
 func TestCreateCluster_WithPullSecrets(t *testing.T) {
