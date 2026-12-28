@@ -522,3 +522,44 @@ func TestSetAllStaleEnvSettingRejectedByWebhook(t *testing.T) {
 	assert.Equal(t, "new-default", s.Default)
 	assert.Equal(t, "stale-env-value", provider.fallback["some-setting"])
 }
+
+func TestSetAllEnvSettingRejectedByWebhook(t *testing.T) {
+	client := fake.NewMockNonNamespacedControllerInterface[*v3.Setting, *v3.SettingList](gomock.NewController(t))
+	provider := settingsProvider{
+		settings: client,
+	}
+	store := map[string]v3.Setting{
+		"some-setting": {
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "some-setting",
+			},
+			Value:   "previous-value",
+			Default: "old-default",
+		},
+	}
+	get, set, list := storeOperations(store)
+	t.Setenv(settings.GetEnvKey("some-setting"), "rejected-value")
+
+	client.EXPECT().List(gomock.Any()).DoAndReturn(list).AnyTimes()
+	client.EXPECT().Get(gomock.Any(), gomock.Any()).DoAndReturn(get).AnyTimes()
+	// Mimic rancher-webhook rejecting the value, e.g. agent-tls-mode=strict while a cluster isn't ready for it.
+	client.EXPECT().Update(gomock.Any()).DoAndReturn(func(setting *v3.Setting) (*v3.Setting, error) {
+		if setting.Value == "rejected-value" {
+			return nil, apierrors.NewBadRequest("admission webhook denied the request")
+		}
+		return set(setting)
+	}).Times(2)
+
+	values := map[string]settings.Setting{
+		"some-setting": settings.NewSetting("some-setting", "new-default"),
+	}
+	err := provider.SetAll(values)
+	require.NoError(t, err)
+
+	s, err := get("some-setting", metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, "", s.Source)
+	assert.Equal(t, "previous-value", s.Value)
+	assert.Equal(t, "new-default", s.Default)
+	assert.Equal(t, "previous-value", provider.fallback["some-setting"])
+}

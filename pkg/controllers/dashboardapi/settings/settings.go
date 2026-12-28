@@ -136,13 +136,17 @@ func (s *settingsProvider) SetAll(settingsMap map[string]settings.Setting) error
 				}
 				update = true
 			}
+			applyEnv := false
+			prevSource, prevValue := obj.Source, obj.Value
 			if envOk && obj.Source != "env" {
 				obj.Source = "env"
 				update = true
+				applyEnv = true
 			}
 			if envOk && obj.Value != envValue {
 				obj.Value = envValue
 				update = true
+				applyEnv = true
 			}
 			resetEnv := false
 			staleEnvValue := obj.Value
@@ -161,6 +165,13 @@ func (s *settingsProvider) SetAll(settingsMap map[string]settings.Setting) error
 					logrus.Warnf("Failed to reset setting %s after its env var %s was removed, keeping its previous value: %v", obj.Name, key, err)
 					obj.Source = "env"
 					obj.Value = staleEnvValue
+					_, err = s.settings.Update(obj)
+				} else if err != nil && applyEnv {
+					// rancher-webhook can reject the value from the env var, e.g. agent-tls-mode=strict while a
+					// cluster isn't ready for it. Don't fail startup over it, keep the previous value and still apply any other changes.
+					logrus.Warnf("Failed to set setting %s from env var %s, keeping its previous value: %v", obj.Name, key, err)
+					obj.Source = prevSource
+					obj.Value = prevValue
 					_, err = s.settings.Update(obj)
 				} else if err == nil && resetEnv {
 					logrus.Warnf("Setting %s was configured by env var %s which is no longer set, reset it to its default", obj.Name, key)
