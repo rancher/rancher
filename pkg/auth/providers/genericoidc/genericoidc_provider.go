@@ -160,9 +160,15 @@ func (g *GenOIDCProvider) toPrincipalFromToken(principalType string, princ apiv3
 	if principalType == UserType {
 		princ.PrincipalType = UserType
 		if token != nil {
-			princ.Me = g.IsThisUserMe(token.GetUserPrincipal(), princ)
+			tokenPrincipal := token.GetUserPrincipal()
+			// At login the token principal's LoginName is the user's
+			// email, while GetPrincipal builds LoginName from the OIDC
+			// subject, so strong-equality checks (IsThisUserMe) never
+			// match and refresh replaces the email with the subject
+			// (#59329). The principal Name encodes config, type and
+			// external subject, so compare identity by Name only.
+			princ.Me = tokenPrincipal.Name != "" && tokenPrincipal.Name == princ.Name
 			if princ.Me {
-				tokenPrincipal := token.GetUserPrincipal()
 				princ.LoginName = tokenPrincipal.LoginName
 				princ.DisplayName = tokenPrincipal.DisplayName
 			}
