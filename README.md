@@ -11,11 +11,16 @@ Rancher is an open source container management platform built for organizations 
 ## Stable Release
 
 <!-- stable v2.16.0 DO NOT REMOVE THIS LINE -->
-* v2.16.0 - `rancher/rancher:v2.16.0` / `rancher/rancher:stable` - Read the full release [notes](https://github.com/rancher/rancher/releases/tag/v2.16.0).
+* v2.16.0:
+  * Server image: `rancher/rancher-server:v2.16.0` / `rancher/rancher-server:stable`
+  * Demo image: `rancher/rancher:v2.16.0` / `rancher/rancher:stable`
+  * Read the full release [notes](https://github.com/rancher/rancher/releases/tag/v2.16.0).
   
 To get automated notifications of our latest release, you can watch the announcements category in our [forums](https://forums.suse.com/c/announcements/12), or subscribe to the RSS feed `https://forums.suse.com/c/announcements/12.rss`.
 
-## Quick Start
+## Quick Start (Demo / Evaluation)
+
+Single-node Docker deployment using the demo image (`rancher/rancher`) is intended for evaluation purposes only and is not supported in production:
 
     sudo docker run -d --restart=unless-stopped -p 80:80 -p 443:443 --privileged rancher/rancher
 
@@ -23,7 +28,9 @@ Open your browser to https://localhost
 
 ## Installation
 
-See [Installing/Upgrading Rancher]([https://ranchermanager.docs.rancher.com/getting-started/installation-and-upgrade]) for all installation options.
+For production deployments, Rancher is installed on a Kubernetes cluster via Helm.
+
+See [Installing/Upgrading Rancher](https://ranchermanager.docs.rancher.com/getting-started/installation-and-upgrade) for all installation options.
 
 ### Minimum Requirements
 
