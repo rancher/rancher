@@ -69,7 +69,6 @@ import (
 	"github.com/rancher/wrangler/v3/pkg/k8scheck"
 	"github.com/rancher/wrangler/v3/pkg/unstructured"
 	"github.com/sirupsen/logrus"
-	"gopkg.in/natefinch/lumberjack.v2"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apiextensions-apiserver/pkg/client/clientset/clientset"
 	"k8s.io/apimachinery/pkg/api/equality"
@@ -336,15 +335,15 @@ func New(ctx context.Context, clientConfg clientcmd.ClientConfig, opts *Options)
 	var auditLogWriter *audit.Writer
 
 	if opts.AuditLogEnabled {
-		if err := audit.PrepareLogFile(opts.AuditLogPath, opts.AuditLogGroup); err != nil {
-			return nil, fmt.Errorf("failed to prepare audit log file: %w", err)
-		}
-
-		out := &lumberjack.Logger{
-			Filename:   opts.AuditLogPath,
+		out, err := audit.NewLogFile(audit.LogFileOptions{
+			Path:       opts.AuditLogPath,
 			MaxAge:     opts.AuditLogMaxage,
 			MaxBackups: opts.AuditLogMaxbackup,
 			MaxSize:    opts.AuditLogMaxsize,
+			Group:      opts.AuditLogGroup,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to create audit log file: %w", err)
 		}
 		defer out.Close()
 
