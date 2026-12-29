@@ -102,6 +102,7 @@ type Options struct {
 	Trace                          bool
 	NoCACerts                      bool
 	AuditLogPath                   string
+	AuditLogGroup                  int
 	AuditLogMaxage                 int
 	AuditLogMaxsize                int
 	AuditLogMaxbackup              int
@@ -335,6 +336,10 @@ func New(ctx context.Context, clientConfg clientcmd.ClientConfig, opts *Options)
 	var auditLogWriter *audit.Writer
 
 	if opts.AuditLogEnabled {
+		if err := audit.PrepareLogFile(opts.AuditLogPath, opts.AuditLogGroup); err != nil {
+			return nil, fmt.Errorf("failed to prepare audit log file: %w", err)
+		}
+
 		out := &lumberjack.Logger{
 			Filename:   opts.AuditLogPath,
 			MaxAge:     opts.AuditLogMaxage,

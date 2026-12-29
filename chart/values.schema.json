@@ -25,6 +25,17 @@
         "enabled": {
           "type": "boolean",
           "description": "auditLog.enabled must be a boolean"
+        },
+        "securityContext": {
+          "type": ["object", "null"],
+          "description": "auditLog.securityContext must be a container securityContext object",
+          "properties": {
+            "runAsGroup": {
+              "type": ["integer", "null"],
+              "minimum": 0,
+              "description": "auditLog.securityContext.runAsGroup must be a non-negative integer"
+            }
+          }
         }
       }
     },

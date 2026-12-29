@@ -31,6 +31,22 @@ auditLog:
   # Set pod resource requests/limits for Audit log sidecar (ONLY used if destination=sidecar).
   resources: {}
 
+  # Container securityContext for the Audit log sidecar (ONLY used if destination=sidecar).
+  # The sidecar runs as non-root by default. Rancher creates the audit log file with mode 0640 and group set to
+  # runAsGroup, so the sidecar can read it. If runAsGroup is removed, the file group is root (0).
+  # Values are merged with these defaults; set a key to null to remove it.
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+      - ALL
+    seccompProfile:
+      type: RuntimeDefault
+
   # Image for collecting rancher audit logs.
   # Important: update build.yaml when this default image needs to be changed, then run `go generate`.
   # image: {} # deprecated
