@@ -196,7 +196,7 @@ ENV CATTLE_PARTNER_CHART_DEFAULT_BRANCH=$PARTNER_CHART_DEFAULT_BRANCH
 ENV CATTLE_RKE2_CHART_DEFAULT_BRANCH=$RKE2_CHART_DEFAULT_BRANCH
 # Managed by go generate from build.yaml (machineProvisionImage); do not edit.
 # The CATTLE_MACHINE_CHECKSUM_* lines are NOT generated: updatecli refreshes them on bumps; edit by hand otherwise.
-ENV CATTLE_MACHINE_VERSION=v0.15.0-rancher147-rc.1
+ENV CATTLE_MACHINE_VERSION=v0.0.3
 ENV CATTLE_MACHINE_CHECKSUM_amd64=0ef4f4d2b2ffa9119eec2052f8575b3a7d186da8a70c8db74f0a8d6342916e04
 ENV CATTLE_MACHINE_CHECKSUM_arm64=77a10eec9dfe0ebb1e95f5d5543c20dd4134039f9591f56b9a35ea3bc301d1b3
 ENV CATTLE_K3S_VERSION=v1.38.0-rc3+k3s1
@@ -248,18 +248,9 @@ ARG CATTLE_ALI_OPERATOR_VERSION
 ENV CATTLE_ALI_OPERATOR_VERSION=$CATTLE_ALI_OPERATOR_VERSION
 
 
-RUN case "${ARCH}" in \
-        amd64) CATTLE_MACHINE_CHECKSUM="${CATTLE_MACHINE_CHECKSUM_amd64}" ;; \
-        arm64) CATTLE_MACHINE_CHECKSUM="${CATTLE_MACHINE_CHECKSUM_arm64}" ;; \
-        *) echo "Unsupported: ${ARCH}"; exit 1 ;; \
-    esac && \
-    curl -fsSL "https://github.com/rancher/machine/releases/download/${CATTLE_MACHINE_VERSION}/rancher-machine-${ARCH}.tar.gz"  > /tmp/rancher-machine.tar.gz && \
-    # printf "%s  %s\n" "${CATTLE_MACHINE_CHECKSUM}" "/tmp/rancher-machine.tar.gz" > machine.sha256 && \
-    # sha256sum -c machine.sha256 && \
-    # rm machine.sha256 && \
-    tar xvzf /tmp/rancher-machine.tar.gz -C /usr/bin && \
-    rm /tmp/rancher-machine.tar.gz && \
-    chown root:root /usr/bin/rancher-machine
+# Custom rancher-machine build; keep the tag in sync with machineProvisionImage in build.yaml.
+# Pinned to the image index, which only has linux/amd64, so other platforms fail the build.
+COPY --from=teja57483/machine:v0.0.3@sha256:aa26ca7f6deba40b9857f9f0cfc51f6bc232335856bd7cecf721178f84dd64db --chown=root:root --chmod=0755 /usr/local/bin/rancher-machine /usr/bin/rancher-machine
 
 RUN case "${ARCH}" in \
         amd64) DOCKER_MACHINE_HARVESTER_CHECKSUM="${DOCKER_MACHINE_HARVESTER_CHECKSUM_amd64}" ;; \

@@ -1,6 +1,7 @@
 package machineprovision
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -17,13 +18,15 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/utils/ptr"
 	capi "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	capierrors "sigs.k8s.io/cluster-api/api/deprecated/errors"
-	k8sfake "sigs.k8s.io/controller-runtime/pkg/client/fake"
+	k8sclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 func MustStatus(status rkev1.RKEMachineStatus, err error) rkev1.RKEMachineStatus {
@@ -363,7 +366,7 @@ func TestOnChange(t *testing.T) {
 		},
 	}
 
-	client := k8sfake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(rkeBootstrap).WithRuntimeObjects(rkeBootstrap, crd).Build()
+	client := &stubClient{crd: crd, bootstrap: rkeBootstrap}
 
 	h := &handler{
 		machineCache:        machineCache,
@@ -553,4 +556,34 @@ func newTestInfraMachine(withFailure bool) *unstructured.Unstructured {
 	return &unstructured.Unstructured{
 		Object: objectData,
 	}
+}
+
+// stubClient serves the two reads needed to resolve a machine's bootstrap config reference.
+// controller-runtime's fake client does not compile against apimachinery v0.38 yet.
+type stubClient struct {
+	k8sclient.Client
+	crd       *apiextensionsv1.CustomResourceDefinition
+	bootstrap *rkev1.RKEBootstrap
+}
+
+func (c *stubClient) Get(_ context.Context, key k8sclient.ObjectKey, obj k8sclient.Object, _ ...k8sclient.GetOption) error {
+	switch o := obj.(type) {
+	case *metav1.PartialObjectMetadata:
+		if key.Name == c.crd.Name {
+			c.crd.ObjectMeta.DeepCopyInto(&o.ObjectMeta)
+			return nil
+		}
+	case *unstructured.Unstructured:
+		if key.Namespace == c.bootstrap.Namespace && key.Name == c.bootstrap.Name {
+			content, err := runtime.DefaultUnstructuredConverter.ToUnstructured(c.bootstrap)
+			if err != nil {
+				return err
+			}
+			gvk := o.GroupVersionKind()
+			o.SetUnstructuredContent(content)
+			o.SetGroupVersionKind(gvk)
+			return nil
+		}
+	}
+	return apierrors.NewNotFound(schema.GroupResource{}, key.Name)
 }

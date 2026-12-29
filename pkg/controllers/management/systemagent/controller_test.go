@@ -148,15 +148,15 @@ func TestInstallerRender(t *testing.T) {
 		t.Fatalf("expected 2 rendered plans, got %d", len(plans))
 	}
 	for _, plan := range plans {
-		value, ok := envVar(plan.Spec.Upgrade.Env, "UNINSTALL")
+		value, ok := envVar(plan.Spec.Upgrade.Envs, "UNINSTALL")
 		if !ok || value != "false" {
 			t.Fatalf("expected UNINSTALL=false in install plan %s", plan.Name)
 		}
-		if len(plan.Spec.Upgrade.Env) == 0 || plan.Spec.Upgrade.Env[0].Name != "UNINSTALL" || plan.Spec.Upgrade.Env[0].Value != "false" {
+		if len(plan.Spec.Upgrade.Envs) == 0 || plan.Spec.Upgrade.Envs[0].Name != "UNINSTALL" || plan.Spec.Upgrade.Envs[0].Value != "false" {
 			t.Fatalf("expected UNINSTALL=false to be the first env in install plan %s", plan.Name)
 		}
 		uninstallCount := 0
-		for _, env := range plan.Spec.Upgrade.Env {
+		for _, env := range plan.Spec.Upgrade.Envs {
 			if env.Name == "UNINSTALL" {
 				uninstallCount++
 			}
@@ -164,17 +164,17 @@ func TestInstallerRender(t *testing.T) {
 		if uninstallCount != 1 {
 			t.Fatalf("expected exactly one UNINSTALL env in install plan %s, got %d", plan.Name, uninstallCount)
 		}
-		if runIDCount := envVarCount(plan.Spec.Upgrade.Env, systemAgentUpgraderRunIDEnvName); runIDCount != 0 {
+		if runIDCount := envVarCount(plan.Spec.Upgrade.Envs, systemAgentUpgraderRunIDEnvName); runIDCount != 0 {
 			t.Fatalf("expected no %s env in install plan %s, got %d", systemAgentUpgraderRunIDEnvName, plan.Name, runIDCount)
 		}
-		roleNoneValue, ok := envVar(plan.Spec.Upgrade.Env, "CATTLE_ROLE_NONE")
+		roleNoneValue, ok := envVar(plan.Spec.Upgrade.Envs, "CATTLE_ROLE_NONE")
 		if !ok || roleNoneValue != "true" {
 			t.Fatalf("expected CATTLE_ROLE_NONE=true in install plan %s", plan.Name)
 		}
-		if roleNoneCount := envVarCount(plan.Spec.Upgrade.Env, "CATTLE_ROLE_NONE"); roleNoneCount != 1 {
+		if roleNoneCount := envVarCount(plan.Spec.Upgrade.Envs, "CATTLE_ROLE_NONE"); roleNoneCount != 1 {
 			t.Fatalf("expected exactly one CATTLE_ROLE_NONE env in install plan %s, got %d", plan.Name, roleNoneCount)
 		}
-		if strictValue, ok := envVar(plan.Spec.Upgrade.Env, "STRICT_VERIFY"); !ok || strictValue != "custom-strict" {
+		if strictValue, ok := envVar(plan.Spec.Upgrade.Envs, "STRICT_VERIFY"); !ok || strictValue != "custom-strict" {
 			t.Fatalf("expected STRICT_VERIFY=custom-strict in install plan %s", plan.Name)
 		}
 	}
@@ -208,19 +208,19 @@ func TestUninstallerRender(t *testing.T) {
 		t.Fatalf("expected 2 rendered plans, got %d", len(plans))
 	}
 	for _, plan := range plans {
-		value, ok := envVar(plan.Spec.Upgrade.Env, "UNINSTALL")
+		value, ok := envVar(plan.Spec.Upgrade.Envs, "UNINSTALL")
 		if !ok || value != "true" {
 			t.Fatalf("expected UNINSTALL=true in uninstall plan %s", plan.Name)
 		}
-		if len(plan.Spec.Upgrade.Env) == 0 || plan.Spec.Upgrade.Env[0].Name != "UNINSTALL" || plan.Spec.Upgrade.Env[0].Value != "true" {
+		if len(plan.Spec.Upgrade.Envs) == 0 || plan.Spec.Upgrade.Envs[0].Name != "UNINSTALL" || plan.Spec.Upgrade.Envs[0].Value != "true" {
 			t.Fatalf("expected UNINSTALL=true to be the first env in uninstall plan %s", plan.Name)
 		}
-		if len(plan.Spec.Upgrade.Env) < 2 || plan.Spec.Upgrade.Env[1].Name != systemAgentUpgraderRunIDEnvName || plan.Spec.Upgrade.Env[1].Value != rolloutID {
+		if len(plan.Spec.Upgrade.Envs) < 2 || plan.Spec.Upgrade.Envs[1].Name != systemAgentUpgraderRunIDEnvName || plan.Spec.Upgrade.Envs[1].Value != rolloutID {
 			t.Fatalf("expected %s=%s to be the second env in uninstall plan %s", systemAgentUpgraderRunIDEnvName, rolloutID, plan.Name)
 		}
 		uninstallCount := 0
 		runIDCount := 0
-		for _, env := range plan.Spec.Upgrade.Env {
+		for _, env := range plan.Spec.Upgrade.Envs {
 			if env.Name == "UNINSTALL" {
 				uninstallCount++
 			}
@@ -237,14 +237,14 @@ func TestUninstallerRender(t *testing.T) {
 		if got := plan.Spec.PostCompleteLabels[systemAgentUpgraderRolloutIDLabel]; got != rolloutID {
 			t.Fatalf("expected postCompleteLabels[%s]=%s in uninstall plan %s, got %q", systemAgentUpgraderRolloutIDLabel, rolloutID, plan.Name, got)
 		}
-		roleNoneValue, ok := envVar(plan.Spec.Upgrade.Env, "CATTLE_ROLE_NONE")
+		roleNoneValue, ok := envVar(plan.Spec.Upgrade.Envs, "CATTLE_ROLE_NONE")
 		if !ok || roleNoneValue != "true" {
 			t.Fatalf("expected CATTLE_ROLE_NONE=true in uninstall plan %s", plan.Name)
 		}
-		if roleNoneCount := envVarCount(plan.Spec.Upgrade.Env, "CATTLE_ROLE_NONE"); roleNoneCount != 1 {
+		if roleNoneCount := envVarCount(plan.Spec.Upgrade.Envs, "CATTLE_ROLE_NONE"); roleNoneCount != 1 {
 			t.Fatalf("expected exactly one CATTLE_ROLE_NONE env in uninstall plan %s, got %d", plan.Name, roleNoneCount)
 		}
-		if strictValue, ok := envVar(plan.Spec.Upgrade.Env, "STRICT_VERIFY"); !ok || strictValue != "custom-strict" {
+		if strictValue, ok := envVar(plan.Spec.Upgrade.Envs, "STRICT_VERIFY"); !ok || strictValue != "custom-strict" {
 			t.Fatalf("expected STRICT_VERIFY=custom-strict in uninstall plan %s", plan.Name)
 		}
 	}
@@ -351,7 +351,7 @@ func TestUninstallPlanReady(t *testing.T) {
 			name:     "windows plan with zero targets is skipped",
 			planName: SystemAgentUpgraderWindowsPlanName,
 			mutatePlan: func(plan *upgradev1.Plan) {
-				upgradev1.PlanComplete.False(plan)
+				setPlanComplete(plan, corev1.ConditionFalse)
 				plan.Status.Applying = []string{"node-1"}
 			},
 			wantReady: true,
@@ -368,7 +368,7 @@ func TestUninstallPlanReady(t *testing.T) {
 			nodes:     labeledNodes[:1],
 			wantReady: false,
 			mutatePlan: func(plan *upgradev1.Plan) {
-				plan.Spec.Upgrade.Env[1].Value = "different-rollout-id"
+				plan.Spec.Upgrade.Envs[1].Value = "different-rollout-id"
 			},
 			wantMsgContains: systemAgentUpgraderRunIDEnvName,
 		},
@@ -398,7 +398,7 @@ func TestUninstallPlanReady(t *testing.T) {
 			nodes:     labeledNodes[:1],
 			wantReady: false,
 			mutatePlan: func(plan *upgradev1.Plan) {
-				upgradev1.PlanComplete.False(plan)
+				setPlanComplete(plan, corev1.ConditionFalse)
 			},
 			wantMsgContains: "completion condition not met",
 		},
@@ -700,7 +700,7 @@ func completeUninstallPlan(name, rolloutID string) *upgradev1.Plan {
 		Namespace: namespaces.System,
 		Spec: upgradev1.PlanSpec{
 			Upgrade: &upgradev1.ContainerSpec{
-				Env: []corev1.EnvVar{
+				Envs: []corev1.EnvVar{
 					{Name: "UNINSTALL", Value: "true"},
 					{Name: systemAgentUpgraderRunIDEnvName, Value: rolloutID},
 				},
@@ -710,8 +710,12 @@ func completeUninstallPlan(name, rolloutID string) *upgradev1.Plan {
 			},
 		},
 	}
-	upgradev1.PlanComplete.True(plan)
+	setPlanComplete(plan, corev1.ConditionTrue)
 	return plan
+}
+
+func setPlanComplete(plan *upgradev1.Plan, status corev1.ConditionStatus) {
+	plan.Status.Conditions = []upgradev1.PlanCondition{{Type: upgradev1.PlanComplete, Status: status}}
 }
 
 func renderedPlans(objs []runtime.Object) []*upgradev1.Plan {
