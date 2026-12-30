@@ -31,6 +31,7 @@ var (
 func main() {
 	management.RegisterPasswordResetCommand()
 	management.RegisterEnsureDefaultAdminCommand()
+	logserver.RegisterLogLevelCommand()
 	if reexec.Init() {
 		return
 	}

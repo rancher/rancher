@@ -21,6 +21,7 @@ import (
 
 	"github.com/mattn/go-colorable"
 	"github.com/moby/moby/client"
+	"github.com/moby/sys/reexec"
 	"github.com/rancher/rancher/pkg/agent/clean"
 	"github.com/rancher/rancher/pkg/agent/clean/adunmigration"
 	"github.com/rancher/rancher/pkg/agent/cluster"
@@ -60,6 +61,11 @@ func shouldRunPrestart() bool {
 }
 
 func main() {
+	logserver.RegisterLogLevelCommand()
+	if reexec.Init() {
+		return
+	}
+
 	var err error
 	ctx := context.Background()
 
