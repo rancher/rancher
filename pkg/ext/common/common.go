@@ -97,9 +97,7 @@ func MapManagedFields(mapSpec MapSpec, originManagedFields []metav1.ManagedField
 			Operation:  originEntry.Operation,
 			Time:       originEntry.Time,
 			FieldsType: originEntry.FieldsType,
-			FieldsV1: &metav1.FieldsV1{
-				Raw: destJSON,
-			},
+			FieldsV1:   metav1.NewFieldsV1(string(destJSON)),
 		})
 	}
 

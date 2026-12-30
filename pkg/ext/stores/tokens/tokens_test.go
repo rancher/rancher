@@ -811,9 +811,7 @@ func TestStoreGet(t *testing.T) {
 				Operation:  "something",
 				Time:       &now,
 				FieldsType: "v1",
-				FieldsV1: &metav1.FieldsV1{
-					Raw: fieldSecretJSON,
-				},
+				FieldsV1:   metav1.NewFieldsV1(string(fieldSecretJSON)),
 			},
 		}
 
@@ -836,9 +834,7 @@ func TestStoreGet(t *testing.T) {
 				Operation:  "something",
 				Time:       &now,
 				FieldsType: "v1",
-				FieldsV1: &metav1.FieldsV1{
-					Raw: fieldTokenJSON,
-				},
+				FieldsV1:   metav1.NewFieldsV1(string(fieldTokenJSON)),
 			},
 		}
 

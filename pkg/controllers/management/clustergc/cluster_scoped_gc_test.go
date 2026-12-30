@@ -135,6 +135,10 @@ func (mockDynamicResourceInterface) Delete(ctx context.Context, name string, opt
 	panic("implement me")
 }
 
+func (mockDynamicResourceInterface) DeleteWithResult(ctx context.Context, name string, options metav1.DeleteOptions, subresources ...string) (metav1.APIResult, error) {
+	panic("implement me")
+}
+
 func (mockDynamicResourceInterface) DeleteCollection(ctx context.Context, options metav1.DeleteOptions, listOptions metav1.ListOptions) error {
 	panic("implement me")
 }

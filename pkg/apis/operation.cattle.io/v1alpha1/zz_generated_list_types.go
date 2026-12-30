@@ -29,7 +29,7 @@ import (
 // CertificateRotationList is a list of CertificateRotation resources
 type CertificateRotationList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []CertificateRotation `json:"items"`
 }
@@ -46,7 +46,7 @@ func NewCertificateRotation(namespace, name string, obj CertificateRotation) *Ce
 // ETCDSnapshotRestoreList is a list of ETCDSnapshotRestore resources
 type ETCDSnapshotRestoreList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ETCDSnapshotRestore `json:"items"`
 }
@@ -63,7 +63,7 @@ func NewETCDSnapshotRestore(namespace, name string, obj ETCDSnapshotRestore) *ET
 // ETCDSnapshotSaveList is a list of ETCDSnapshotSave resources
 type ETCDSnapshotSaveList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []ETCDSnapshotSave `json:"items"`
 }
@@ -80,7 +80,7 @@ func NewETCDSnapshotSave(namespace, name string, obj ETCDSnapshotSave) *ETCDSnap
 // EncryptionKeyRotationList is a list of EncryptionKeyRotation resources
 type EncryptionKeyRotationList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 
 	Items []EncryptionKeyRotation `json:"items"`
 }

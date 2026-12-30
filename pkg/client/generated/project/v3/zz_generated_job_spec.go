@@ -32,6 +32,7 @@ const (
 	JobSpecFieldObjectMeta                    = "metadata"
 	JobSpecFieldOverhead                      = "overhead"
 	JobSpecFieldPodFailurePolicy              = "podFailurePolicy"
+	JobSpecFieldPodNetwork                    = "podNetwork"
 	JobSpecFieldPodReplacementPolicy          = "podReplacementPolicy"
 	JobSpecFieldPreemptionPolicy              = "preemptionPolicy"
 	JobSpecFieldReadinessGates                = "readinessGates"
@@ -94,6 +95,7 @@ type JobSpec struct {
 	ObjectMeta                    *ObjectMeta                    `json:"metadata,omitempty" yaml:"metadata,omitempty"`
 	Overhead                      map[string]string              `json:"overhead,omitempty" yaml:"overhead,omitempty"`
 	PodFailurePolicy              *PodFailurePolicy              `json:"podFailurePolicy,omitempty" yaml:"podFailurePolicy,omitempty"`
+	PodNetwork                    string                         `json:"podNetwork,omitempty" yaml:"podNetwork,omitempty"`
 	PodReplacementPolicy          string                         `json:"podReplacementPolicy,omitempty" yaml:"podReplacementPolicy,omitempty"`
 	PreemptionPolicy              string                         `json:"preemptionPolicy,omitempty" yaml:"preemptionPolicy,omitempty"`
 	ReadinessGates                []PodReadinessGate             `json:"readinessGates,omitempty" yaml:"readinessGates,omitempty"`

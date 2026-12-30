@@ -36,6 +36,7 @@ const (
 	ReplicationControllerFieldOS                            = "os"
 	ReplicationControllerFieldOverhead                      = "overhead"
 	ReplicationControllerFieldOwnerReferences               = "ownerReferences"
+	ReplicationControllerFieldPodNetwork                    = "podNetwork"
 	ReplicationControllerFieldPreemptionPolicy              = "preemptionPolicy"
 	ReplicationControllerFieldProjectID                     = "projectId"
 	ReplicationControllerFieldPublicEndpoints               = "publicEndpoints"
@@ -108,6 +109,7 @@ type ReplicationController struct {
 	OS                            *PodOS                         `json:"os,omitempty" yaml:"os,omitempty"`
 	Overhead                      map[string]string              `json:"overhead,omitempty" yaml:"overhead,omitempty"`
 	OwnerReferences               []OwnerReference               `json:"ownerReferences,omitempty" yaml:"ownerReferences,omitempty"`
+	PodNetwork                    string                         `json:"podNetwork,omitempty" yaml:"podNetwork,omitempty"`
 	PreemptionPolicy              string                         `json:"preemptionPolicy,omitempty" yaml:"preemptionPolicy,omitempty"`
 	ProjectID                     string                         `json:"projectId,omitempty" yaml:"projectId,omitempty"`
 	PublicEndpoints               []PublicEndpoint               `json:"publicEndpoints,omitempty" yaml:"publicEndpoints,omitempty"`

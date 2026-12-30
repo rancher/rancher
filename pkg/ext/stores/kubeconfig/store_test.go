@@ -2907,9 +2907,7 @@ func TestStoreGet(t *testing.T) {
 					Operation:  "something",
 					Time:       &now,
 					FieldsType: "v1",
-					FieldsV1: &metav1.FieldsV1{
-						Raw: fieldMapJSON,
-					},
+					FieldsV1:   metav1.NewFieldsV1(string(fieldMapJSON)),
 				},
 			},
 		},
@@ -2939,9 +2937,7 @@ func TestStoreGet(t *testing.T) {
 			Operation:  "something",
 			Time:       &now,
 			FieldsType: "v1",
-			FieldsV1: &metav1.FieldsV1{
-				Raw: fieldKCJSON,
-			},
+			FieldsV1:   metav1.NewFieldsV1(string(fieldKCJSON)),
 		},
 	}
 
@@ -5598,7 +5594,7 @@ func TestPreferRancherProxyConfigMapRoundTrip(t *testing.T) {
 					{
 						Manager:    "kubeconfig",
 						FieldsType: "v1",
-						FieldsV1:   &metav1.FieldsV1{Raw: fieldsJSON},
+						FieldsV1:   metav1.NewFieldsV1(string(fieldsJSON)),
 					},
 				},
 			},
@@ -5614,6 +5610,6 @@ func TestPreferRancherProxyConfigMapRoundTrip(t *testing.T) {
 
 		wantJSON, err := fieldpath.NewSet(pathCMPreferRancherProxyField).ToJSON()
 		require.NoError(t, err)
-		assert.JSONEq(t, string(wantJSON), string(cm.ManagedFields[0].FieldsV1.Raw))
+		assert.JSONEq(t, string(wantJSON), string(cm.ManagedFields[0].FieldsV1.GetRawBytes()))
 	})
 }

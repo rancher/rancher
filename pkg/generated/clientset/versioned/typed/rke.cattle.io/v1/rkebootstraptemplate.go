@@ -41,6 +41,7 @@ type RKEBootstrapTemplateInterface interface {
 	Create(ctx context.Context, rKEBootstrapTemplate *rkecattleiov1.RKEBootstrapTemplate, opts metav1.CreateOptions) (*rkecattleiov1.RKEBootstrapTemplate, error)
 	Update(ctx context.Context, rKEBootstrapTemplate *rkecattleiov1.RKEBootstrapTemplate, opts metav1.UpdateOptions) (*rkecattleiov1.RKEBootstrapTemplate, error)
 	Delete(ctx context.Context, name string, opts metav1.DeleteOptions) error
+	DeleteWithResult(ctx context.Context, name string, opts metav1.DeleteOptions) (metav1.APIResult, error)
 	DeleteCollection(ctx context.Context, opts metav1.DeleteOptions, listOpts metav1.ListOptions) error
 	Get(ctx context.Context, name string, opts metav1.GetOptions) (*rkecattleiov1.RKEBootstrapTemplate, error)
 	List(ctx context.Context, opts metav1.ListOptions) (*rkecattleiov1.RKEBootstrapTemplateList, error)

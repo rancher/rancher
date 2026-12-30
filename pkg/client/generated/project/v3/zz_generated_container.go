@@ -6,6 +6,7 @@ const (
 	ContainerFieldAppArmorProfile          = "appArmorProfile"
 	ContainerFieldCapAdd                   = "capAdd"
 	ContainerFieldCapDrop                  = "capDrop"
+	ContainerFieldCgroupOptions            = "cgroupOptions"
 	ContainerFieldCommand                  = "command"
 	ContainerFieldEntrypoint               = "entrypoint"
 	ContainerFieldEnv                      = "env"
@@ -13,6 +14,7 @@ const (
 	ContainerFieldEnvironment              = "environment"
 	ContainerFieldEnvironmentFrom          = "environmentFrom"
 	ContainerFieldExitCode                 = "exitCode"
+	ContainerFieldHostCgroupNamespace      = "hostCgroupNamespace"
 	ContainerFieldImage                    = "image"
 	ContainerFieldImagePullPolicy          = "imagePullPolicy"
 	ContainerFieldInitContainer            = "initContainer"
@@ -55,6 +57,7 @@ type Container struct {
 	AppArmorProfile          *AppArmorProfile               `json:"appArmorProfile,omitempty" yaml:"appArmorProfile,omitempty"`
 	CapAdd                   []string                       `json:"capAdd,omitempty" yaml:"capAdd,omitempty"`
 	CapDrop                  []string                       `json:"capDrop,omitempty" yaml:"capDrop,omitempty"`
+	CgroupOptions            *CgroupOptions                 `json:"cgroupOptions,omitempty" yaml:"cgroupOptions,omitempty"`
 	Command                  []string                       `json:"command,omitempty" yaml:"command,omitempty"`
 	Entrypoint               []string                       `json:"entrypoint,omitempty" yaml:"entrypoint,omitempty"`
 	Env                      []EnvVar                       `json:"env,omitempty" yaml:"env,omitempty"`
@@ -62,6 +65,7 @@ type Container struct {
 	Environment              map[string]string              `json:"environment,omitempty" yaml:"environment,omitempty"`
 	EnvironmentFrom          []EnvironmentFrom              `json:"environmentFrom,omitempty" yaml:"environmentFrom,omitempty"`
 	ExitCode                 *int64                         `json:"exitCode,omitempty" yaml:"exitCode,omitempty"`
+	HostCgroupNamespace      *bool                          `json:"hostCgroupNamespace,omitempty" yaml:"hostCgroupNamespace,omitempty"`
 	Image                    string                         `json:"image,omitempty" yaml:"image,omitempty"`
 	ImagePullPolicy          string                         `json:"imagePullPolicy,omitempty" yaml:"imagePullPolicy,omitempty"`
 	InitContainer            bool                           `json:"initContainer,omitempty" yaml:"initContainer,omitempty"`

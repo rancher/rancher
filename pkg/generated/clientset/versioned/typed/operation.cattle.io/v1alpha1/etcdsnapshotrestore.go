@@ -43,6 +43,7 @@ type ETCDSnapshotRestoreInterface interface {
 	// Add a +genclient:noStatus comment above the type to avoid generating UpdateStatus().
 	UpdateStatus(ctx context.Context, eTCDSnapshotRestore *operationcattleiov1alpha1.ETCDSnapshotRestore, opts v1.UpdateOptions) (*operationcattleiov1alpha1.ETCDSnapshotRestore, error)
 	Delete(ctx context.Context, name string, opts v1.DeleteOptions) error
+	DeleteWithResult(ctx context.Context, name string, opts v1.DeleteOptions) (v1.APIResult, error)
 	DeleteCollection(ctx context.Context, opts v1.DeleteOptions, listOpts v1.ListOptions) error
 	Get(ctx context.Context, name string, opts v1.GetOptions) (*operationcattleiov1alpha1.ETCDSnapshotRestore, error)
 	List(ctx context.Context, opts v1.ListOptions) (*operationcattleiov1alpha1.ETCDSnapshotRestoreList, error)

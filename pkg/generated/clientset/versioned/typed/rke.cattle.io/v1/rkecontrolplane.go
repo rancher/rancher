@@ -43,6 +43,7 @@ type RKEControlPlaneInterface interface {
 	// Add a +genclient:noStatus comment above the type to avoid generating UpdateStatus().
 	UpdateStatus(ctx context.Context, rKEControlPlane *rkecattleiov1.RKEControlPlane, opts metav1.UpdateOptions) (*rkecattleiov1.RKEControlPlane, error)
 	Delete(ctx context.Context, name string, opts metav1.DeleteOptions) error
+	DeleteWithResult(ctx context.Context, name string, opts metav1.DeleteOptions) (metav1.APIResult, error)
 	DeleteCollection(ctx context.Context, opts metav1.DeleteOptions, listOpts metav1.ListOptions) error
 	Get(ctx context.Context, name string, opts metav1.GetOptions) (*rkecattleiov1.RKEControlPlane, error)
 	List(ctx context.Context, opts metav1.ListOptions) (*rkecattleiov1.RKEControlPlaneList, error)

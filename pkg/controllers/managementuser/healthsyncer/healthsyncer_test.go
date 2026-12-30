@@ -99,6 +99,10 @@ func (m mockNamespaces) Delete(ctx context.Context, name string, opts metav1.Del
 	panic("implement me")
 }
 
+func (m mockNamespaces) DeleteWithResult(ctx context.Context, name string, opts metav1.DeleteOptions) (metav1.APIResult, error) {
+	panic("implement me")
+}
+
 func (m mockNamespaces) List(ctx context.Context, opts metav1.ListOptions) (*v1.NamespaceList, error) {
 	panic("implement me")
 }

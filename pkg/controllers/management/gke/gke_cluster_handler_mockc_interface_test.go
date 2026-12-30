@@ -64,6 +64,10 @@ func (m MockNamespaceableResourceInterfaceDefault) Delete(ctx context.Context, n
 	panic("implement me")
 }
 
+func (m MockNamespaceableResourceInterfaceDefault) DeleteWithResult(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) (meta1.APIResult, error) {
+	panic("implement me")
+}
+
 func (m MockNamespaceableResourceInterfaceDefault) DeleteCollection(ctx context.Context, options meta1.DeleteOptions, listOptions meta1.ListOptions) error {
 	panic("implement me")
 }
@@ -107,6 +111,10 @@ func (m MockResourceInterfaceDefault) UpdateStatus(ctx context.Context, obj *uns
 }
 
 func (m MockResourceInterfaceDefault) Delete(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) error {
+	panic("implement me")
+}
+
+func (m MockResourceInterfaceDefault) DeleteWithResult(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) (meta1.APIResult, error) {
 	panic("implement me")
 }
 
@@ -162,6 +170,10 @@ func (m MockNamespaceableResourceInterfaceCreate) Delete(ctx context.Context, na
 	panic("implement me")
 }
 
+func (m MockNamespaceableResourceInterfaceCreate) DeleteWithResult(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) (meta1.APIResult, error) {
+	panic("implement me")
+}
+
 func (m MockNamespaceableResourceInterfaceCreate) DeleteCollection(ctx context.Context, options meta1.DeleteOptions, listOptions meta1.ListOptions) error {
 	panic("implement me")
 }
@@ -205,6 +217,10 @@ func (m MockResourceInterfaceCreate) UpdateStatus(ctx context.Context, obj *unst
 }
 
 func (m MockResourceInterfaceCreate) Delete(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) error {
+	panic("implement me")
+}
+
+func (m MockResourceInterfaceCreate) DeleteWithResult(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) (meta1.APIResult, error) {
 	panic("implement me")
 }
 
@@ -260,6 +276,10 @@ func (m MockNamespaceableResourceInterfaceActive) Delete(ctx context.Context, na
 	panic("implement me")
 }
 
+func (m MockNamespaceableResourceInterfaceActive) DeleteWithResult(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) (meta1.APIResult, error) {
+	panic("implement me")
+}
+
 func (m MockNamespaceableResourceInterfaceActive) DeleteCollection(ctx context.Context, options meta1.DeleteOptions, listOptions meta1.ListOptions) error {
 	panic("implement me")
 }
@@ -303,6 +323,10 @@ func (m MockResourceInterfaceActive) UpdateStatus(ctx context.Context, obj *unst
 }
 
 func (m MockResourceInterfaceActive) Delete(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) error {
+	panic("implement me")
+}
+
+func (m MockResourceInterfaceActive) DeleteWithResult(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) (meta1.APIResult, error) {
 	panic("implement me")
 }
 
@@ -358,6 +382,10 @@ func (m MockNamespaceableResourceInterfaceUpdate) Delete(ctx context.Context, na
 	panic("implement me")
 }
 
+func (m MockNamespaceableResourceInterfaceUpdate) DeleteWithResult(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) (meta1.APIResult, error) {
+	panic("implement me")
+}
+
 func (m MockNamespaceableResourceInterfaceUpdate) DeleteCollection(ctx context.Context, options meta1.DeleteOptions, listOptions meta1.ListOptions) error {
 	panic("implement me")
 }
@@ -401,6 +429,10 @@ func (m MockResourceInterfaceUpdate) UpdateStatus(ctx context.Context, obj *unst
 }
 
 func (m MockResourceInterfaceUpdate) Delete(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) error {
+	panic("implement me")
+}
+
+func (m MockResourceInterfaceUpdate) DeleteWithResult(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) (meta1.APIResult, error) {
 	panic("implement me")
 }
 
@@ -456,6 +488,10 @@ func (m MockNamespaceableResourceInterfaceGkeCC) Delete(ctx context.Context, nam
 	panic("implement me")
 }
 
+func (m MockNamespaceableResourceInterfaceGkeCC) DeleteWithResult(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) (meta1.APIResult, error) {
+	panic("implement me")
+}
+
 func (m MockNamespaceableResourceInterfaceGkeCC) DeleteCollection(ctx context.Context, options meta1.DeleteOptions, listOptions meta1.ListOptions) error {
 	panic("implement me")
 }
@@ -499,6 +535,10 @@ func (m MockResourceInterfaceGkeCC) UpdateStatus(ctx context.Context, obj *unstr
 }
 
 func (m MockResourceInterfaceGkeCC) Delete(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) error {
+	panic("implement me")
+}
+
+func (m MockResourceInterfaceGkeCC) DeleteWithResult(ctx context.Context, name string, options meta1.DeleteOptions, subresources ...string) (meta1.APIResult, error) {
 	panic("implement me")
 }
 

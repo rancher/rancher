@@ -3,7 +3,7 @@ name: rancher
 description: Install Rancher Server to manage Kubernetes clusters across providers.
 version: 0.0.0-VERSION
 appVersion: "%APP_VERSION%"
-kubeVersion: < 1.38.0-0
+kubeVersion: < 1.39.0-0
 home: https://rancher.com
 icon: https://raw.githubusercontent.com/rancher/ui/master/public/assets/images/logos/welcome-cow.svg
 keywords:
@@ -33,4 +33,4 @@ annotations:
       image: rancher/wins:v0.16.1
       os: windows
     - name: machine
-      image: rancher/machine:v0.15.0-rancher147-rc.1
+      image: teja57483/machine:v0.0.3
