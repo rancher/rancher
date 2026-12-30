@@ -12,10 +12,13 @@ import (
 	"github.com/rancher/fleet/pkg/helmvalues"
 	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	fleetcontrollers "github.com/rancher/rancher/pkg/generated/controllers/fleet.cattle.io/v1alpha1"
+	"github.com/rancher/wrangler/v3/pkg/condition"
 	"github.com/rancher/wrangler/v3/pkg/generic"
+	"github.com/rancher/wrangler/v3/pkg/genericcondition"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -305,4 +308,73 @@ func getSecretFromClient(t *testing.T, h *handler, bundle *v1alpha1.Bundle) *cor
 	secret, err := h.secrets.Get(bundle.Namespace, bundle.Name, metav1.GetOptions{})
 	require.NoError(t, err, "Secret must exist in the client")
 	return secret
+}
+
+// staticBundleCache returns the same Bundle for every Get, like an informer cache would.
+type staticBundleCache struct {
+	fakeBundleCache
+	bundle *v1alpha1.Bundle
+}
+
+func (s staticBundleCache) Get(_, _ string) (*v1alpha1.Bundle, error) { return s.bundle, nil }
+
+// applyGeneratingHandlerStatus mirrors the generated status handler: it sets Defined and reports whether the status would be written.
+func applyGeneratingHandlerStatus(t *testing.T, h *handler, stored v3.ManagedChartStatus, bundle *v1alpha1.Bundle) (v3.ManagedChartStatus, bool) {
+	t.Helper()
+	newStatus, err := h.updateStatus(*stored.DeepCopy(), bundle)
+	require.NoError(t, err)
+	condition.Cond(definedCondition).SetError(&newStatus, "", nil)
+	return newStatus, !equality.Semantic.DeepEqual(&stored, &newStatus)
+}
+
+func newStoredStatus(readyStatus string) v3.ManagedChartStatus {
+	return v3.ManagedChartStatus{BundleStatus: v1alpha1.BundleStatus{Conditions: []genericcondition.GenericCondition{
+		{Type: "Ready", Status: corev1.ConditionStatus(readyStatus)},
+		{Type: definedCondition, Status: corev1.ConditionTrue, LastUpdateTime: "2020-01-01T00:00:00Z"},
+	}}}
+}
+
+func newBundleWithReady(readyStatus string) *v1alpha1.Bundle {
+	return &v1alpha1.Bundle{
+		ObjectMeta: metav1.ObjectMeta{Name: "mcc-test", Namespace: "fleet-default"},
+		Status: v1alpha1.BundleStatus{Conditions: []genericcondition.GenericCondition{
+			{Type: "Ready", Status: corev1.ConditionStatus(readyStatus)},
+		}},
+	}
+}
+
+func TestUpdateStatus_UnchangedBundleDoesNotChangeStatus(t *testing.T) {
+	bundle := newBundleWithReady("True")
+	h := &handler{bundleCache: staticBundleCache{bundle: bundle}}
+
+	_, changed := applyGeneratingHandlerStatus(t, h, newStoredStatus("True"), bundle)
+
+	assert.False(t, changed, "status must not be rewritten when the Bundle status did not change")
+}
+
+func TestUpdateStatus_PropagatesBundleStatusAndKeepsDefined(t *testing.T) {
+	bundle := newBundleWithReady("False")
+	h := &handler{bundleCache: staticBundleCache{bundle: bundle}}
+	stored := newStoredStatus("True")
+
+	newStatus, changed := applyGeneratingHandlerStatus(t, h, stored, bundle)
+
+	assert.True(t, changed)
+	assert.Equal(t, []genericcondition.GenericCondition{
+		{Type: "Ready", Status: corev1.ConditionFalse},
+		stored.Conditions[1],
+	}, newStatus.Conditions)
+}
+
+func TestUpdateStatus_DoesNotMutateCachedBundle(t *testing.T) {
+	bundle := newBundleWithReady("True")
+	// Spare capacity lets an append on a shared slice write into the cached Bundle's backing array.
+	bundle.Status.Conditions = append(make([]genericcondition.GenericCondition, 0, 4), bundle.Status.Conditions...)
+	snapshot := bundle.DeepCopy()
+	h := &handler{bundleCache: staticBundleCache{bundle: bundle}}
+
+	_, _ = applyGeneratingHandlerStatus(t, h, v3.ManagedChartStatus{}, bundle)
+
+	assert.Equal(t, snapshot, bundle)
+	assert.Empty(t, bundle.Status.Conditions[:cap(bundle.Status.Conditions)][1].Type, "cached Bundle backing array was written")
 }
