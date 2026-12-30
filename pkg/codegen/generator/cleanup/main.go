@@ -20,6 +20,10 @@ func run() error {
 	if err := os.RemoveAll("./pkg/generated"); err != nil {
 		return err
 	}
+	// only the file: docs/ has other documents
+	if err := os.Remove("./docs/webhook.md"); err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	if err := os.RemoveAll("./pkg/plan/generated"); err != nil {
 		return err
 	}

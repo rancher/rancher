@@ -41,6 +41,10 @@ type Manager interface {
 	// Ensure ensures that the chart is installed into the given namespace with the given version configuration and values.
 	Ensure(namespace, chartName, releaseName, minVersion, exactVersion string, values map[string]interface{}, takeOwnership bool, installImageOverride string) error
 
+	// EnsureEmbedded is like Ensure for a chart that is built from this repository and embedded in the binary: it is not
+	// read from any ClusterRepo and its release does not carry a cluster-repo-name label. version is exact.
+	EnsureEmbedded(namespace, chartName, releaseName, version string, values map[string]interface{}, takeOwnership bool, installImageOverride string) error
+
 	// Uninstall uninstalls the given release in the given namespace.
 	Uninstall(namespace, releaseName string) error
 

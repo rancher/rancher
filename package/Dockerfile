@@ -108,9 +108,10 @@ WORKDIR /src
 COPY hack/systemcharts/* build.yaml /src/
 RUN --mount=type=cache,target=/root/.cache,id=rancher go run ./main.go --build-yaml build.yaml --output-dir /systemcharts
 
-# rancher-build is an intermediate target to build Rancher's go binaries.
-# go mod dependencies are early loaded, to optimize caching
-FROM --platform=$BUILDPLATFORM go-builder AS rancher-build
+# rancher-deps is the base of the stages that build Go binaries from this repository (rancher-build, webhook-build). It
+# has the local replace directives of dependencies (godep-*) and the downloaded go mod dependencies, loaded early to
+# optimize caching.
+FROM --platform=$BUILDPLATFORM go-builder AS rancher-deps
 ARG BUILD_WORKDIR
 WORKDIR ${BUILD_WORKDIR}
 ARG GODEP_APISERVER_PATH
@@ -136,6 +137,8 @@ RUN --mount=type=cache,target=/root/.cache,id=rancher go mod download
 RUN --mount=type=cache,target=/root/.cache,id=rancher cd pkg/apis && go mod download
 RUN --mount=type=cache,target=/root/.cache,id=rancher cd pkg/client && go mod download
 
+# rancher-build is an intermediate target to build Rancher's go binaries.
+FROM rancher-deps AS rancher-build
 ARG VERSION
 ARG COMMIT
 ARG TAGS="embedded_systemcharts"
@@ -149,7 +152,21 @@ COPY pkg/ pkg/
 COPY main.go ./
 COPY --from=systemcharts /systemcharts/*.tgz pkg/catalogv2/system/embedded/
 RUN --mount=type=cache,target=/root/.cache,id=rancher GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags "${TAGS}" -ldflags "-X github.com/rancher/rancher/pkg/version.Version=${VERSION} -X github.com/rancher/rancher/pkg/version.GitCommit=${COMMIT} ${LINKFLAGS}" ${GCFLAGS:+-gcflags "$GCFLAGS"} -o /app/rancher
-RUN --mount=type=cache,target=/root/.cache,id=rancher GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags "${TAGS}" -ldflags "-X main.VERSION=${VERSION} ${LINKFLAGS}" ${GCFLAGS:+-gcflags "$GCFLAGS"} -o /app/agent ./cmd/agent
+RUN --mount=type=cache,target=/root/.cache,id=rancher GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags "${TAGS}" -ldflags "-X main.VERSION=${VERSION} -X github.com/rancher/rancher/pkg/webhook.BuildVersion=${VERSION} ${LINKFLAGS}" ${GCFLAGS:+-gcflags "$GCFLAGS"} -o /app/agent ./cmd/agent
+
+# webhook-build builds the rancher-webhook binary. It is its own stage so that building the server does not build it, and
+# the other way around. Like rancher-build, it supports local replace directives of dependencies.
+FROM rancher-deps AS webhook-build
+ARG VERSION
+ARG COMMIT
+ARG LINKFLAGS="-extldflags -static -s"
+ARG GCFLAGS
+ARG TARGETOS
+ARG TARGETARCH
+COPY cmd/ cmd/
+COPY internal/ internal/
+COPY pkg/ pkg/
+RUN --mount=type=cache,target=/root/.cache,id=rancher CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -ldflags "-X main.Version=${VERSION} -X main.GitCommit=${COMMIT} ${LINKFLAGS}" ${GCFLAGS:+-gcflags "$GCFLAGS"} -o /app/webhook ./cmd/webhook
 
 # Output just the server binary
 FROM scratch AS server-binary
@@ -366,6 +383,9 @@ ENV CATTLE_BASE_UI_BRAND=$BASE_UI_BRAND
 ENV RANCHER_VERSION_TYPE=$RANCHER_VERSION_TYPE
 ENV CATTLE_SERVER_VERSION=${VERSION}
 ENV CATTLE_AGENT_IMAGE=${IMAGE_REPO}/rancher-agent:${VERSION}
+# The webhook image built with this Rancher, installed on the local cluster (see pkg/controllers/dashboard/webhookchart).
+ARG WEBHOOK_IMAGE=${IMAGE_REPO}/rancher-webhook:${VERSION}
+ENV CATTLE_RANCHER_WEBHOOK_IMAGE=${WEBHOOK_IMAGE}
 ENV CATTLE_SERVER_IMAGE=${IMAGE_REPO}/${IMAGE_NAME}
 ENV CATTLE_BASE_CLUSTER_AUTOSCALER_CHART_REPOSITORY=$CATTLE_BASE_CLUSTER_AUTOSCALER_CHART_REPOSITORY
 ENV CATTLE_BASE_CLUSTER_AUTOSCALER_IMAGE=$CATTLE_BASE_CLUSTER_AUTOSCALER_IMAGE
@@ -517,6 +537,10 @@ LABEL io.cattle.agent=true
 ARG RANCHER_REPO=rancher
 ARG VERSION
 ENV AGENT_IMAGE=${RANCHER_REPO}/rancher-agent:${VERSION}
+# The webhook image built with this Rancher, installed by the agent in the downstream cluster from the chart embedded in
+# the agent binary (see pkg/controllers/dashboard/webhookchart). Same value as in the server image.
+ARG WEBHOOK_IMAGE=${RANCHER_REPO}/rancher-webhook:${VERSION}
+ENV CATTLE_RANCHER_WEBHOOK_IMAGE=${WEBHOOK_IMAGE}
 
 ENV SSL_CERT_DIR=/etc/kubernetes/ssl/certs
 COPY --from=downloads /var/lib/rancher-data/driver-metadata/data.json /var/lib/rancher-data/driver-metadata/data.json
@@ -538,3 +562,11 @@ LABEL "io.artifacthub.package.logo-url"="https://raw.githubusercontent.com/ranch
     "org.opensuse.reference"=${RANCHER_REPO}/rancher-agent:${VERSION}
 
 ENTRYPOINT ["/usr/bin/run.sh"]
+
+
+# Final webhook target: the rancher-webhook image, same layout as the one built from rancher/webhook (bci-nano, static
+# binary, non-root). Own image, own ServiceAccount: the binary is not part of the server or agent image.
+FROM final AS webhook
+COPY --from=webhook-build /app/webhook /usr/bin/
+USER 1000
+CMD ["webhook"]

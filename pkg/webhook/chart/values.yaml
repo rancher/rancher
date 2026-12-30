@@ -1,0 +1,75 @@
+image:
+  repository: rancher/rancher-webhook
+  # repository and tag are replaced when Rancher packages the chart, by the image of this Rancher build
+  tag: ""
+  imagePullPolicy: IfNotPresent
+
+global:
+  cattle:
+    systemDefaultRegistry: ""
+    imagePullSecrets: []
+  hostNetwork: false
+
+mcm:
+  enabled: true
+
+# caBundle is the base64-encoded CA bundle for the webhook's serving certificate.
+# If empty, the webhook configurations omit caBundle and the Service will be annotated for needacert (wrangler/pkg/needacert)
+# to generate and rotate a self-signed cattle-webhook-tls secret automatically.
+# Set this when running the chart standalone and supplying your own cattle-webhook-tls
+# secret + CA bundle.
+caBundle: ""
+
+# tolerations for the webhook deployment. See https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/ for more info
+tolerations: []
+nodeSelector: {}
+
+## PriorityClassName assigned to deployment.
+priorityClassName: ""
+
+# port assigns which port to use when running rancher-webhook
+port: 9443
+
+# Parameters for authenticating the kube-apiserver.
+auth:
+  # CA for authenticating kube-apiserver client certs. If empty, client connections will not be authenticated.
+  # Must be base64-encoded.
+  clientCA: ""
+  # Allowlist of CNs for kube-apiserver client certs. If empty, any cert signed by the CA provided in clientCA will be accepted.
+  allowedCNs: []
+
+# replicaCount sets the number of webhook pod replicas. The webhook supports multi-replica operation
+# via leader election (for webhook config management) and shared TLS certificates, so increasing
+# this value improves availability without requiring additional configuration.
+replicaCount: 1
+
+# resources sets CPU/memory requests and limits for the webhook container.
+resources: {}
+#  limits:
+#    cpu: 500m
+#    memory: 128Mi
+#  requests:
+#    cpu: 250m
+#    memory: 64Mi
+
+# affinity rules for the webhook deployment. Defaults to a preferred podAntiAffinity that
+# encourages the scheduler to place replicas on different nodes. Set to null (~) to disable.
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+    - weight: 100
+      podAffinityTerm:
+        labelSelector:
+          matchExpressions:
+          - key: app
+            operator: In
+            values:
+            - rancher-webhook
+        topologyKey: kubernetes.io/hostname
+
+# podDisruptionBudget configures a PodDisruptionBudget to limit voluntary disruptions.
+# Recommended when replicaCount > 1 to prevent all replicas from being evicted simultaneously.
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+  # maxUnavailable: 1  # alternative to minAvailable; only one of the two should be set

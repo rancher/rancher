@@ -28,6 +28,9 @@ BUILD_ARGS+=("--build-arg=RKE_VERSION=${RKE_VERSION}")
 BUILD_ARGS+=("--build-arg=CATTLE_HELM_VERSION=${CATTLE_HELM_VERSION}")
 BUILD_ARGS+=("--build-arg=RANCHER_TAG=${TAG}")
 BUILD_ARGS+=("--build-arg=RANCHER_REPO=${REPO}")
+# The webhook image the server installs. Dev builds default to the published head image, like a Rancher run outside of
+# the image would; release builds (scripts/package) bake the image with the Rancher tag.
+BUILD_ARGS+=("--build-arg=WEBHOOK_IMAGE=${WEBHOOK_IMAGE:-rancher/rancher-webhook:head}")
 if [ "$BINARY_DEBUG" = true ]; then
   # Remove -s (strip symbols)
   BUILD_ARGS+=("--build-arg=LINKFLAGS=-extldflags -static")
@@ -126,6 +129,21 @@ if [ -z "$TARGET" ] || [ "$TARGET" = "server" ]; then
     --platform="${OS}/${ARCH}" \
     --target server \
     --file ./package/Dockerfile .
+fi
+
+# Only built on request (make quick-webhook): dev builds of the server use the head webhook image unless WEBHOOK_IMAGE
+# points at one, e.g. the image built here: WEBHOOK_IMAGE=${REPO}/rancher-webhook:${TAG}.
+if [ "$TARGET" = "webhook" ]; then
+  docker buildx build \
+    "${BUILD_ARGS[@]}" \
+    --tag "${REPO}"/rancher-webhook:"${TAG}" \
+    --platform="${OS}/${ARCH}" \
+    --target webhook \
+    --file ./package/Dockerfile .
+
+  if [ "$PUSH" = "true" ]; then
+    docker push "${REPO}"/rancher-webhook:"${TAG}" &
+  fi
 fi
 
 # The demo image is the server image with k3s embedded, and an entrypoint that runs it, so that

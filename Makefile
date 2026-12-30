@@ -9,6 +9,9 @@ $(TARGETS):
 quick-agent:
 	@$(MAKE) quick TARGET="agent"
 
+quick-webhook:
+	@$(MAKE) quick TARGET="webhook"
+
 quick-server:
 	@$(MAKE) quick TARGET="server"
 
@@ -37,4 +40,4 @@ integration-test-local:
 $(DEV_TARGETS):
 	./dev-scripts/$@
 
-.PHONY: $(TARGETS) $(DEV_TARGETS) quick-agent quick-server quick-demo quick-binary-server quick-k3s-images integration-setup integration-test-local
+.PHONY: $(TARGETS) $(DEV_TARGETS) quick-agent quick-webhook quick-server quick-demo quick-binary-server quick-k3s-images integration-setup integration-test-local

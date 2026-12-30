@@ -235,6 +235,14 @@ func (c *Manager) Icon(namespace, name, chartName, version string) (io.ReadClose
 //
 // The function returns an io.ReadCloser which represents the chart content.
 func (c *Manager) Chart(namespace, name, chartName, version string, skipFilter bool) (io.ReadCloser, error) {
+	if embedded.IsSource(name) {
+		// The embedded source is not a repository, charts are served from the embedded set only.
+		chart, ok := embedded.Get(chartName, version)
+		if !ok {
+			return nil, fmt.Errorf("failed to find chartName %s version %s in embedded charts: %w", chartName, version, validation.NotFound)
+		}
+		return chart, nil
+	}
 	if name == "rancher-charts" {
 		if chart, ok := embedded.Get(chartName, version); ok {
 			logrus.Debugf("[contentManager] found chart %s in embedded system charts", chartName)

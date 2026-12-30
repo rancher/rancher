@@ -53,7 +53,6 @@ var (
 	primaryImages = map[string]string{
 		chart.RemoteDialerProxyChartName: "rancher/remotedialer-proxy",
 		chart.TurtlesChartName:           "rancher/turtles",
-		chart.WebhookChartName:           "rancher/rancher-webhook",
 	}
 	// topLevelImagePullSecrets tracks the system charts that do not
 	// use the standard 'global.cattle.imagePullSecrets' field to accept pull
@@ -64,7 +63,6 @@ var (
 		chart.TurtlesChartName:           {},
 	}
 	watchedSettings = map[string]struct{}{
-		settings.RancherWebhookVersion.Name:               {},
 		settings.RancherTurtlesVersion.Name:               {},
 		settings.SystemDefaultRegistry.Name:               {},
 		settings.ShellImage.Name:                          {},
@@ -267,40 +265,6 @@ func (h *handler) getChartsToInstall() []*chart.Definition {
 				return ext.RDPEnabled()
 			},
 			RemoveNamespace: false,
-		},
-		{
-			// webhookchart controller manages the webhook on the local cluster (early install).
-			// systemcharts manages it here only for downstream clusters (MCMAgent enabled) so
-			// the same chart version and WDC-driven ConfigMap values are applied there. The two
-			// must never both manage it: they would keep replacing each other's desired release.
-			ReleaseNamespace:    namespace.System,
-			ReleaseName:         chart.WebhookChartName,
-			ChartName:           chart.WebhookChartName,
-			ExactVersionSetting: settings.RancherWebhookVersion,
-			// The cluster agent manages the caBundle of the webhook's WebhookConfigurations, so
-			// upgrades conflict with it unless the chart takes ownership, as webhookchart does.
-			TakeOwnership: true,
-			Values: func() map[string]interface{} {
-				values := map[string]interface{}{
-					"capi": nil,
-					"mcm": map[string]interface{}{
-						"enabled": features.MCM.Enabled(),
-					},
-				}
-				h.setPriorityClass(values, chart.WebhookChartName)
-				// Seed HA defaults (replicaCount, affinity, PDB, resources, tolerations).
-				// WDC-translated overrides arrive via the rancher-config ConfigMap.
-				if haDefaults, err := chart.WebhookHelmValues(nil); err != nil {
-					logrus.Warnf("[systemcharts] failed to get webhook HA defaults: %v", err)
-				} else {
-					values = data.MergeMaps(haDefaults, values)
-				}
-				configMapValues := h.getChartValues(chart.WebhookChartName)
-				return data.MergeMaps(values, configMapValues)
-			},
-			Enabled: func() bool {
-				return features.MCMAgent.Enabled()
-			},
 		},
 		{
 			ReleaseNamespace: "rancher-operator-system",

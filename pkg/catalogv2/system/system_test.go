@@ -687,7 +687,7 @@ func TestInstall(t *testing.T) {
 			podsMock.On("Get", test.mocks.upgradeOutput.Status.PodNamespace, test.mocks.upgradeOutput.Status.PodName, metav1.GetOptions{}).Return(test.mocks.podGetOutput, test.mocks.podGetError)
 		}
 		manager, _ := NewManager(context.TODO(), contentMock, opsMock, podsMock, settingsMock, clusterRepoMock, helmMock)
-		err := manager.install(test.input.namespace, test.input.chartName, test.input.releaseName, test.input.minVersion, test.input.exactVersion, test.input.values, test.input.takeOwnership, test.input.installImageOverride)
+		err := manager.install(test.input.namespace, test.input.chartName, test.input.releaseName, test.input.minVersion, test.input.exactVersion, test.input.values, test.input.takeOwnership, test.input.installImageOverride, false)
 		if test.expected == nil {
 			asserts.Nil(err, test.name)
 		} else {
@@ -695,4 +695,30 @@ func TestInstall(t *testing.T) {
 			asserts.Equal(test.expected.Error(), err.Error(), test.name)
 		}
 	}
+}
+
+// TestInstallEmbeddedSourceNotCompiledIn checks that a chart from the embedded source never falls back to a repository:
+// without the chart in the embedded set there is no index lookup and no operation.
+func TestInstallEmbeddedSourceNotCompiledIn(t *testing.T) {
+	contentMock, opsMock, podsMock, settingsMock, helmMock, clusterRepoMock :=
+		&mocks.ContentClient{}, &mocks.OperationClient{}, &mocks.PodClient{}, &mocks.SettingController{}, &mocks.HelmClient{}, &mocks.ClusterRepoController{}
+	manager, _ := NewManager(context.TODO(), contentMock, opsMock, podsMock, settingsMock, clusterRepoMock, helmMock)
+
+	err := manager.install("cattle-system", "rancher-webhook", "rancher-webhook", "", "2.17.0", nil, true, "", true)
+	assert.ErrorIs(t, err, repo.ErrNoChartName)
+	// strict mocks: any call on content (Index) or operations (Upgrade) would have panicked
+	contentMock.AssertNotCalled(t, "Index")
+	opsMock.AssertNotCalled(t, "Upgrade")
+}
+
+func TestEnsureEmbeddedIsADifferentChartThanEnsure(t *testing.T) {
+	manager, _ := NewManager(context.TODO(), nil, nil, nil, nil, nil, nil)
+	key := releaseKey{namespace: "cattle-system", releaseName: "rancher-webhook"}
+
+	assert.NoError(t, manager.Ensure("cattle-system", "rancher-webhook", "rancher-webhook", "", "2.17.0", nil, true, ""))
+	assert.False(t, manager.desiredCharts[key].key.embedded)
+
+	// same chart and version, but from the embedded source: replaces the desired chart
+	assert.NoError(t, manager.EnsureEmbedded("cattle-system", "rancher-webhook", "rancher-webhook", "2.17.0", nil, true, ""))
+	assert.True(t, manager.desiredCharts[key].key.embedded)
 }
