@@ -90,9 +90,13 @@ spec:
         restartPolicy: Always
         command: ["tail"]
         args: ["-F", "/var/log/auditlog/rancher-api-audit.log"]
+        {{- if .Values.auditLog.securityContext }}
+        securityContext: {{- toYaml .Values.auditLog.securityContext | nindent 10 }}
+        {{- end }}
         volumeMounts:
         - mountPath: /var/log/auditlog
           name: audit-log
+          readOnly: true
         {{- if .Values.auditLog.resources }}
         resources: {{- toYaml .Values.auditLog.resources | nindent 10 }}
         {{- end }}
@@ -153,6 +157,11 @@ spec:
           value: {{ .Values.auditLog.maxBackup | quote }}
         - name: AUDIT_LOG_MAXSIZE
           value: {{ .Values.auditLog.maxSize | quote }}
+  {{- if eq .Values.auditLog.destination "sidecar" }}
+        # Lets the non-root audit log sidecar read the audit log file.
+        - name: AUDIT_LOG_GROUP
+          value: {{ dig "runAsGroup" 0 (.Values.auditLog.securityContext | default dict) | int | quote }}
+  {{- end }}
 {{- end }}
 {{- if .Values.proxy }}
         - name: HTTP_PROXY

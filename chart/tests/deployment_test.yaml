@@ -677,6 +677,117 @@ tests:
           limits:
             cpu: 500m
             memory: 500Mi
+- it: runs the audit log sidecar as non-root by default
+  set:
+    auditLog:
+      enabled: true
+  asserts:
+    - equal:
+        path: spec.template.spec.initContainers[1].name
+        value: rancher-audit-log
+    - equal:
+        path: spec.template.spec.initContainers[1].securityContext
+        value:
+          runAsNonRoot: true
+          runAsUser: 65534
+          runAsGroup: 65534
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
+    - equal:
+        path: spec.template.spec.initContainers[1].volumeMounts[0]
+        value:
+          mountPath: /var/log/auditlog
+          name: audit-log
+          readOnly: true
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: AUDIT_LOG_GROUP
+          value: "65534"
+- it: sets AUDIT_LOG_GROUP from the audit log sidecar runAsGroup
+  set:
+    auditLog:
+      enabled: true
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+  asserts:
+    - equal:
+        path: spec.template.spec.initContainers[1].securityContext.runAsUser
+        value: 1000
+    - equal:
+        path: spec.template.spec.initContainers[1].securityContext.runAsGroup
+        value: 1000
+    - equal:
+        path: spec.template.spec.initContainers[1].securityContext.runAsNonRoot
+        value: true
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: AUDIT_LOG_GROUP
+          value: "1000"
+- it: uses group 0 for the audit log file when the sidecar runAsGroup is removed
+  set:
+    auditLog:
+      enabled: true
+      securityContext:
+        runAsGroup: null
+  asserts:
+    - notExists:
+        path: spec.template.spec.initContainers[1].securityContext.runAsGroup
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: AUDIT_LOG_GROUP
+          value: "0"
+- it: allows the audit log sidecar securityContext to be removed
+  set:
+    auditLog:
+      enabled: true
+      securityContext: null
+  asserts:
+    - notExists:
+        path: spec.template.spec.initContainers[1].securityContext
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: AUDIT_LOG_GROUP
+          value: "0"
+- it: rejects a negative audit log sidecar runAsGroup
+  set:
+    auditLog:
+      enabled: true
+      securityContext:
+        runAsGroup: -1
+  asserts:
+    - failedTemplate: {}
+- it: does not set AUDIT_LOG_GROUP for the hostPath audit log destination
+  set:
+    auditLog:
+      enabled: true
+      destination: hostPath
+  asserts:
+    - equal:
+        path: spec.template.spec.initContainers[1].name
+        value: rancher-audit-log
+      not: true
+    - notContains:
+        path: spec.template.spec.containers[0].env
+        any: true
+        content:
+          name: AUDIT_LOG_GROUP
+- it: does not set AUDIT_LOG_GROUP when the audit log is disabled
+  asserts:
+    - notContains:
+        path: spec.template.spec.containers[0].env
+        any: true
+        content:
+          name: AUDIT_LOG_GROUP
 - it: should set the CACHE_SYNC_TIMEOUT when provided
   set:
     systemDefaultRegistry: ""
