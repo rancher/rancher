@@ -47,6 +47,18 @@ tests:
       path: spec.minAvailable
       value: "50%"
 
+- it: should preserve numeric zero for minAvailable
+  set:
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: 0
+  asserts:
+  - equal:
+      path: spec.minAvailable
+      value: 0
+  - notExists:
+      path: spec.maxUnavailable
+
 # maxUnavailable
 - it: should set maxUnavailable when specified
   set:
@@ -70,6 +82,18 @@ tests:
       path: spec.maxUnavailable
       value: "25%"
 
+- it: should preserve numeric zero for maxUnavailable
+  set:
+    podDisruptionBudget:
+      enabled: true
+      maxUnavailable: 0
+  asserts:
+  - equal:
+      path: spec.maxUnavailable
+      value: 0
+  - notExists:
+      path: spec.minAvailable
+
 # Mutual exclusivity
 - it: should fail when both minAvailable and maxUnavailable are set
   set:
@@ -77,6 +101,16 @@ tests:
       enabled: true
       minAvailable: 1
       maxUnavailable: 1
+  asserts:
+  - failedTemplate:
+      errorMessage: "Cannot set both podDisruptionBudget.minAvailable and podDisruptionBudget.maxUnavailable"
+
+- it: should fail when both limits are set even if one is zero
+  set:
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: 1
+      maxUnavailable: 0
   asserts:
   - failedTemplate:
       errorMessage: "Cannot set both podDisruptionBudget.minAvailable and podDisruptionBudget.maxUnavailable"
