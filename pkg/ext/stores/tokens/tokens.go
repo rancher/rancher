@@ -8,7 +8,9 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"strconv"
 	"strings"
@@ -515,7 +517,7 @@ func printToken(token *ext.Token, options printers.GenerateOptions) ([]metav1.Ta
 			token.Name,
 			token.Spec.UserID,
 			token.Spec.Kind,
-			duration.HumanDuration(time.Duration(token.Spec.TTL) * time.Millisecond),
+			duration.HumanDuration(TTLToDuration(token.Spec.TTL)),
 			translateTimestampSince(token.CreationTimestamp),
 			token.Spec.Description,
 		},
@@ -741,6 +743,9 @@ func (t *SystemStore) Create(ctx context.Context, group schema.GroupResource, to
 	if err != nil {
 		return nil, apierrors.NewInternalError(fmt.Errorf("failed to convert token %s for storage: %w",
 			token.Name, err))
+	}
+	if err := ValidateTTL(token.Spec.TTL); err != nil {
+		return nil, apierrors.NewBadRequest(fmt.Sprintf("spec.ttl: %s", err))
 	}
 
 	// Return early as the user does not wish to actually change anything.
@@ -1038,6 +1043,13 @@ func (t *SystemStore) update(authTokenID string, fullPermission bool, oldToken, 
 	secret, err := toSecret(token)
 	if err != nil {
 		return nil, apierrors.NewInternalError(fmt.Errorf("failed to convert token for storage: %w", err))
+	}
+	// Only a changed TTL is checked, so that tokens stored before the limit existed can
+	// still be updated, e.g. disabled.
+	if token.Spec.TTL != oldToken.Spec.TTL {
+		if err := ValidateTTL(token.Spec.TTL); err != nil {
+			return nil, apierrors.NewBadRequest(fmt.Sprintf("spec.ttl: %s", err))
+		}
 	}
 
 	// The stored hash was carried through toSecret above; never return it to
@@ -1765,7 +1777,7 @@ func setExpired(token *ext.Token) error {
 		return nil
 	}
 
-	expiresAt := token.ObjectMeta.CreationTimestamp.Add(time.Duration(token.Spec.TTL) * time.Millisecond)
+	expiresAt := token.ObjectMeta.CreationTimestamp.Add(TTLToDuration(token.Spec.TTL))
 	token.Status.Expired = time.Now().After(expiresAt)
 	token.Status.ExpiresAt = expiresAt.Format(time.RFC3339)
 	return nil
@@ -1774,16 +1786,21 @@ func setExpired(token *ext.Token) error {
 // TTLLimits returns the default and the max TTL, in milliseconds, for a token of the given kind. A
 // negative value means no limit, i.e. a token that never expires.
 //
-// Login tokens follow the login session lifetime, as v3 login tokens do. Every other token is
-// limited by auth-token-max-ttl-minutes. Kubeconfig tokens are further limited by
-// kubeconfig-max-token-ttl-minutes. A max setting of 0 is no limit at its level. A default of 0
-// falls back to the max, and a default above the max is capped to it.
+// Login tokens follow the login session lifetime, as v3 login tokens do, and are not capped to
+// MaxTTL. Every other token is limited by auth-token-max-ttl-minutes. Kubeconfig tokens are
+// further limited by kubeconfig-max-token-ttl-minutes. A max setting of 0 is no limit at its
+// level, and a finite max is capped to MaxTTL. A default of 0 falls back to the max, and a
+// default above the max is capped to it. A finite default is also capped to MaxTTL, so that a
+// misconfigured default setting doesn't make token creation fail.
 func TTLLimits(kind string) (defaultTTL, maxTTL int64, err error) {
 	var defaultSetting settings.Setting
 	switch kind {
 	case KindSession:
 		defaultSetting = settings.AuthUserSessionTTLMinutes
-		maxTTL, err = parseMaxTTL(settings.AuthUserSessionTTLMinutes)
+		maxTTL, err = ParseTTLToMilliseconds(settings.AuthUserSessionTTLMinutes)
+		if err == nil && maxTTL < 1 {
+			maxTTL = -1
+		}
 	case KindKubeconfig:
 		defaultSetting = settings.KubeconfigDefaultTokenTTLMinutes
 		var kubeconfigMax int64
@@ -1805,7 +1822,12 @@ func TTLLimits(kind string) (defaultTTL, maxTTL int64, err error) {
 		return 0, 0, err
 	}
 
-	return ClampToMaxTTL(DefaultTTL(defaultTTL, maxTTL), maxTTL), maxTTL, nil
+	defaultTTL = ClampToMaxTTL(DefaultTTL(defaultTTL, maxTTL), maxTTL)
+	if kind != KindSession && defaultTTL > MaxTTL {
+		defaultTTL = MaxTTL
+	}
+
+	return defaultTTL, maxTTL, nil
 }
 
 // parseMaxTTL returns a max TTL setting in milliseconds, with -1 for no limit.
@@ -1817,7 +1839,9 @@ func parseMaxTTL(setting settings.Setting) (int64, error) {
 	if maxTTL < 1 {
 		return -1, nil
 	}
-	return maxTTL, nil
+	// A finite max is capped to MaxTTL, so that clamping a TTL to it never produces one above
+	// MaxTTL, e.g. for a request of never expires.
+	return min(maxTTL, MaxTTL), nil
 }
 
 // IngestTTL returns the input ttl (milliseconds) with a request for the default (0) resolved and
@@ -1832,7 +1856,26 @@ func IngestTTL(ttl int64, kind string) (int64, error) {
 
 // ParseTTLToMilliseconds retrieves a ttl setting (in minutes) and returns it as milliseconds
 func ParseTTLToMilliseconds(ttlSetting settings.Setting) (int64, error) {
-	ttl, err := ParseTTLToDuration(ttlSetting.Get())
+	value := ttlSetting.Get()
+
+	// Parsed as an integer first, as a duration can't hold more than about 292 years, which
+	// would make a large setting fail every token creation. Values beyond the range of int64
+	// milliseconds saturate. The 10 year limit is applied by the callers that need it, as
+	// login tokens follow their setting.
+	minutes, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+	if err == nil || errors.Is(err, strconv.ErrRange) {
+		const perMinute = int64(time.Minute / time.Millisecond)
+		const limit = math.MaxInt64 / perMinute
+		switch {
+		case err != nil && minutes < 0, minutes < -limit:
+			return -math.MaxInt64, nil
+		case err != nil, minutes > limit:
+			return math.MaxInt64, nil
+		}
+		return minutes * perMinute, nil
+	}
+
+	ttl, err := ParseTTLToDuration(value)
 	if err != nil {
 		return 0, fmt.Errorf("failed to process setting '%s': %w", ttlSetting.Name, err)
 	}
