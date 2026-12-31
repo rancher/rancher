@@ -303,7 +303,15 @@ func (u *userControllersController) resyncClusters() error {
 	}
 
 	for _, cluster := range clusters {
-		if cluster.DeletionTimestamp != nil || !v3.ClusterConditionProvisioned.IsTrue(cluster) {
+		if cluster.DeletionTimestamp != nil {
+			// A new owner of a cluster being removed has to report its controllers stopped.
+			if util.ConditionConcluded(cluster, v3.ClusterConditionAgentUninstallScheduled) &&
+				!util.ConditionConcluded(cluster, v3.ClusterConditionControllersStopped) {
+				u.clusters.Enqueue(cluster.Name)
+			}
+			continue
+		}
+		if !v3.ClusterConditionProvisioned.IsTrue(cluster) {
 			continue
 		}
 		u.clusters.Enqueue(cluster.Name)

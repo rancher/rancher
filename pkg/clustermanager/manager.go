@@ -311,19 +311,36 @@ func (m *Manager) start(ctx context.Context, cluster *apimgmtv3.Cluster, control
 		return nil, httperror.NewAPIError(httperror.ClusterUnavailable, "cluster not found")
 	}
 
-	obj, _ = m.controllers.LoadOrStore(cluster.UID, clusterRecord)
+	r, err := m.storeRecord(clusterRecord)
+	if err != nil {
+		return nil, err
+	}
+	if err := m.startController(r, controllers, clusterOwner); err != nil {
+		return nil, err
+	}
+
+	return r, nil
+}
+
+// storeRecord installs clusterRecord as the record of its cluster unless there already is one, and
+// returns the record that is installed.
+func (m *Manager) storeRecord(clusterRecord *record) (*record, error) {
+	obj, _ := m.controllers.LoadOrStore(clusterRecord.clusterRec.UID, clusterRecord)
 	if obj.(*record) != clusterRecord {
 		// Another goroutine installed a record for this cluster first. The one just built was never
 		// started, but it holds a cancel func that would otherwise live as long as the manager.
 		clusterRecord.cancel()
-	} else {
-		m.clusters.Controller().Enqueue("", cluster.Name)
+		return obj.(*record), nil
 	}
-	if err := m.startController(obj.(*record), controllers, clusterOwner); err != nil {
-		return nil, err
+	// A Stop for a cluster that was removed or replaced while its record was being built found nothing
+	// to stop. The cache drops the cluster before that Stop is made, so check it again now that the
+	// record is installed and any later Stop finds it.
+	if current, err := m.clusterLister.Get("", clusterRecord.clusterRec.Name); err != nil || current.UID != clusterRecord.clusterRec.UID {
+		m.stopRecord(clusterRecord)
+		return nil, httperror.NewAPIError(httperror.ClusterUnavailable, "cluster not found")
 	}
-
-	return obj.(*record), nil
+	m.clusters.Controller().Enqueue("", clusterRecord.clusterRec.Name)
+	return clusterRecord, nil
 }
 
 // errRecordReplaced is returned when the controllers of a record are to be started after the record was
