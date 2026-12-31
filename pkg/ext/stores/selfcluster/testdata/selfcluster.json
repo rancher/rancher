@@ -1,0 +1,89 @@
+{
+  "kind": "SelfCluster",
+  "apiVersion": "ext.cattle.io/v1",
+  "metadata": {
+    "name": "c-full",
+    "uid": "uid-full",
+    "resourceVersion": "42",
+    "creationTimestamp": "2026-11-01T10:00:00Z",
+    "labels": {
+      "env": "prod",
+      "provider.cattle.io": "rke2"
+    }
+  },
+  "spec": {
+    "displayName": "Full",
+    "description": "Every field set",
+    "fleetWorkspaceName": "fleet-default",
+    "localClusterAuthEndpoint": {
+      "enabled": true,
+      "fqdn": "c.example.com",
+      "caCerts": "ace-ca"
+    },
+    "importedConfig": {
+      "privateRegistryURL": "imported.example.com"
+    },
+    "clusterSecrets": {
+      "privateRegistryURL": "registry.example.com"
+    }
+  },
+  "status": {
+    "driver": "imported",
+    "provider": "rke2",
+    "version": {
+      "gitVersion": "v1.37.2+rke2r1",
+      "major": "1",
+      "minor": "37",
+      "platform": "linux/amd64"
+    },
+    "info": {
+      "machineProvider": "amazonec2",
+      "kubernetesVersion": "v1.37.2+rke2r1",
+      "nodeCount": 3,
+      "arch": "amd64",
+      "provisioningClusterRef": {
+        "apiVersion": "provisioning.cattle.io/v1",
+        "kind": "Cluster",
+        "namespace": "fleet-default",
+        "name": "full"
+      }
+    },
+    "nodeCount": 3,
+    "linuxWorkerCount": 2,
+    "windowsWorkerCount": 1,
+    "capacity": {
+      "cpu": "4",
+      "pods": "110"
+    },
+    "allocatable": {
+      "cpu": "4",
+      "pods": "110"
+    },
+    "requested": {
+      "cpu": "4",
+      "pods": "110"
+    },
+    "limits": {
+      "cpu": "4",
+      "pods": "110"
+    },
+    "caCert": "api-ca",
+    "conditions": [
+      {
+        "type": "Ready",
+        "status": "True",
+        "lastUpdateTime": "2026-11-01T10:00:00Z",
+        "lastTransitionTime": "2026-11-01T09:00:00Z"
+      },
+      {
+        "type": "Connected",
+        "status": "True",
+        "reason": "Up",
+        "message": "connected"
+      }
+    ],
+    "summary": {
+      "state": "active"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "kind": "SelfNamespace",
+  "apiVersion": "ext.cattle.io/v1",
+  "metadata": {
+    "name": "ns-1",
+    "namespace": "c-a",
+    "resourceVersion": "30",
+    "labels": {
+      "field.cattle.io/projectId": "p-1",
+      "fleet.cattle.io/managed": "true"
+    },
+    "annotations": {
+      "field.cattle.io/projectId": "c-a:p-1",
+      "management.cattle.io/system-namespace": "false"
+    }
+  },
+  "status": {
+    "phase": "Active"
+  }
+}

@@ -82,6 +82,101 @@ func (in PasswordChangeRequestStatus) OpenAPIModelName() string {
 }
 
 // OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfCluster) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfCluster"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfClusterAuthEndpoint) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfClusterAuthEndpoint"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfClusterImportedConfig) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfClusterImportedConfig"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfClusterInfo) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfClusterInfo"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfClusterList) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfClusterList"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfClusterSecrets) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfClusterSecrets"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfClusterSpec) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfClusterSpec"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfClusterStatus) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfClusterStatus"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfClusterVersion) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfClusterVersion"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfCondition) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfCondition"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfNamespace) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfNamespace"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfNamespaceList) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfNamespaceList"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfNamespaceStatus) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfNamespaceStatus"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfObjectReference) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfObjectReference"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfProject) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfProject"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfProjectList) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfProjectList"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfProjectSpec) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfProjectSpec"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfProjectStatus) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfProjectStatus"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in SelfSummary) OpenAPIModelName() string {
+	return "ext.cattle.io.v1.SelfSummary"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
 func (in SelfUser) OpenAPIModelName() string {
 	return "ext.cattle.io.v1.SelfUser"
 }

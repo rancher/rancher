@@ -34,6 +34,9 @@ type Interface interface {
 	GroupMembershipRefreshRequest() GroupMembershipRefreshRequestController
 	Kubeconfig() KubeconfigController
 	PasswordChangeRequest() PasswordChangeRequestController
+	SelfCluster() SelfClusterController
+	SelfNamespace() SelfNamespaceController
+	SelfProject() SelfProjectController
 	SelfUser() SelfUserController
 	Token() TokenController
 	UserActivity() UserActivityController
@@ -59,6 +62,18 @@ func (v *version) Kubeconfig() KubeconfigController {
 
 func (v *version) PasswordChangeRequest() PasswordChangeRequestController {
 	return generic.NewNonNamespacedController[*v1.PasswordChangeRequest, *v1.PasswordChangeRequestList](schema.GroupVersionKind{Group: "ext.cattle.io", Version: "v1", Kind: "PasswordChangeRequest"}, "passwordchangerequests", v.controllerFactory)
+}
+
+func (v *version) SelfCluster() SelfClusterController {
+	return generic.NewNonNamespacedController[*v1.SelfCluster, *v1.SelfClusterList](schema.GroupVersionKind{Group: "ext.cattle.io", Version: "v1", Kind: "SelfCluster"}, "selfclusters", v.controllerFactory)
+}
+
+func (v *version) SelfNamespace() SelfNamespaceController {
+	return generic.NewController[*v1.SelfNamespace, *v1.SelfNamespaceList](schema.GroupVersionKind{Group: "ext.cattle.io", Version: "v1", Kind: "SelfNamespace"}, "selfnamespaces", true, v.controllerFactory)
+}
+
+func (v *version) SelfProject() SelfProjectController {
+	return generic.NewController[*v1.SelfProject, *v1.SelfProjectList](schema.GroupVersionKind{Group: "ext.cattle.io", Version: "v1", Kind: "SelfProject"}, "selfprojects", true, v.controllerFactory)
 }
 
 func (v *version) SelfUser() SelfUserController {
