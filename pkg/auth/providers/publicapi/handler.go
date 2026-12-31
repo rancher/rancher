@@ -6,9 +6,6 @@ import (
 	"fmt"
 	"net/http"
 
-	normanapi "github.com/rancher/norman/api"
-	"github.com/rancher/norman/store/subtype"
-	"github.com/rancher/norman/types"
 	"github.com/rancher/rancher/pkg/auth/providers/activedirectory"
 	"github.com/rancher/rancher/pkg/auth/providers/azure"
 	"github.com/rancher/rancher/pkg/auth/providers/cognito"
@@ -23,6 +20,9 @@ import (
 	"github.com/rancher/rancher/pkg/auth/providers/saml"
 	client "github.com/rancher/rancher/pkg/client/generated/management/v3"
 	v3public "github.com/rancher/rancher/pkg/client/generated/management/v3public"
+	normanapi "github.com/rancher/rancher/pkg/norman/api"
+	"github.com/rancher/rancher/pkg/norman/store/subtype"
+	"github.com/rancher/rancher/pkg/norman/types"
 	publicSchema "github.com/rancher/rancher/pkg/schemas/management.cattle.io/v3public"
 	"github.com/rancher/rancher/pkg/types/config"
 )

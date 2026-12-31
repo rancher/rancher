@@ -30,3 +30,6 @@ jobs:
       - name: Run unit tests
         run: go test -cover -tags=test ./pkg/...
 
+      - name: Run Norman unit tests
+        working-directory: pkg/norman
+        run: go test -cover -tags=test ./...

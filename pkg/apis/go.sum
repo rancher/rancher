@@ -90,8 +90,6 @@ github.com/rancher/gke-operator v1.16.0 h1:VAL1VXHXwMbuM+VKGrxgaB8t9NqZkKM7XDWSR
 github.com/rancher/gke-operator v1.16.0/go.mod h1:RRQq8jde1WJIl0MLUYotN6PzkBKPkGKO4MKio7zYUnk=
 github.com/rancher/lasso v0.2.10 h1:8yz31RMjSDQkg0K4+2EuaO+FGorbNDgWDfdCVTNzElk=
 github.com/rancher/lasso v0.2.10/go.mod h1:O/+Qi1B0rDFsDuIbPecaUzvAdKNUFg9eZZFAuegnTh0=
-github.com/rancher/norman v0.10.2 h1:38zi1PeOxL3Hr2JkNukxhPS8Yr1TE1V+BOMc45bzTAY=
-github.com/rancher/norman v0.10.2/go.mod h1:iR2zGgQ4OJtBMN+tXHTBwhdjRJN3mMAHiLkF1owaJFo=
 github.com/rancher/wrangler/v3 v3.8.1 h1:gzuEHutcW1Xru5ZIpy/TriiWfV7PtgxFnn0cTTxtMVw=
 github.com/rancher/wrangler/v3 v3.8.1/go.mod h1:qFRIgegXRsKJ+nyxWHLgxBHldz5QEm9ySaGiZDNAe/A=
 github.com/sirupsen/logrus v1.10.2 h1:G2SED73/qrAu6YwbdxOD6peLkCBI3z7L+ykJFTXJBBo=

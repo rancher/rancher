@@ -24,6 +24,7 @@ cd $(dirname $0)/..
 
 echo Running unit tests
 CGO_ENABLED=0 go test -cover -tags=test ./pkg/...
+(cd pkg/norman && CGO_ENABLED=0 go test -cover -tags=test ./...)
 
 if [ ${ARCH} == arm64 ] || [ ${ARCH} == s390x ]; then
     export ETCD_UNSUPPORTED_ARCH=${ARCH}
