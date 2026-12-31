@@ -76,6 +76,7 @@ type logEntry struct {
 	User          *User        `json:"user,omitempty"`
 	Method        string       `json:"method,omitempty"`
 	RemoteAddr    string       `json:"remoteAddr,omitempty"`
+	ForwardedFor  string       `json:"forwardedFor,omitempty"`
 	ResponseCode  int          `json:"responseCode,omitempty"`
 	UserLoginName string       `json:"userLoginName,omitempty"`
 
@@ -160,6 +161,7 @@ func newLog(
 		User:          userInfo,
 		Method:        req.Method,
 		RemoteAddr:    req.RemoteAddr,
+		ForwardedFor:  req.Header.Get("X-Forwarded-For"),
 		ResponseCode:  rw.statusCode,
 		UserLoginName: userName,
 
