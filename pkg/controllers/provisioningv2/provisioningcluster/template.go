@@ -425,6 +425,8 @@ func machineDeployments(cluster *provv1.Cluster, capiCluster *capi.Cluster, dyna
 				Name:      machineDeploymentName,
 				Labels: map[string]string{
 					capr.ClusterNameLabel: cluster.Name,
+					// CAPI reads the template of the old MachineSet during a rollout.
+					apply.LabelPrune: "false",
 				},
 				Spec: rkev1.RKEBootstrapTemplateSpec{
 					ClusterName: cluster.Name,
