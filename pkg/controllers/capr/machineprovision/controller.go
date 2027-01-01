@@ -141,6 +141,7 @@ func Register(ctx context.Context, clients *wrangler.CAPIContext, kubeconfigMana
 	clients.Dynamic.OnChange(ctx, "machine-provision-remove", validGVK, dynamic.FromKeyHandler(removeHandler))
 	clients.Dynamic.OnChange(ctx, "machine-provision", validGVK, h.OnChange)
 	clients.Batch.Job().OnChange(ctx, "machine-provision-pod", h.OnJobChange)
+	clients.Provisioning.Cluster().OnChange(ctx, "machine-provision-cloud-credential-sync", h.OnClusterChangeSyncCloudCredential)
 }
 
 func validGVK(gvk schema.GroupVersionKind) bool {
