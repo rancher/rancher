@@ -398,6 +398,9 @@ func (h *handler) generateProvisioningClusterFromLegacyCluster(cluster *v3.Clust
 // generateLegacyClusterFromProvisioningCluster will generate and return a clusters.management.cattle.io/v3 object based
 // on the clusters.provisioning.cattle.io/v1 object passed in.
 func (h *handler) generateLegacyClusterFromProvisioningCluster(cluster *v1.Cluster, status v1.ClusterStatus) ([]runtime.Object, v1.ClusterStatus, error) {
+	// Keep the generator's temporary metadata changes, like removing the creator ID after
+	// transferring it, local to this handler so later handlers don't persist them accidentally.
+	cluster = cluster.DeepCopy()
 	// A legacy provisioning cluster was created by its management cluster, and creates nothing itself.
 	// Any other one creates its management cluster, so it has to be able to remove it first.
 	if !h.isLegacyCluster(cluster) {
