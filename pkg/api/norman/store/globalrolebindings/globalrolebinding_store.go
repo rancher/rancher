@@ -10,8 +10,7 @@ import (
 )
 
 const (
-	GrbVersion    = "cleanup.cattle.io/grbUpgradeCluster"
-	OldGrbVersion = "field.cattle.io/grbUpgrade"
+	GrbVersion = "cleanup.cattle.io/grbUpgradeCluster"
 )
 
 func Wrap(store types.Store, grLister v3.GlobalRoleLister) types.Store {

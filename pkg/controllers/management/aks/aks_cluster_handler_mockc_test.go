@@ -125,7 +125,6 @@ func (m *mockAksOperatorController) generateAndSetServiceAccount(cluster *mgmtv3
 		return nil, err
 	}
 	cluster.Status.ServiceAccountTokenSecret = secret.Name
-	cluster.Status.ServiceAccountToken = ""
 	return m.ClusterClient.UpdateStatus(cluster)
 }
 

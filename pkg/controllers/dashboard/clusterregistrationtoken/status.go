@@ -8,7 +8,6 @@ import (
 	"github.com/rancher/norman/types/convert"
 	v32 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/capr/installer"
-	v3 "github.com/rancher/rancher/pkg/generated/norman/management.cattle.io/v3"
 	"github.com/rancher/rancher/pkg/settings"
 	"github.com/rancher/rancher/pkg/systemtemplate"
 )
@@ -100,27 +99,6 @@ func AssignCommands(crtStatus *v32.ClusterRegistrationTokenStatus, cluster *v32.
 		caWindows)
 
 	return *crtStatus, nil
-}
-
-func ShareMntCommand(nodeName, token string, cluster *v3.Cluster) ([]string, error) {
-	rootURL, err := getRootURL()
-	if err != nil {
-		return []string{""}, err
-	}
-
-	cmd := []string{
-		"--no-register", "--only-write-certs",
-		"--node-name", nodeName,
-		"--server", rootURL,
-		"--token", token,
-	}
-
-	ca := systemtemplate.CAChecksum()
-	if ca != "" {
-		cmd = append(cmd, fmt.Sprintf("--ca-checksum %s", ca))
-	}
-
-	return cmd, nil
 }
 
 func getRootURL() (string, error) {

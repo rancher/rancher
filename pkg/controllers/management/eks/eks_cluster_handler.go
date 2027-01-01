@@ -44,13 +44,9 @@ import (
 )
 
 const (
-	eksAPIGroup         = "eks.cattle.io"
-	eksV1               = "eks.cattle.io/v1"
-	eksOperatorTemplate = "system-library-rancher-eks-operator"
-	eksOperator         = "rancher-eks-operator"
-	eksShortName        = "EKS"
-	enqueueTime         = time.Second * 5
-	importedAnno        = "eks.cattle.io/imported"
+	eksAPIGroup = "eks.cattle.io"
+	eksV1       = "eks.cattle.io/v1"
+	enqueueTime = time.Second * 5
 )
 
 type eksOperatorController struct {
@@ -280,7 +276,6 @@ func (e *eksOperatorController) onClusterChange(key string, cluster *mgmtv3.Clus
 						return cluster, fmt.Errorf("failed to create or update service account token secret, secret can't be empty")
 					}
 					cluster.Status.ServiceAccountTokenSecret = secret.Name
-					cluster.Status.ServiceAccountToken = ""
 				}
 				return e.ClusterClient.UpdateStatus(cluster)
 			}
@@ -474,7 +469,6 @@ func (e *eksOperatorController) generateAndSetServiceAccount(cluster *mgmtv3.Clu
 		return nil, err
 	}
 	cluster.Status.ServiceAccountTokenSecret = secret.Name
-	cluster.Status.ServiceAccountToken = ""
 	return e.ClusterClient.UpdateStatus(cluster)
 }
 

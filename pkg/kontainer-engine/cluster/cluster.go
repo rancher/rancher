@@ -363,17 +363,6 @@ func NewCluster(driverName, name, addr string, configGetter ConfigGetter, persis
 	}, nil
 }
 
-func FromCluster(cluster *Cluster, addr string, configGetter ConfigGetter, persistStore PersistentStore) (*Cluster, error) {
-	rpcClient, err := types.NewClient(cluster.DriverName, addr)
-	if err != nil {
-		return nil, err
-	}
-	cluster.Driver = rpcClient
-	cluster.ConfigGetter = configGetter
-	cluster.PersistStore = persistStore
-	return cluster, nil
-}
-
 // flattenIfNotExist take a map into driverOptions, if the key not exist
 func flattenIfNotExist(data map[string]interface{}, driverOptions *types.DriverOptions) {
 	for k, v := range data {

@@ -210,7 +210,6 @@ func (e *aliOperatorController) onClusterChange(_ string, cluster *apimgmtv3.Clu
 						return cluster, err
 					}
 					cluster.Status.ServiceAccountTokenSecret = secret.Name
-					cluster.Status.ServiceAccountToken = ""
 				}
 				return e.ClusterClient.UpdateStatus(cluster)
 			}
@@ -459,7 +458,6 @@ func (e *aliOperatorController) generateAndSetServiceAccount(secretsCache coreco
 		return nil, err
 	}
 	cluster.Status.ServiceAccountTokenSecret = secret.Name
-	cluster.Status.ServiceAccountToken = ""
 	return e.ClusterClient.UpdateStatus(cluster)
 }
 

@@ -92,15 +92,6 @@ func GetEndpointNodeIP(node *v3.Node) string {
 	return internalIP
 }
 
-func GetNodeByNodeName(nodes []*v3.Node, nodeName string) *v3.Node {
-	for _, m := range nodes {
-		if GetNodeName(m) == nodeName {
-			return m
-		}
-	}
-	return nil
-}
-
 func GetNodeForMachine(machine *v3.Node, nodeLister wcore.NodeCache) (*corev1.Node, error) {
 	nodeName := ""
 	if machine.Labels != nil {
