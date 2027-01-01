@@ -4,12 +4,61 @@ import (
 	"encoding/json"
 	"testing"
 
+	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	provv1 "github.com/rancher/rancher/pkg/apis/provisioning.cattle.io/v1"
 	rkev1 "github.com/rancher/rancher/pkg/apis/rke.cattle.io/v1"
+	"github.com/rancher/wrangler/v3/pkg/apply"
+	wfake "github.com/rancher/wrangler/v3/pkg/generic/fake"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	capi "sigs.k8s.io/cluster-api/api/core/v1beta2"
 )
+
+func TestMachineDeploymentsBootstrapTemplateRollout(t *testing.T) {
+	dynamicSchema := wfake.NewMockNonNamespacedCacheInterface[*v3.DynamicSchema](gomock.NewController(t))
+	cluster := &provv1.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "fleet-default"},
+		Spec: provv1.ClusterSpec{RKEConfig: &provv1.RKEConfig{
+			MachinePools: []provv1.RKEMachinePool{{
+				Name:       "workers",
+				WorkerRole: true,
+				NodeConfig: &corev1.ObjectReference{
+					APIVersion: "infrastructure.cluster.x-k8s.io/v1alpha1",
+					Kind:       "KubevirtMachineTemplate",
+					Name:       "workers",
+				},
+			}},
+		}},
+	}
+	capiCluster := &capi.Cluster{ObjectMeta: cluster.ObjectMeta}
+	capiCluster.Spec.InfrastructureRef.APIGroup = "infrastructure.cluster.x-k8s.io"
+
+	render := func(userdata string) *rkev1.RKEBootstrapTemplate {
+		t.Helper()
+		cluster.Spec.RKEConfig.MachinePools[0].Userdata = &rkev1.UserdataSpec{InlineUserdata: userdata}
+		objects, err := machineDeployments(cluster, capiCluster, nil, dynamicSchema, nil)
+		require.NoError(t, err)
+		require.Len(t, objects, 2)
+		template := objects[0].(*rkev1.RKEBootstrapTemplate)
+		deployment := objects[1].(*capi.MachineDeployment)
+		assert.Equal(t, template.Name, deployment.Spec.Template.Spec.Bootstrap.ConfigRef.Name)
+		return template
+	}
+
+	original := render("bootcmd: [echo first]")
+	assert.Equal(t, original.Name, render("bootcmd: [echo first]").Name)
+	updated := render("bootcmd: [echo second]")
+	assert.NotEqual(t, original.Name, updated.Name)
+	assert.Equal(t, "false", original.Labels[apply.LabelPrune])
+	assert.Equal(t, "false", updated.Labels[apply.LabelPrune])
+
+	capiCluster.Spec.InfrastructureRef.APIGroup = rkev1.SchemeGroupVersion.Group
+	shared := render("bootcmd: [echo first]")
+	assert.NotContains(t, shared.Labels, apply.LabelPrune)
+}
 
 func TestPopulateHostnameLengthLimitAnnotation(t *testing.T) {
 	tests := []struct {
