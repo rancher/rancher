@@ -108,6 +108,30 @@ func TestGenerateProvisioningClusterAddsItsFinalizerBeforeCreatingTheProvisionin
 	assert.Contains(t, updated.Finalizers, removeProvisioningClusterFinalizer)
 }
 
+func TestGenerateLegacyClusterPreservesCreatorIDOnTheProvisioningCluster(t *testing.T) {
+	for name, existingMgmt := range map[string]bool{
+		"creates the management cluster": false,
+		"updates the imported cluster":   true,
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, env := newCreatorTestHandler(t)
+			cluster := newV2ProvCluster(removeManagementClusterFinalizer)
+			cluster.Annotations = map[string]string{creatorIDAnn: "user-1"}
+			env.clusterCache.EXPECT().GetByIndex(ByCluster, "c-m-test").Return(nil, nil)
+			if existingMgmt {
+				env.mgmtClusterCache.EXPECT().Get("c-m-test").Return(newCreatedMgmtCluster("uid-1", "fleet-default", "foo"), nil).AnyTimes()
+			} else {
+				env.mgmtClusterCache.EXPECT().Get("c-m-test").Return(nil, notFound("c-m-test")).AnyTimes()
+			}
+
+			_, _, err := h.generateLegacyClusterFromProvisioningCluster(cluster, cluster.Status)
+
+			require.NoError(t, err)
+			assert.Equal(t, "user-1", cluster.Annotations[creatorIDAnn], "generating the management cluster must not remove the creator ID from the provisioning cluster")
+		})
+	}
+}
+
 func TestCheckManagementClusterAdoptable(t *testing.T) {
 	cluster := newV2ProvCluster()
 	tests := []struct {
