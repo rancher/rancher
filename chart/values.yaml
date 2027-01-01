@@ -248,7 +248,7 @@ postDelete:
     # Optional: Image-specific registry override
     # registry: ""
     repository: "rancher/shell"
-    tag: "v0.9.1-rc.2"
+    tag: "v0.9.3-rc.2"
     # Optional: Image-specific pullPolicy Override
     # options: Always, Never, IfNotPresent
     # pullPolicy: "Always"
@@ -270,7 +270,7 @@ preUpgrade:
     # Optional: Image-specific registry override
     # registry: ""
     repository: "rancher/shell"
-    tag: "v0.9.1-rc.2"
+    tag: "v0.9.3-rc.2"
     # Optional: Image-specific pull policy override
     # pullPolicy: "Always"
 
