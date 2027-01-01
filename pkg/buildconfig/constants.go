@@ -33,7 +33,7 @@ const (
 
 	Rke2ChartDefaultBranch = "main"
 
-	SystemAgentVersion = "v0.17.0-rc.2"
+	SystemAgentVersion = "v0.17.0-rc.4"
 
 	SystemUpgradeControllerVersion = "111.0.2"
 
