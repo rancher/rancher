@@ -55,6 +55,60 @@ func TestGenOIDCProvider_GetPrincipal(t *testing.T) {
 			wantErr: false,
 		},
 		{
+			name:        "fetch principal for current user preserves email login name",
+			principalID: "genericoidc_user://1234567",
+			token: apiv3.Token{
+				UserPrincipal: apiv3.Principal{
+					ObjectMeta: metav1.ObjectMeta{
+						Name: "genericoidc_user://1234567",
+					},
+					DisplayName:   "Test User",
+					LoginName:     "testuser@example.com",
+					PrincipalType: "user",
+					Me:            true,
+				},
+			},
+			want: apiv3.Principal{
+				TypeMeta: metav1.TypeMeta{},
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "genericoidc_user://1234567",
+				},
+				DisplayName:   "Test User",
+				LoginName:     "testuser@example.com",
+				PrincipalType: "user",
+				Me:            true,
+				Provider:      ProviderName,
+			},
+			wantErr: false,
+		},
+		{
+			name:        "fetch principal for different subject does not copy login name",
+			principalID: "genericoidc_user://1234567",
+			token: apiv3.Token{
+				UserPrincipal: apiv3.Principal{
+					ObjectMeta: metav1.ObjectMeta{
+						Name: "genericoidc_user://7654321",
+					},
+					DisplayName:   "Other User",
+					LoginName:     "testuser@example.com",
+					PrincipalType: "user",
+					Me:            true,
+				},
+			},
+			want: apiv3.Principal{
+				TypeMeta: metav1.TypeMeta{},
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "genericoidc_user://1234567",
+				},
+				DisplayName:   "1234567",
+				LoginName:     "1234567",
+				PrincipalType: "user",
+				Me:            false,
+				Provider:      ProviderName,
+			},
+			wantErr: false,
+		},
+		{
 			name:        "fetch principal for user other than self",
 			principalID: "genericoidc_user://9876543",
 			token: apiv3.Token{
