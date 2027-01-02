@@ -1152,7 +1152,7 @@ func Test_handler_manageClusterSpecificPSS(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name: "PSS already exists without label, adopted, label and data persisted even when data matches",
+			name: "PSS already exists with project-scoped label, adopted, label and data persisted even when data matches",
 			cluster: readyCluster(testCluster, &v3.ImportedConfig{
 				PrivateRegistryURL:         "cluster-registry.example.com",
 				PrivateRegistryPullSecrets: []string{"cluster-secret"},
@@ -1176,6 +1176,7 @@ func Test_handler_manageClusterSpecificPSS(t *testing.T) {
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      cluster.GeneratePullSecretName("cluster-secret"),
 						Namespace: testBackingNS,
+						Labels:    map[string]string{secret.ProjectScopedSecretLabel: testProject},
 					},
 					Data: map[string][]byte{corev1.DockerConfigJsonKey: existingData},
 				}, nil)
@@ -1192,7 +1193,7 @@ func Test_handler_manageClusterSpecificPSS(t *testing.T) {
 			},
 		},
 		{
-			name: "PSS already exists without label, adopted, data differs, label and new data persisted",
+			name: "PSS already exists with project-scoped label, adopted, data differs, label and new data persisted",
 			cluster: readyCluster(testCluster, &v3.ImportedConfig{
 				PrivateRegistryURL:         "cluster-registry.example.com",
 				PrivateRegistryPullSecrets: []string{"cluster-secret"},
@@ -1213,6 +1214,7 @@ func Test_handler_manageClusterSpecificPSS(t *testing.T) {
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      cluster.GeneratePullSecretName("cluster-secret"),
 						Namespace: testBackingNS,
+						Labels:    map[string]string{secret.ProjectScopedSecretLabel: testProject},
 					},
 					Data: map[string][]byte{corev1.DockerConfigJsonKey: existingData},
 				}, nil)
@@ -1228,7 +1230,7 @@ func Test_handler_manageClusterSpecificPSS(t *testing.T) {
 			},
 		},
 		{
-			name: "PSS already exists without label, adopted, nil labels initialised",
+			name: "PSS already exists without project-scoped label, not adopted",
 			cluster: readyCluster(testCluster, &v3.ImportedConfig{
 				PrivateRegistryURL:         "cluster-registry.example.com",
 				PrivateRegistryPullSecrets: []string{"cluster-secret"},
@@ -1257,15 +1259,11 @@ func Test_handler_manageClusterSpecificPSS(t *testing.T) {
 			},
 			setupSecretClient: func(f *fake.MockControllerInterface[*corev1.Secret, *corev1.SecretList]) {
 				f.EXPECT().Create(gomock.Any()).Return(nil, errAlreadyExists)
-				f.EXPECT().Update(gomock.Any()).DoAndReturn(func(s *corev1.Secret) (*corev1.Secret, error) {
-					assert.NotNil(t, s.Labels)
-					assert.Equal(t, "true", s.Labels[cluster.CopiedPullSecretLabel])
-					return s, nil
-				})
+				// no Update expected: the secret is not adopted
 			},
 		},
 		{
-			name: "PSS already exists without label, adopted, nil data initialised",
+			name: "PSS already exists with project-scoped label, adopted, nil data initialised",
 			cluster: readyCluster(testCluster, &v3.ImportedConfig{
 				PrivateRegistryURL:         "cluster-registry.example.com",
 				PrivateRegistryPullSecrets: []string{"cluster-secret"},
@@ -1287,6 +1285,7 @@ func Test_handler_manageClusterSpecificPSS(t *testing.T) {
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      cluster.GeneratePullSecretName("cluster-secret"),
 						Namespace: testBackingNS,
+						Labels:    map[string]string{secret.ProjectScopedSecretLabel: testProject},
 					},
 					Data: nil,
 				}, nil)
@@ -1345,7 +1344,7 @@ func Test_handler_manageClusterSpecificPSS(t *testing.T) {
 					Data:       map[string][]byte{corev1.DockerConfigJsonKey: existingData},
 				}, nil)
 				f.EXPECT().Get(testBackingNS, cluster.GeneratePullSecretName("cluster-secret")).Return(&corev1.Secret{
-					ObjectMeta: metav1.ObjectMeta{Name: cluster.GeneratePullSecretName("cluster-secret"), Namespace: testBackingNS},
+					ObjectMeta: metav1.ObjectMeta{Name: cluster.GeneratePullSecretName("cluster-secret"), Namespace: testBackingNS, Labels: map[string]string{secret.ProjectScopedSecretLabel: testProject}},
 					Data:       map[string][]byte{corev1.DockerConfigJsonKey: existingData},
 				}, nil)
 			},
@@ -1354,6 +1353,72 @@ func Test_handler_manageClusterSpecificPSS(t *testing.T) {
 				f.EXPECT().Update(gomock.Any()).Return(nil, errDefault)
 			},
 			wantErr: true,
+		},
+		{
+			name: "pre-existing secret with unrelated labels is not adopted",
+			cluster: readyCluster(testCluster, &v3.ImportedConfig{
+				PrivateRegistryURL:         "cluster-registry.example.com",
+				PrivateRegistryPullSecrets: []string{"cluster-secret"},
+			}),
+			setupProjectCache: func(f *fake.MockCacheInterface[*v3.Project]) {
+				f.EXPECT().GetByIndex(clusterToSysProjIndex, testCluster).Return([]*v3.Project{
+					systemProject(testCluster, testProject, nil),
+				}, nil)
+			},
+			setupSecretCache: func(f *fake.MockCacheInterface[*corev1.Secret]) {
+				f.EXPECT().List(testBackingNS, gomock.Any()).Return([]*corev1.Secret{}, nil)
+				f.EXPECT().Get("fleet-default", "cluster-secret").Return(&corev1.Secret{
+					ObjectMeta: metav1.ObjectMeta{Name: "cluster-secret", Namespace: "fleet-default"},
+					Type:       corev1.SecretTypeDockerConfigJson,
+					Data:       map[string][]byte{corev1.DockerConfigJsonKey: existingData},
+				}, nil)
+				// pre-existing user secret with unrelated labels must not be adopted
+				f.EXPECT().Get(testBackingNS, cluster.GeneratePullSecretName("cluster-secret")).Return(&corev1.Secret{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      cluster.GeneratePullSecretName("cluster-secret"),
+						Namespace: testBackingNS,
+						Labels:    map[string]string{"app": "mine"},
+					},
+					Data: map[string][]byte{"token": []byte("user-data")},
+				}, nil)
+			},
+			setupSecretClient: func(f *fake.MockControllerInterface[*corev1.Secret, *corev1.SecretList]) {
+				f.EXPECT().Create(gomock.Any()).Return(nil, errAlreadyExists)
+				// no Update expected: the secret is not adopted
+			},
+		},
+		{
+			name: "pre-existing secret labeled for another project is not adopted",
+			cluster: readyCluster(testCluster, &v3.ImportedConfig{
+				PrivateRegistryURL:         "cluster-registry.example.com",
+				PrivateRegistryPullSecrets: []string{"cluster-secret"},
+			}),
+			setupProjectCache: func(f *fake.MockCacheInterface[*v3.Project]) {
+				f.EXPECT().GetByIndex(clusterToSysProjIndex, testCluster).Return([]*v3.Project{
+					systemProject(testCluster, testProject, nil),
+				}, nil)
+			},
+			setupSecretCache: func(f *fake.MockCacheInterface[*corev1.Secret]) {
+				f.EXPECT().List(testBackingNS, gomock.Any()).Return([]*corev1.Secret{}, nil)
+				f.EXPECT().Get("fleet-default", "cluster-secret").Return(&corev1.Secret{
+					ObjectMeta: metav1.ObjectMeta{Name: "cluster-secret", Namespace: "fleet-default"},
+					Type:       corev1.SecretTypeDockerConfigJson,
+					Data:       map[string][]byte{corev1.DockerConfigJsonKey: existingData},
+				}, nil)
+				// secret labeled as a copy for a different project must not be adopted
+				f.EXPECT().Get(testBackingNS, cluster.GeneratePullSecretName("cluster-secret")).Return(&corev1.Secret{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      cluster.GeneratePullSecretName("cluster-secret"),
+						Namespace: testBackingNS,
+						Labels:    map[string]string{secret.ProjectScopedSecretLabel: "p-other"},
+					},
+					Data: map[string][]byte{corev1.DockerConfigJsonKey: existingData},
+				}, nil)
+			},
+			setupSecretClient: func(f *fake.MockControllerInterface[*corev1.Secret, *corev1.SecretList]) {
+				f.EXPECT().Create(gomock.Any()).Return(nil, errAlreadyExists)
+				// no Update expected: the secret is not adopted
+			},
 		},
 		{
 			name:        "global registry with pull secrets, no existing PSS, early return",

@@ -399,13 +399,24 @@ func (h *handler) manageClusterSpecificPSS(_ string, cluster *v3.Cluster) (*v3.C
 				logrus.Errorf("[private-registry] failed to create PSS %q in namespace %q: %v", pssName, backingNamespace, err)
 				return cluster, err
 			}
-			// adopt the pull secret if it already exists but does not have
-			// the expected label. We fetch from cache to avoid relying on the
-			// potentially nil return value from Create on conflict.
+			// Adopt the pull secret if it already exists as a project-scoped
+			// secret copy for this system project. We fetch from cache to
+			// avoid relying on the potentially nil return value from Create
+			// on conflict.
 			existing, err := h.secretCache.Get(backingNamespace, pssName)
 			if err != nil {
 				logrus.Errorf("[private-registry] failed to get existing PSS %q in namespace %q for adoption: %v", pssName, backingNamespace, err)
 				return cluster, err
+			}
+			// Only adopt secrets the controller created as copies for this
+			// system project. A pre-existing secret with the same name but
+			// without that label is user-owned: adopting it would stamp it
+			// as rancher-managed (exposing it to the stale-secret cleanup
+			// above) without ever copying it into the system project's
+			// namespaces.
+			if existing.Labels[secret.ProjectScopedSecretLabel] != sysProj.Name {
+				logrus.Warnf("[private-registry] not adopting PSS %q in namespace %q for cluster %q: secret exists but is not labeled as a project-scoped secret copy for project %q", pssName, backingNamespace, cluster.Name, sysProj.Name)
+				continue
 			}
 			existing = existing.DeepCopy()
 			if existing.Labels == nil {
