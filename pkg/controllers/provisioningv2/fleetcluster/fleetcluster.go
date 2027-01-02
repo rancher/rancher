@@ -1,6 +1,7 @@
 package fleetcluster
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -56,6 +57,7 @@ type handler struct {
 	hostGetter                ClusterHostGetter
 	secretsController         corecontrollers.SecretController
 	namespacesClient          corecontrollers.NamespaceClient
+	namespacesCache           corecontrollers.NamespaceCache
 	nodesController           corecontrollers.NodeController
 	fleetClusters             fleetcontrollers.ClusterController
 	getPrivateRepoURL         func(*provv1.Cluster, *apimgmtv3.Cluster) string
@@ -75,6 +77,7 @@ func Register(ctx context.Context, clients *wrangler.Context) {
 		hostGetter:                fleetHostGetter{},
 		secretsController:         clients.Core.Secret(),
 		namespacesClient:          clients.Core.Namespace(),
+		namespacesCache:           clients.Core.Namespace().Cache(),
 		nodesController:           clients.Core.Node(),
 		fleetClusters:             clients.Fleet.Cluster(),
 		getPrivateRepoPullSecrets: getPrivateRepoSecrets,
@@ -183,6 +186,19 @@ func (h *handler) assignWorkspace(key string, cluster *apimgmtv3.Cluster) (*apim
 }
 
 func (h *handler) ensureNamespace(name string) error {
+	// Skip the Create call when the namespace already exists in the cache to
+	// avoid a no-op Create (409 AlreadyExists) on every reconcile (#59372).
+	// The cache may be nil in tests that only wire namespacesClient.
+	if h.namespacesCache != nil {
+		_, err := h.namespacesCache.Get(name)
+		if err == nil {
+			return nil
+		}
+		if !apierrors.IsNotFound(err) {
+			return err
+		}
+	}
+
 	_, err := h.namespacesClient.Create(&corev1.Namespace{
 		Name: name,
 	})
@@ -331,6 +347,19 @@ func (h *handler) addAPIServer(clientSecret string) {
 		return
 	}
 
+	// Skip the update when the cached secret already carries the current
+	// values, avoiding a no-op Update on every reconcile (#59372). Compare
+	// before mutating, and update a copy: secret comes from the cache, so
+	// writing into it directly would corrupt the cached object and make the
+	// comparison above always see its own change.
+	if bytes.Equal(secret.Data["apiServerURL"], []byte(host)) && bytes.Equal(secret.Data["apiServerCA"], ca) {
+		return
+	}
+
+	secret = secret.DeepCopy()
+	if secret.Data == nil {
+		secret.Data = map[string][]byte{}
+	}
 	secret.Data["apiServerURL"] = []byte(host)
 	secret.Data["apiServerCA"] = ca
 
