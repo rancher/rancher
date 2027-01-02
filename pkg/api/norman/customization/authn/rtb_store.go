@@ -66,9 +66,13 @@ func (s *Store) Create(apiContext *types.APIContext, schema *types.Schema, data 
 		}
 		princ, err := providers.GetPrincipal(principalID, token)
 		if err != nil {
-			return nil, err
-		}
-		if princ.DisplayName != "" {
+			// The display name annotation is cosmetic: failing the
+			// lookup (e.g. an external principal presented with a
+			// local token, which the local provider cannot resolve)
+			// must not stop the binding from being created. The
+			// binding controller resolves the user regardless.
+			logrus.Debugf("unable to get principal %s for display name annotation: %v", principalID, err)
+		} else if princ.DisplayName != "" {
 			values.PutValue(data, princ.DisplayName, "annotations", "auth.cattle.io/principal-display-name")
 		}
 	}

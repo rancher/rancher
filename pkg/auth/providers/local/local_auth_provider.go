@@ -314,9 +314,16 @@ func (l *Provider) toPrincipal(principalType, displayName, loginName, id string,
 
 func (l *Provider) GetPrincipal(principalID string, token accessor.TokenAccessor) (apiv3.Principal, error) {
 	// id looks like local://u-12345
-	_, _, name, err := common.SplitPrincipalID(principalID)
+	configName, _, name, err := common.SplitPrincipalID(principalID)
 	if err != nil {
 		return apiv3.Principal{}, err
+	}
+	if configName != Name {
+		// The local provider only knows local:// principals. Refuse
+		// principals of other auth configs instead of stripping the
+		// config and looking a user up by the bare name part, which
+		// can match an unrelated local user (rancher/rancher#59424).
+		return apiv3.Principal{}, httperror.NewAPIError(httperror.NotFound, fmt.Sprintf("principal %s not found", principalID))
 	}
 
 	user, err := l.userLister.Get("", name)
