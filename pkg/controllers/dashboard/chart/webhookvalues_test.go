@@ -17,9 +17,13 @@ func TestWebhookHelmValues_nil(t *testing.T) {
 	assert.Equal(t, 1, values["replicaCount"])
 	assert.Equal(t, []interface{}{}, values["tolerations"])
 	assert.Nil(t, values["affinity"])
-	assert.Equal(t, map[string]interface{}{}, values["resources"])
+	assert.Equal(t, map[string]interface{}{"requests": nil, "limits": nil}, values["resources"])
 	pdb := values["podDisruptionBudget"].(map[string]interface{})
 	assert.Equal(t, false, pdb["enabled"])
+	assert.Contains(t, pdb, "minAvailable")
+	assert.Nil(t, pdb["minAvailable"])
+	assert.Contains(t, pdb, "maxUnavailable")
+	assert.Nil(t, pdb["maxUnavailable"])
 }
 
 func TestWebhookHelmValues_empty(t *testing.T) {
@@ -29,9 +33,13 @@ func TestWebhookHelmValues_empty(t *testing.T) {
 	assert.Equal(t, 1, values["replicaCount"])
 	assert.Equal(t, []interface{}{}, values["tolerations"])
 	assert.Nil(t, values["affinity"])
-	assert.Equal(t, map[string]interface{}{}, values["resources"])
+	assert.Equal(t, map[string]interface{}{"requests": nil, "limits": nil}, values["resources"])
 	pdb := values["podDisruptionBudget"].(map[string]interface{})
 	assert.Equal(t, false, pdb["enabled"])
+	assert.Contains(t, pdb, "minAvailable")
+	assert.Nil(t, pdb["minAvailable"])
+	assert.Contains(t, pdb, "maxUnavailable")
+	assert.Nil(t, pdb["maxUnavailable"])
 }
 
 func TestWebhookHelmValues_replicaCount(t *testing.T) {
@@ -107,6 +115,42 @@ func TestWebhookHelmValues_resources(t *testing.T) {
 	assert.Contains(t, resources, "limits")
 }
 
+func TestWebhookHelmValues_resources_requestsOnly(t *testing.T) {
+	wdc := &v3.WebhookDeploymentCustomization{
+		OverrideResourceRequirements: &corev1.ResourceRequirements{
+			Requests: corev1.ResourceList{
+				corev1.ResourceCPU: resource.MustParse("100m"),
+			},
+		},
+	}
+	values, err := WebhookHelmValues(wdc)
+	require.NoError(t, err)
+
+	resources, ok := values["resources"].(map[string]interface{})
+	require.True(t, ok, "resources should be map[string]interface{}")
+	assert.Contains(t, resources, "requests")
+	assert.Contains(t, resources, "limits")
+	assert.Nil(t, resources["limits"])
+}
+
+func TestWebhookHelmValues_resources_limitsOnly(t *testing.T) {
+	wdc := &v3.WebhookDeploymentCustomization{
+		OverrideResourceRequirements: &corev1.ResourceRequirements{
+			Limits: corev1.ResourceList{
+				corev1.ResourceCPU: resource.MustParse("500m"),
+			},
+		},
+	}
+	values, err := WebhookHelmValues(wdc)
+	require.NoError(t, err)
+
+	resources, ok := values["resources"].(map[string]interface{})
+	require.True(t, ok, "resources should be map[string]interface{}")
+	assert.Contains(t, resources, "requests")
+	assert.Nil(t, resources["requests"])
+	assert.Contains(t, resources, "limits")
+}
+
 func TestWebhookHelmValues_pdb_minAvailable(t *testing.T) {
 	wdc := &v3.WebhookDeploymentCustomization{
 		PodDisruptionBudget: &v3.PodDisruptionBudgetSpec{
@@ -120,7 +164,8 @@ func TestWebhookHelmValues_pdb_minAvailable(t *testing.T) {
 	require.True(t, ok, "podDisruptionBudget should be map[string]interface{}")
 	assert.Equal(t, true, pdb["enabled"])
 	assert.Equal(t, "1", pdb["minAvailable"])
-	assert.NotContains(t, pdb, "maxUnavailable")
+	assert.Contains(t, pdb, "maxUnavailable")
+	assert.Nil(t, pdb["maxUnavailable"])
 }
 
 func TestWebhookHelmValues_pdb_maxUnavailable(t *testing.T) {
@@ -136,7 +181,8 @@ func TestWebhookHelmValues_pdb_maxUnavailable(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, true, pdb["enabled"])
 	assert.Equal(t, "1", pdb["maxUnavailable"])
-	assert.NotContains(t, pdb, "minAvailable")
+	assert.Contains(t, pdb, "minAvailable")
+	assert.Nil(t, pdb["minAvailable"])
 }
 
 func TestWebhookHelmValues_full(t *testing.T) {
